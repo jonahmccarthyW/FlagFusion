@@ -107,6 +107,7 @@ export interface PlayerView {
   connected: boolean;
   locked: boolean; // has locked in a guess this turn
   streaks: Record<Role, number>; // right in a row, per part
+  half: boolean; // handicap from the host: earns half points
 }
 
 export type Picks = Record<Role, number>; // option indexes (multiple choice)
@@ -141,6 +142,7 @@ export interface GalleryItem {
   img: string; // URL of its SVG on the party server
   yours: boolean; // made by the player viewing it
   maker?: string; // name; hidden during the vote
+  makerHalf?: boolean; // the maker has the half-points handicap (end only)
   parts?: Record<Role, FlagRef>; // hidden during the vote
   votes?: number; // after the vote
   winner?: boolean;
@@ -200,6 +202,7 @@ export type ClientMsg =
   | { t: 'start' }
   | { t: 'continent'; continent: Continent; on: boolean } // host or any player, in the lobby
   | { t: 'kick'; id: string }
+  | { t: 'half'; id: string; on: boolean } // host: this player earns half points
   | { t: 'skip' }
   | { t: 'end' }
   | { t: 'again' }

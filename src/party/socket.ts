@@ -101,6 +101,11 @@ export function fireBadges(streaks: Record<string, number> | undefined): string 
     .join('');
 }
 
+/** "½" next to the name of a player with the host's half-points handicap. */
+export function halfBadge(p: { half?: boolean }): string {
+  return p.half ? ' <span class="half-tag" title="Handicap: earns half points">½</span>' : '';
+}
+
 /** Players sorted by score, with places (ties share a place). */
 export function standings<T extends { score: number }>(players: T[]): (T & { place: number })[] {
   const sorted = [...players].sort((a, b) => b.score - a.score);

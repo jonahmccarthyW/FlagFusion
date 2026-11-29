@@ -37,8 +37,10 @@ export function voteSummary(items: GalleryItem[], result: VoteResult | null | un
   if (!won.length) return 'Nobody voted for a coolest flag.';
   const pts = result.winnerPoints;
   const tb = result.tieBreak ? ' after a tie-break' : '';
-  if (won.length === 1) return `👑 Coolest flag${tb}: <b>${esc(won[0].title)}</b> by ${esc(won[0].maker ?? '')} (+${pts} bonus)`;
-  return `👑 ${result.tieBreak ? 'Still a tie after the tie-break!' : "It's a tie for coolest flag!"} ${won.map((g) => `<b>${esc(g.title)}</b> by ${esc(g.maker ?? '')}`).join(', ')} split the bonus: +${pts} each`;
+  // A maker with the half-points handicap only gets half of it: say what they really got.
+  const got = (g: GalleryItem) => (g.makerHalf ? `+${pts / 2} (½)` : `+${pts}`);
+  if (won.length === 1) return `👑 Coolest flag${tb}: <b>${esc(won[0].title)}</b> by ${esc(won[0].maker ?? '')} (${got(won[0])} bonus)`;
+  return `👑 ${result.tieBreak ? 'Still a tie after the tie-break!' : "It's a tie for coolest flag!"} ${won.map((g) => `<b>${esc(g.title)}</b> by ${esc(g.maker ?? '')} ${got(g)}`).join(', ')}: the bonus was split`;
 }
 
 // ---------------------------------------------------------------- saving

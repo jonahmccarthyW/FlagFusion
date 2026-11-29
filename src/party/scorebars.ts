@@ -3,7 +3,7 @@
 // jumping, and the bars grow as scores go up.
 
 import type { PlayerView } from './protocol';
-import { esc, fireBadges, standings } from './socket';
+import { esc, fireBadges, halfBadge, standings } from './socket';
 
 const ROW_PX = 40;
 const MIN_SCALE = 10; // so the first few points don't fill the whole bar
@@ -75,7 +75,7 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
     r.node.classList.toggle('top', p.place === 1 && p.score > 0);
     r.place.textContent = String(p.place);
     r.name.innerHTML =
-      esc(p.name) + (p.id === opts.me ? ' <small>(you)</small>' : '') + (p.id === opts.makerId ? ' <small>making</small>' : '') + (opts.streaks ? fireBadges(p.streaks) : '');
+      esc(p.name) + halfBadge(p) + (p.id === opts.me ? ' <small>(you)</small>' : '') + (p.id === opts.makerId ? ' <small>making</small>' : '') + (opts.streaks ? fireBadges(p.streaks) : '');
     r.value.textContent = String(p.score);
     // Next frame, so a new bar grows from nothing instead of appearing full.
     requestAnimationFrame(() => (r.bar.style.width = `${(p.score / high) * 100}%`));

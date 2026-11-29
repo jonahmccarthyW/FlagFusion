@@ -941,3 +941,45 @@ describe('mirror, rotate and stretch emblems (host setting)', () => {
     assert.doesNotMatch(emblemTransform(em, gi, places[0]), /rotate|-1 1/);
   });
 });
+
+describe('half points handicap (host)', () => {
+  it('halves every point a marked player earns, and only theirs', () => {
+    const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0, sweetSpot: true, bestFlagVote: true });
+    g.start();
+    const [x, y] = g.players.filter((p) => p.id !== g.makerId);
+    g.setHalf(x.id, true);
+    assert.equal(g.viewFor(null).players.find((p) => p.id === x.id)!.half, true);
+    makeFirst(g);
+    g.guess(x.id, picksFor(g)); // first in, all right
+    clock.advance(10);
+    g.guess(y.id, picksFor(g, ['base'])); // base wrong
+    const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
+    assert.equal(rows[x.id].points, (3 * G + 3 * F) / 2);
+    assert.equal(rows[y.id].points, 2 * G);
+    assert.equal(x.score, (3 * G + 3 * F) / 2);
+    // the maker isn't halved: sweet spot on the base only
+    assert.equal(g.reveal!.makerPoints, SW);
+    g.setHalf(x.id, false);
+    assert.equal(g.viewFor(null).players.find((p) => p.id === x.id)!.half, false);
+    assert.throws(() => g.setHalf('nobody', true), GameError);
+  });
+
+  it('halves a marked maker and their vote points', () => {
+    const { g, players } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.start();
+    const [ana, ben, cy] = players.map((p) => p.id);
+    g.setHalf(ana, true);
+    playAll(g);
+    const before = g.players.find((p) => p.id === ana)!.score;
+    const anas = g.gallery.filter((s) => s.makerId === ana).map((s) => s.id);
+    g.vote(ben, anas);
+    g.vote(cy, anas);
+    g.doneVoting(ana);
+    g.doneVoting(ben);
+    g.doneVoting(cy);
+    assert.equal(g.stage, 'end');
+    assert.equal(g.players.find((p) => p.id === ana)!.score - before, (2 * V + W) / 2);
+  });
+});

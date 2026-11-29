@@ -253,6 +253,10 @@ async function handle(conn: Conn, msg: ClientMsg) {
         }
       break;
     }
+    case 'half':
+      needHost();
+      g!.setHalf(String(msg.id), msg.on === true);
+      break;
     case 'skip':
       needHost();
       g!.skip();

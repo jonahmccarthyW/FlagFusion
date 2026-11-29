@@ -5,6 +5,7 @@ Last updated: 2026-11-29
 ## Current task: none in progress
 
 ### Latest
+- Half-points handicap. Host taps "½ points" by a player in the lobby list (`'half'` message, host only); `Player.half`, `pointShare()` halves all their points; ½ badge in lists and score bars. Tests: 56 pass.
 - host setting `emblemTransforms` (mirror/rotate/stretch). `Placement` has optional r (degrees), f (mirror), a (stretch); `emblemTransform`, `placedBounds`, `onFlag`, `keepOnFlag` handle them; the server refuses them while the setting is off. Plain placements draw exactly as before. Tests: 54 pass.
 - flag names sometimes (about 1 in 3) use the third country too: its leading word (Saint/New/North/Central...), its "and ..." ending, "Islands", or a three-way mix (`withThird` in titles.ts).
 - Emblem hint: no longer greys out the rest of the flag; just the black-and-yellow box (still visible on white flags like Nepal's).

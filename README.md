@@ -39,6 +39,7 @@ npm run party
 Builds the game and starts the party server on port 8080. On the laptop open http://localhost:8080/host. It shows a QR code and room code. Everyone joins on their phone (same Wi-Fi). If Windows asks, allow Node.js on private networks.
 
 - **Continents** (`src/continents.ts`): switch Africa, Asia, Europe, North America, South America, Oceania or Antarctica on or off. The host and every player can change these in the lobby. South America or Antarctica alone don't have enough flags, and Start says so.
+- **Half points** (handicap): in the lobby the host can tap **½ points** next to a player. Every point that player earns (guessing, first, streaks, sweet spot, votes, winner bonus) is halved, and a ½ shows next to their name for everyone.
 - Host setting **Mirror, rotate and stretch emblems** (off by default): the maker gets ↔ Mirror, ⟲ ⟳ (15° steps), Wider, Taller and Straighten buttons for the selected emblem.
 - Host setting **Keep emblems on the flag** (off by default): makers can't drag or resize an emblem past the flag's edges.
 - The host picks easy and hard rounds (easy first), multiple choice or typing, extra flag sets (territories, regions, organisations), the guess timer, and sweet-spot scoring for the maker.

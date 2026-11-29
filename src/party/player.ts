@@ -14,7 +14,7 @@ import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
 import { FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
-import { esc, fireBadges, PartySocket, standings, toast } from './socket';
+import { esc, fireBadges, halfBadge, PartySocket, standings, toast } from './socket';
 import { cleanTitle, funnyTitle } from './titles';
 
 const root = document.getElementById('player')!;
@@ -184,14 +184,14 @@ function patch() {
     set('.continent-chips', continentChips(v));
     set('.flag-total', `${v.flagCount} flags in play`);
   }
-  set('.player-names', v.players.map((p) => `<li class="${p.connected ? '' : 'away'}">${esc(p.name)}</li>`).join(''));
+  set('.player-names', v.players.map((p) => `<li class="${p.connected ? '' : 'away'}">${esc(p.name)}${halfBadge(p)}</li>`).join(''));
   const guessers = v.players.filter((p) => p.id !== v.makerId && p.connected);
   set('.locked-count', `${guessers.filter((p) => p.locked).length} of ${guessers.length} locked in`);
   set('.locked-list', guessers.map((p) => `<li class="${p.locked ? 'done' : ''}">${p.locked ? '✓' : '…'} ${esc(p.name)}</li>`).join(''));
   set(
     '.scoreboard',
     standings(v.players)
-      .map((p) => `<li class="${p.id === me!.id ? 'me' : ''}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${fireBadges(p.streaks)}</span><b>${p.score}</b></li>`)
+      .map((p) => `<li class="${p.id === me!.id ? 'me' : ''}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${halfBadge(p)}${fireBadges(p.streaks)}</span><b>${p.score}</b></li>`)
       .join(''),
   );
   // Bar chart of the scores (waiting for a flag to be made, and the end)

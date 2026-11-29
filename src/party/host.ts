@@ -8,7 +8,7 @@ import { galleryCard, galleryOrder, saveFlag, saveGallery, voteSummary } from '.
 import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, type Settings, STREAK_POINTS, SWEET_SPOT_POINTS, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction } from './reactions';
 import { scoreBars } from './scorebars';
-import { esc, PartySocket, standings, toast } from './socket';
+import { esc, halfBadge, PartySocket, standings, toast } from './socket';
 
 const root = document.getElementById('host')!;
 const STORE = 'ff-party-host';
@@ -268,9 +268,20 @@ function update() {
   if (list) {
     list.innerHTML = v.players.length
       ? v.players
-          .map((p) => `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${p.connected ? '' : ' <small>(away)</small>'}</span><button class="kick" data-id="${p.id}" title="Remove">&times;</button></li>`)
+          .map(
+            (p) =>
+              `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${halfBadge(p)}${p.connected ? '' : ' <small>(away)</small>'}</span>` +
+              `<button class="half-btn${p.half ? ' on' : ''}" data-id="${p.id}" title="${p.half ? 'Back to full points' : 'Give half points (handicap)'}">½ points</button>` +
+              `<button class="kick" data-id="${p.id}" title="Remove">&times;</button></li>`,
+          )
           .join('')
       : '<li class="muted">Waiting for players…</li>';
+    list.querySelectorAll<HTMLButtonElement>('.half-btn').forEach((b) => {
+      b.onclick = () => {
+        const p = v.players.find((x) => x.id === b.dataset.id);
+        if (p) socket.send({ t: 'half', id: p.id, on: !p.half });
+      };
+    });
     list.querySelectorAll<HTMLButtonElement>('.kick').forEach((b) => {
       b.onclick = () => {
         const p = v.players.find((x) => x.id === b.dataset.id);

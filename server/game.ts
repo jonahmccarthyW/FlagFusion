@@ -40,6 +40,7 @@ export interface Player {
   device: string | null; // the phone it joined from
   streaks: Record<Role, number>; // right in a row, per part (see STREAK_LENGTH)
   misses: Record<Role, number>; // wrong in a row, per part (see HINT_AFTER)
+  half: boolean; // the host gave this player a handicap: every point they earn is halved
 }
 
 /** A guesser's hints for the current flag. */
@@ -156,7 +157,7 @@ export class PartyGame {
       throw new GameError('Someone already has that name.');
     }
     if (this.players.length >= 12) throw new GameError('This game is full (12 players).');
-    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), misses: noStreaks() };
+    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), misses: noStreaks(), half: false };
     this.players.push(p);
     this.bump();
     return p;
@@ -229,6 +230,14 @@ export class PartyGame {
     if (next.continentsOff.length === CONTINENTS.length) next.continentsOff = c.continentsOff;
     if (next.easyRounds + next.hardRounds === 0) next.easyRounds = 1;
     this.settings = next;
+    this.bump();
+  }
+
+  /** Host: this player earns half points from now on (a handicap for a strong player), or not. */
+  setHalf(id: string, on: boolean) {
+    const p = this.player(id);
+    if (!p) throw new GameError("That player isn't in this game.");
+    p.half = on;
     this.bump();
   }
 
@@ -688,7 +697,7 @@ export class PartyGame {
       p.misses = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? 0 : p.misses[r] + 1])) as Record<Role, number>;
       return {
         id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus, hinted,
-        points: round2(points + streakBonus.length * STREAK_POINTS),
+        points: round2((points + streakBonus.length * STREAK_POINTS) * pointShare(p)),
       };
     });
 
@@ -707,7 +716,8 @@ export class PartyGame {
       if (p) p.score = round2(p.score + row.points);
     }
     const maker = this.player(this.makerId);
-    if (maker) maker.score += makerPoints;
+    if (maker) makerPoints = round2(makerPoints * pointShare(maker));
+    if (maker) maker.score = round2(maker.score + makerPoints);
     if (maker)
       this.gallery.push({ id: this.makeId(), makerId: maker.id, maker: maker.name, round: this.round, svg: made.svg, title: made.title, answer: { ...made.answer }, votes: 0 });
     this.reveal = { rows, makerPoints };
@@ -810,7 +820,7 @@ export class PartyGame {
       for (const s of this.gallery) {
         s.votes = count.get(s) ?? 0;
         const p = this.player(s.makerId);
-        if (p) p.score = round2(p.score + s.votes * VOTE_POINT);
+        if (p) p.score = round2(p.score + s.votes * VOTE_POINT * pointShare(p));
       }
       if (top.length > 1 && !final) {
         this.tieBreak = top.map((s) => s.id);
@@ -830,7 +840,7 @@ export class PartyGame {
     const share = winners.length ? round2(WINNER_POINTS / winners.length) : 0;
     for (const s of winners) {
       const p = this.player(s.makerId);
-      if (p) p.score = round2(p.score + share);
+      if (p) p.score = round2(p.score + share * pointShare(p));
     }
     this.voteResult = { winners: winners.map((s) => s.id), winnerPoints: share, tieBreak: !!this.tieBreak };
     this.tieBreak = null;
@@ -871,6 +881,7 @@ export class PartyGame {
       id: p.id,
       name: p.name,
       score: p.score,
+      half: p.half,
       connected: p.connected,
       locked: this.guesses.has(p.id),
       streaks: { ...p.streaks },
@@ -935,6 +946,7 @@ export class PartyGame {
         const item: GalleryItem = { id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, yours: s.makerId === you };
         if (!voting) {
           item.maker = s.maker;
+          if (this.player(s.makerId)?.half) item.makerHalf = true;
           item.parts = Object.fromEntries(ROLES.map((r) => [r, ref(s.answer[r])])) as Record<Role, FlagRef>;
           if (this.voteResult) {
             item.votes = s.votes;
@@ -973,6 +985,11 @@ export function letterPattern(name: string): string {
       return '_';
     })
     .join(' ');
+}
+
+/** The share of points a player keeps: half with the host's handicap, else all. */
+function pointShare(p: Player): number {
+  return p.half ? 0.5 : 1;
 }
 
 function round2(n: number) {
