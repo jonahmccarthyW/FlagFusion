@@ -338,3 +338,4 @@ button.reaction-choice.pop { animation: reaction-pop 0.3s ease; }
 @media (prefers-reduced-motion: reduce) {
   .score-bars, .bar-row, .bar-fill { transition: none; }
 }
+.lan-url { font-size: 14px; margin-top: 4px; word-break: break-all; }

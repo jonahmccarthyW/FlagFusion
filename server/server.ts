@@ -1,8 +1,11 @@
 // Flag Fusion Party server. Serves the built game (dist/) and runs party rooms over WebSockets.
 //
 //   npm run party            (builds, then starts on port 8080)
+//   npm run party -- --public-url=https://some-words.trycloudflare.com    (online, see README)
 //
 // The laptop opens /host to make a room; phones on the same Wi-Fi scan the QR code or go to /j/CODE.
+// With a public URL (a Cloudflare tunnel), the QR code and join link use it so players anywhere can
+// join. Anything that comes in through the tunnel can only reach the player pages, never hosting.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -47,10 +50,46 @@ function lanAddress(): string {
 }
 const BASE_URL = `http://${lanAddress()}:${PORT}`;
 
+// ---------------------------------------------------------------- online play (Cloudflare tunnel)
+
+/** The tunnel's public address, from --public-url=... or the PUBLIC_URL environment variable. */
+const PUBLIC_URL = (process.argv.find((a) => a.startsWith('--public-url='))?.slice('--public-url='.length) ?? process.env.PUBLIC_URL ?? '')
+  .trim()
+  .replace(/\/+$/, '');
+if (PUBLIC_URL && !/^https?:\/\/[^/\s]+$/.test(PUBLIC_URL)) {
+  console.error(`The public URL should look like https://some-words.trycloudflare.com (got "${PUBLIC_URL}").`);
+  process.exit(1);
+}
+
+// Headers a proxy adds. Cloudflare Tunnel always sends the Cf- ones.
+const PROXY_HEADERS = ['cf-connecting-ip', 'cf-ray', 'x-forwarded-for', 'x-forwarded-host', 'forwarded'];
+
+function isPrivateIp(ip: string): boolean {
+  const v4 = ip.replace(/^::ffff:/, '');
+  if (/^(127\.|10\.|192\.168\.|169\.254\.)/.test(v4) || /^172\.(1[6-9]|2\d|3[01])\./.test(v4)) return true;
+  const v6 = ip.toLowerCase();
+  return v6 === '::1' || v6.startsWith('fe80:') || /^f[cd]/.test(v6);
+}
+
+/**
+ * True for a request from the internet rather than this computer or the Wi-Fi: it came through a
+ * proxy such as the tunnel (which runs on this computer, so it would otherwise look local), or
+ * from a public address.
+ */
+function fromInternet(req: http.IncomingMessage): boolean {
+  if (PROXY_HEADERS.some((h) => req.headers[h] !== undefined)) return true;
+  return !isPrivateIp(req.socket.remoteAddress ?? '');
+}
+
+/** What players need: the phone page, join links, its scripts and styles, flag data and pictures. */
+const isPlayerPath = (p: string) =>
+  p === '/party.html' || /^\/j\/[A-Za-z]{4}\/?$/.test(p) || p.startsWith('/assets/') || p.startsWith('/data/') || p.startsWith('/flags/') || p.startsWith('/g/') || p === '/favicon.ico';
+
 // ---------------------------------------------------------------- rooms
 
 interface Conn {
   ws: WebSocket;
+  online: boolean; // came in through the tunnel: may play, never host
   room: Room | null;
   host: boolean;
   playerId: string | null;
@@ -105,9 +144,11 @@ setInterval(() => {
 }, 600_000).unref();
 
 async function hostingMsg(room: Room): Promise<ServerMsg> {
-  const joinUrl = `${BASE_URL}/j/${room.game.code}`;
+  const lanUrl = `${BASE_URL}/j/${room.game.code}`;
+  // Online: the QR code and link are the tunnel's, so they work from anywhere (the Wi-Fi too).
+  const joinUrl = PUBLIC_URL ? `${PUBLIC_URL}/j/${room.game.code}` : lanUrl;
   const qrSvg = await QRCode.toString(joinUrl, { type: 'svg', margin: 1, color: { dark: '#000000', light: '#ffffff' } });
-  return { t: 'hosting', code: room.game.code, token: room.hostToken, joinUrl, qrSvg };
+  return { t: 'hosting', code: room.game.code, token: room.hostToken, joinUrl, qrSvg, ...(PUBLIC_URL ? { lanUrl } : {}) };
 }
 
 async function handle(conn: Conn, msg: ClientMsg) {
@@ -121,6 +162,13 @@ async function handle(conn: Conn, msg: ClientMsg) {
     if (!room || !conn.playerId) throw new GameError('Join a game first.');
     return conn.playerId;
   };
+
+  // Through the tunnel nobody can host: only from the computer running the game (or its Wi-Fi).
+  if (conn.online && (msg.t === 'host-create' || msg.t === 'host-resume')) {
+    // Not fatal: the host page answers a fatal error by making a new room, which would loop.
+    send(conn.ws, { t: 'error', message: 'Hosting only works on the computer running the game.' });
+    return;
+  }
 
   switch (msg.t) {
     case 'host-create': {
@@ -258,6 +306,18 @@ const server = http.createServer((req, res) => {
     res.end('Bad request');
     return;
   }
+  // No "..", backslashes or null bytes once decoded (e.g. /assets/%2e%2e%2fhost.html), so the
+  // path checks below see the file that would really be served.
+  if (/(^|\/)\.\.(\/|$)/.test(p) || p.includes('\\') || p.includes('\0')) {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Bad request');
+    return;
+  }
+  if (fromInternet(req) && !isPlayerPath(p)) {
+    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><meta name="viewport" content="width=device-width"><title>Flag Fusion</title><p>This page isn\'t available online. To play, open the join link the host sent you.</p>');
+    return;
+  }
   const join = p.match(/^\/j\/([A-Za-z]{4})\/?$/);
   if (join) {
     res.writeHead(302, { Location: `/party.html?room=${join[1].toUpperCase()}` });
@@ -280,7 +340,7 @@ const server = http.createServer((req, res) => {
   if (p === '/host') p = '/host.html';
   if (p === '/' || p === '') p = '/index.html';
   const file = path.normalize(path.join(DIST, p));
-  if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  if (!file.startsWith(DIST + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not found');
     return;
@@ -310,10 +370,10 @@ setInterval(() => {
   }
 }, 10_000).unref();
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
   alive.set(ws, true);
   ws.on('pong', () => alive.set(ws, true));
-  const conn: Conn = { ws, room: null, host: false, playerId: null };
+  const conn: Conn = { ws, online: fromInternet(req), room: null, host: false, playerId: null };
   ws.on('message', async (data) => {
     let msg: ClientMsg;
     try {
@@ -341,7 +401,12 @@ wss.on('connection', (ws) => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log('\n  Flag Fusion Party is running.\n');
   console.log(`  On this laptop, open:  http://localhost:${PORT}/host`);
-  console.log(`  Phones join at:        ${BASE_URL}/j/<code>  (or scan the QR code on the host screen)\n`);
-  console.log('  Everyone must be on the same Wi-Fi. If Windows asks, allow Node.js on private networks.');
+  console.log(`  Phones join at:        ${BASE_URL}/j/<code>  (or scan the QR code on the host screen)`);
+  if (PUBLIC_URL) console.log(`  Online, anyone joins:  ${PUBLIC_URL}/j/<code>  (the QR code uses this)`);
+  console.log(
+    PUBLIC_URL
+      ? '\n  Keep the cloudflared window open while you play.'
+      : '\n  Everyone must be on the same Wi-Fi (or see README: Play online). If Windows asks, allow Node.js on private networks.',
+  );
   console.log('  Press Ctrl+C to stop.\n');
 });

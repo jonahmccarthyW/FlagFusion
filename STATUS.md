@@ -5,6 +5,10 @@ Last updated: 2026-11-29
 ## Current task: none in progress
 
 ### Not committed yet
+- Online play through a Cloudflare quick tunnel, like the trivia quiz: `npm run party -- --public-url=https://...trycloudflare.com` (or `PUBLIC_URL`). The QR code and join link use the public address; the host page also shows the Wi-Fi one. Requests through the tunnel (Cf-/X-Forwarded headers, or a public IP) can only reach player paths. WebSocket hosting (`host-create`/`host-resume`) is refused for them. Tested with simulated tunnel requests; not yet tried with a real `cloudflared`. See README "Play online".
+- Build mode: picking a base shows just the base, without its own emblems; add them from the Emblems tab if wanted. "Reset flag" now clears to the plain base. The old `own` layers are gone from `build.ts`.
+
+### Committed (be83799, 917ebd3)
 - Score bar chart (`src/party/scorebars.ts`) on the phone wait and end screens, and on the host game and end screens.
 - Maldives: the green panel is now part of the base, and only the crescent is the emblem. A new `replace` override in `extract.ts` and `overrides.json` swaps the white circle plus green cut-out circle for a real crescent path. Full extraction re-run (270 flags, about 5 min). Only Maldives-related look-alike lists changed. Tests pass.
 - az, cc, eh and uz crescents fixed the same way (no coloured disc travels with the emblem any more). Moon and stars stay separate emblems.

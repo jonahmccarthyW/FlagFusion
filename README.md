@@ -28,7 +28,7 @@ Open the address it prints (usually http://localhost:5173). The parts review pag
 
 ## Build mode
 
-`src/build.ts`: pick a base flag, optionally paint it in another flag's colors, and add emblems from any flag (click to add at its original spot, or drag onto the flag). Emblems can be moved, resized, nudged with arrow keys (+/- to resize) and removed with Delete, and they snap back to their original spot when dragged close to it. **Save image** downloads a PNG.
+`src/build.ts`: pick a base flag (shown without its emblems), optionally paint it in another flag's colors, and add emblems from any flag (click to add at its original spot, or drag onto the flag). Emblems can be moved, resized, nudged with arrow keys (+/- to resize) and removed with Delete, and they snap back to their original spot when dragged close to it. **Save image** downloads a PNG.
 
 ## Party mode (play on phones)
 
@@ -57,6 +57,42 @@ Builds the game and starts the party server on port 8080. On the laptop open htt
 - **Emoji reactions** (👍 😂 😮 🔥 👏 😢 ❤️ 🤯, as in the trivia quiz): phones get a row of emoji during reveals, the vote and the end. Each one floats up every screen with the sender's name.
 
 Code: `server/game.ts` (rules, tested by `npm test`), `server/server.ts` (rooms, WebSockets, static files), `src/party/` (host and phone pages). `scripts/partytest.ts` plays whole games against a running server.
+
+## Play online (Cloudflare Tunnel)
+
+To play with people who aren't on your Wi-Fi, a free Cloudflare Tunnel gives the game a public `https://` address. It needs no Cloudflare account and no router changes.
+
+**Install cloudflared (once):**
+
+```
+winget install --id Cloudflare.cloudflared
+```
+
+Then open a new PowerShell window so the `cloudflared` command is found.
+
+**Host a game online.** You need two windows.
+
+1. **Window 1, start the tunnel:**
+
+   ```
+   cloudflared tunnel --url http://localhost:8080
+   ```
+
+   After a few seconds it prints an address like `https://some-random-words.trycloudflare.com`. Copy it.
+
+2. **Window 2, start the game with that address**, from the project folder:
+
+   ```
+   npm run party -- --public-url=https://some-random-words.trycloudflare.com
+   ```
+
+3. On the laptop, open http://localhost:8080/host. The QR code and join link now use the online address, so anyone can join from anywhere. Send them the link. People on your Wi-Fi can use it too, or the local address shown under it.
+
+4. When you're done, press Ctrl+C in both windows. The address stops working as soon as the tunnel stops.
+
+Every time you start `cloudflared` this way you get a new random address, so repeat steps 1 and 2.
+
+**What people online can do:** only join and play. Anything coming through the tunnel can reach only the phone page, its files and the flag pictures. The host screen, its buttons (start, skip, kick, end), build mode and the review page all answer "This page isn't available online", so always host from the computer running the game.
 
 ## Scripts
 

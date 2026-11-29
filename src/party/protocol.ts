@@ -206,7 +206,7 @@ export type ClientMsg =
 // ---------------------------------------------------------------- server -> browser
 
 export type ServerMsg =
-  | { t: 'hosting'; code: string; token: string; joinUrl: string; qrSvg: string }
+  | { t: 'hosting'; code: string; token: string; joinUrl: string; qrSvg: string; lanUrl?: string } // lanUrl: also shown when joinUrl is the online one
   | { t: 'joined'; code: string; id: string; token: string }
   | { t: 'state'; view: View }
   | { t: 'reaction'; emoji: string; name: string; id: string | null } // id: who sent it (null: the host)

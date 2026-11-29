@@ -15,7 +15,6 @@ interface Layer {
   x: number; // top-left where it is now
   y: number;
   s: number; // scale
-  own?: boolean; // one of the base flag's own emblems
   batch?: number; // emblems added together (Kiribati's bird and sun share a batch)
 }
 
@@ -89,9 +88,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   screen.querySelector<HTMLButtonElement>('.save')!.onclick = () => savePng();
   screen.querySelector<HTMLButtonElement>('.reset-flag')!.onclick = () => {
     if (!state.base) return;
-    const added = state.layers.filter((l) => !l.own).length;
-    const moved = state.layers.some((l) => l.own && (l.x !== l.from[0] || l.y !== l.from[1] || l.s !== 1));
-    if ((added || state.colors || moved) && !confirm('Reset to the plain base flag? This removes the new colours and every emblem you added.')) return;
+    if ((state.layers.length || state.colors) && !confirm('Reset to the plain base flag? This removes the new colours and every emblem you added.')) return;
     resetFlag();
   };
   screen.querySelector<HTMLButtonElement>('.present')!.onclick = (e) => {
@@ -182,8 +179,6 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   function renderSummary() {
     if (!state.base) return;
     const added = addedBatches();
-    const ownKept = state.layers.filter((l) => l.own).length;
-    const ownTotal = state.base.groups.length;
     const thumb = (code: string) => `<img src="${flagUrl(code)}" alt="">`;
     summary.innerHTML = `
       <button class="pick" data-tab="base">
@@ -201,7 +196,6 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
             ? added.map((l) => thumb(l.code)).join('') + `<b>${added.length === 1 ? esc(byCode.get(added[0].code)!.name) : `${added.length} added`}</b>`
             : '<i>None added</i>'
         }</span>
-        ${ownTotal && ownKept < ownTotal ? `<em>${ownTotal - ownKept} of the base's own removed</em>` : ''}
       </button>`;
     summary.querySelectorAll<HTMLButtonElement>('.pick').forEach((b) => (b.onclick = () => openTab(b.dataset.tab as typeof tab)));
     // Tab labels show the current pick too.
@@ -213,10 +207,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
 
   function resetFlag() {
     state.colors = null;
-    state.layers = state.layers.filter((l) => l.own);
-    // the base's own emblems go back, in place
-    const base = state.base!;
-    state.layers = base.groups.map((g, gi) => ({ id: nextId++, code: base.code, group: gi, from: g.b, x: g.b[0], y: g.b[1], s: 1, own: true }));
+    state.layers = [];
     state.selected = -1;
     render();
     refreshTab();
@@ -251,7 +242,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
       const row = el(`
         <div class="layer-row${l.id === state.selected ? ' selected' : ''}">
           <img src="${flagUrl(l.code)}" alt="">
-          <span>${esc(m.name)} <small class="muted">${l.own ? "(base flag's own)" : '(added)'}${partLabel(l)}</small></span>
+          <span>${esc(m.name)} <small class="muted">${partLabel(l)}</small></span>
           <em class="sel-badge">Selected</em>
           <button class="reset" title="Back to its original spot and size">Snap back</button>
           <button class="remove" title="Remove">&times;</button>
@@ -273,9 +264,8 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
 
   /** "part 1 of 2" when a flag's emblems came as several pieces. */
   function partLabel(l: Layer): string {
-    if (l.own) return '';
-    const same = state.layers.filter((x) => !x.own && (x.batch ?? x.id) === (l.batch ?? l.id));
-    return same.length > 1 ? `, part ${same.indexOf(l) + 1} of ${same.length}` : '';
+    const same = state.layers.filter((x) => (x.batch ?? x.id) === (l.batch ?? l.id));
+    return same.length > 1 ? `part ${same.indexOf(l) + 1} of ${same.length}` : '';
   }
 
   function select(id: number) {
@@ -299,10 +289,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   async function setBase(code: string) {
     const base = await get(code);
     state.base = base;
-    // Its own emblems become movable layers; emblems added from other flags stay.
-    state.layers = state.layers.filter((l) => !l.own);
-    const own: Layer[] = base.groups.map((g, gi) => ({ id: nextId++, code, group: gi, from: g.b, x: g.b[0], y: g.b[1], s: 1, own: true }));
-    state.layers = [...own, ...state.layers];
+    // Just the base, without its own emblems (add them from the Emblems tab); added emblems stay.
     state.selected = -1;
     render();
     refreshTab();
@@ -342,7 +329,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   /** Added emblems, one entry per time a flag's emblems were added. */
   function addedBatches(): Layer[] {
     const seen = new Map<number, Layer>();
-    for (const l of state.layers) if (!l.own && !seen.has(l.batch ?? l.id)) seen.set(l.batch ?? l.id, l);
+    for (const l of state.layers) if (!seen.has(l.batch ?? l.id)) seen.set(l.batch ?? l.id, l);
     return [...seen.values()];
   }
 
@@ -473,7 +460,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   function refreshTab() {
     const info =
       tab === 'base'
-        ? `<p class="muted">The flag everything goes on. Its own emblems become movable pieces.</p>
+        ? `<p class="muted">The flag everything goes on, without its emblems. Add any emblem, its own too, in step 3.</p>
            <p class="current">Now using <b>${esc(state.base?.name ?? '')}</b>.</p>`
         : tab === 'colors'
           ? `<p class="muted">Paint the base flag in another flag's colours.</p>

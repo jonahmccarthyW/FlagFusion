@@ -63,6 +63,7 @@ function lobbyHtml() {
         <p class="muted">Join on your phone (same Wi-Fi)</p>
         <div class="qr">${hosting!.qrSvg}</div>
         <div class="join-url">${esc(hosting!.joinUrl.replace(/^https?:\/\//, ''))}</div>
+        ${hosting!.lanUrl ? `<div class="lan-url muted">Online game. Same Wi-Fi also works: ${esc(hosting!.lanUrl.replace(/^https?:\/\//, ''))}</div>` : ''}
         <div class="room-code">${hosting!.code}</div>
       </section>
       <section class="setup">
