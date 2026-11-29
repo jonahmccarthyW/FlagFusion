@@ -1,5 +1,6 @@
 // Messages between the party server and the browsers (host laptop + phones).
 
+import type { Continent } from '../continents';
 import type { Placement } from '../fusion';
 
 export type Stage = 'lobby' | 'making' | 'guessing' | 'reveal' | 'vote' | 'end';
@@ -58,6 +59,7 @@ export interface Settings {
   bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
   voteOwnFlag: boolean; // players may vote for their own flags too
   emblemsOnFlag: boolean; // makers can't move or resize an emblem off the edge of the flag
+  continentsOff: Continent[]; // flags from these continents are left out (anyone in the lobby can change it)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bestFlagVote: true,
   voteOwnFlag: false,
   emblemsOnFlag: false,
+  continentsOff: [],
 };
 
 export interface FlagRef {
@@ -180,6 +183,7 @@ export interface View {
   reveal?: RevealView;
   millisUntilNext?: number;
   flagCount: number; // flags in play with these settings
+  continentCounts?: Record<Continent, number>; // lobby: flags each continent adds (with the other settings)
   gallery?: GalleryItem[]; // vote and end
   vote?: VoteView; // vote
   voteResult?: VoteResult | null; // end (null: there was no vote)
@@ -192,6 +196,7 @@ export type ClientMsg =
   | { t: 'host-resume'; code: string; token: string }
   | { t: 'settings'; settings: Partial<Settings> }
   | { t: 'start' }
+  | { t: 'continent'; continent: Continent; on: boolean } // host or any player, in the lobby
   | { t: 'kick'; id: string }
   | { t: 'skip' }
   | { t: 'end' }

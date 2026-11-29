@@ -8,6 +8,7 @@ import './party.css';
 import { loadFlag } from '../data';
 import { composeParty, defaultPlacements, emblemGroups, emblemTransform, H, keepOnFlag, type Placement, W } from '../fusion';
 import type { FlagData } from '../types';
+import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, voteSummary } from './gallery';
 import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
 import { FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
@@ -179,6 +180,10 @@ function patch() {
   set('.who', esc(mine?.name ?? ''));
   set('.my-score', `${mine?.score ?? 0} pts`);
   set('.round-info', v.stage === 'lobby' || v.stage === 'end' ? `Room ${v.code}` : `Round ${v.round}/${v.rounds} <span class="diff-tag ${v.settings.typing ? 'typing' : v.difficulty}">${v.settings.typing ? 'typing' : v.difficulty}</span>`);
+  if (v.stage === 'lobby') {
+    set('.continent-chips', continentChips(v));
+    set('.flag-total', `${v.flagCount} flags in play`);
+  }
   set('.player-names', v.players.map((p) => `<li class="${p.connected ? '' : 'away'}">${esc(p.name)}</li>`).join(''));
   const guessers = v.players.filter((p) => p.id !== v.makerId && p.connected);
   set('.locked-count', `${guessers.filter((p) => p.locked).length} of ${guessers.length} locked in`);
@@ -261,9 +266,12 @@ function lobbyScreen(body: HTMLElement) {
     </div>
     <h3>Players</h3>
     <ul class="player-names chips"></ul>
+    <h3>Continents <small class="muted">tap to switch on or off · <span class="flag-total"></span></small></h3>
+    <div class="continent-chips"></div>
     <section class="how-to"></section>
     <button class="leave link">Leave game</button>`;
   body.querySelector<HTMLButtonElement>('.leave')!.onclick = leave;
+  wireContinentChips(body.querySelector('.continent-chips')!, () => view, (m) => socket.send(m));
 }
 
 function leave() {

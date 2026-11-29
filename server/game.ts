@@ -10,6 +10,7 @@ import { NameMatcher } from '../src/party/names';
 import { DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
+import { type Continent, CONTINENTS, continentOf } from '../src/continents';
 import { setAllowed } from '../src/sets';
 import type { FlagData, FlagMeta } from '../src/types';
 
@@ -222,9 +223,23 @@ export class PartyGame {
       bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
       voteOwnFlag: b(s.voteOwnFlag, c.voteOwnFlag),
       emblemsOnFlag: b(s.emblemsOnFlag, c.emblemsOnFlag),
+      continentsOff: Array.isArray(s.continentsOff) ? CONTINENTS.filter((k) => s.continentsOff!.includes(k)) : c.continentsOff,
     };
+    if (next.continentsOff.length === CONTINENTS.length) next.continentsOff = c.continentsOff;
     if (next.easyRounds + next.hardRounds === 0) next.easyRounds = 1;
     this.settings = next;
+    this.bump();
+  }
+
+  /** Switches a continent's flags on or off. Anyone in the lobby can, not only the host. */
+  setContinent(continent: unknown, on: unknown) {
+    if (this.stage !== 'lobby' && this.stage !== 'end') throw new GameError('Continents can only change before the game starts.');
+    if (!CONTINENTS.includes(continent as Continent) || typeof on !== 'boolean') throw new GameError('Unknown continent.');
+    const off = new Set(this.settings.continentsOff);
+    if (on) off.delete(continent as Continent);
+    else off.add(continent as Continent);
+    if (off.size === CONTINENTS.length) throw new GameError('Keep at least one continent.');
+    this.settings = { ...this.settings, continentsOff: CONTINENTS.filter((k) => off.has(k)) };
     this.bump();
   }
 
@@ -240,6 +255,15 @@ export class PartyGame {
   start() {
     if (this.stage !== 'lobby') throw new GameError('The game has already started.');
     if (this.players.filter((p) => p.connected).length < 2) throw new GameError('You need at least 2 players.');
+    // Too few flags (e.g. only South America)? Say so now, before the game starts. Dealing is
+    // random, so try several hands: a pool that only sometimes works would run out mid-game.
+    try {
+      for (let i = 0; i < 10; i++) this.deal();
+    } catch {
+      throw new GameError('Not enough flags to deal with these settings. Switch on more continents or flag sets.');
+    } finally {
+      this.recent = [];
+    }
     this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks()), (p.misses = noStreaks())));
     this.clearGallery();
     this.round = 1;
@@ -340,7 +364,7 @@ export class PartyGame {
 
   /** Flags allowed by the chosen sets, one of each look-alike group. */
   pool(): FlagMeta[] {
-    const key = `${this.settings.territories}${this.settings.regions}${this.settings.orgs}`;
+    const key = `${this.settings.territories}${this.settings.regions}${this.settings.orgs}${this.settings.continentsOff.join()}`;
     if (this.poolCache?.key !== key)
       this.poolCache = { key, list: this.deps.index.filter((m) => setAllowed(m.code, this.settings) && isCanonical(m, this.byCode)) };
     return this.poolCache.list;
@@ -857,6 +881,16 @@ export class PartyGame {
       makerId: this.makerId,
       flagCount: this.pool().length,
     };
+    if (this.stage === 'lobby') {
+      // How many flags each continent brings with the other settings as they are.
+      const all = { ...this.settings, continentsOff: [] };
+      const counts = Object.fromEntries(CONTINENTS.map((k) => [k, 0])) as Record<Continent, number>;
+      for (const m of this.deps.index) {
+        const k = continentOf(m.code);
+        if (k && setAllowed(m.code, all) && isCanonical(m, this.byCode)) counts[k]++;
+      }
+      v.continentCounts = counts;
+    }
     if (this.stage === 'making' && isMaker && this.hand) {
       const count = (r: Role, c: string) => (r === 'base' ? this.byCode.get(c)!.fieldColors : r === 'colors' ? majorColors(this.byCode.get(c)!.palette).length : undefined);
       v.hand = Object.fromEntries(ROLES.map((r) => [r, this.hand![r].map((c) => ({ ...ref(c), colors: count(r, c) }))])) as Record<Role, FlagRef[]>;

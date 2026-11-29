@@ -3,6 +3,7 @@
 // At the end: the best-flag vote (if it's on), then every flag made, with buttons to save them.
 
 import './party.css';
+import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteSummary } from './gallery';
 import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, type Settings, STREAK_POINTS, SWEET_SPOT_POINTS, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction } from './reactions';
@@ -101,6 +102,9 @@ function lobbyHtml() {
         <label class="toggle"><input type="checkbox" data-setting="regions"><span><b>Regions</b><small>England, Scotland, Wales, Catalonia, Basque Country…</small></span></label>
         <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>Organisations</b><small>EU, UN, ASEAN, Arab League…</small></span></label>
 
+        <h2>Continents <small class="muted">players can change these too</small></h2>
+        <div class="continent-chips"></div>
+
         <h2>Scoring</h2>
         <p class="muted small">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (3+ players), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 hint after 2 misses. Makers score 0.</p>
         <label class="toggle"><input type="checkbox" data-setting="sweetSpot"><span><b>Sweet-spot mode</b>
@@ -182,6 +186,8 @@ function endHtml() {
 // ---------------------------------------------------------------- wiring and updates
 
 function wire() {
+  const chips = root.querySelector('.continent-chips');
+  if (chips) wireContinentChips(chips, () => view, (m) => socket.send(m));
   root.querySelectorAll<HTMLElement>('.seg[data-setting]').forEach((seg) => {
     seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.onclick = () => set({ [seg.dataset.setting!]: b.dataset.v === 'true' } as Partial<Settings>);
@@ -281,6 +287,7 @@ function update() {
     root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
     root.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));
     root.querySelector('.flag-count')!.textContent = `${v.flagCount} flags in play`;
+    root.querySelector('.continent-chips')!.innerHTML = continentChips(v);
     root.querySelector<HTMLElement>('.sub-toggle')!.hidden = !s.bestFlagVote;
     const start = root.querySelector<HTMLButtonElement>('.start')!;
     start.disabled = connected.length < 2;

@@ -866,3 +866,33 @@ describe('keep emblems on the flag (host setting)', () => {
     assert.equal(on.g.stage, 'guessing');
   });
 });
+
+describe('continents', () => {
+  it('anyone can switch continents off in the lobby, and their flags leave the game', async () => {
+    const { continentOf } = await import('../src/continents');
+    const { g, players } = setup(['Ana', 'Ben']);
+    const before = g.pool().length;
+    g.setContinent('europe', false); // a player, not the host: the server allows both
+    assert.deepEqual(g.settings.continentsOff, ['europe']);
+    assert.ok(g.pool().length < before);
+    assert.ok(!g.pool().some((m) => continentOf(m.code) === 'europe'));
+    const v = g.viewFor(players[0].id);
+    assert.ok(v.continentCounts!.europe > 0, 'still shows what Europe would add');
+    g.setContinent('europe', true);
+    assert.deepEqual(g.settings.continentsOff, []);
+    assert.throws(() => g.setContinent('atlantis', false), GameError);
+  });
+
+  it('keeps at least one continent, and refuses to start with too few flags', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    for (const c of ['africa', 'asia', 'europe', 'northAmerica', 'southAmerica', 'oceania'] as const) g.setContinent(c, false);
+    assert.throws(() => g.setContinent('antarctica', false), GameError);
+    assert.throws(() => g.start(), /Not enough flags/);
+    assert.equal(g.stage, 'lobby');
+    g.setContinent('europe', true);
+    g.setContinent('asia', true);
+    g.start();
+    assert.equal(g.stage, 'making');
+    assert.throws(() => g.setContinent('africa', true), GameError, 'not once the game has started');
+  });
+});

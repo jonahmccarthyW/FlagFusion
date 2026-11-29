@@ -237,6 +237,10 @@ async function handle(conn: Conn, msg: ClientMsg) {
       needHost();
       g!.start();
       break;
+    case 'continent':
+      if (!conn.host) needPlayer(); // the host or any player in the game
+      g!.setContinent(msg.continent, msg.on);
+      break;
     case 'kick': {
       const r = needHost();
       g!.remove(String(msg.id));

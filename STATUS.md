@@ -4,6 +4,10 @@ Last updated: 2026-11-29
 
 ## Current task: none in progress
 
+### Not committed yet
+- Continent toggles in the lobby (host and every player): `src/continents.ts` (every flag except the UN has one continent), `settings.continentsOff`, `PartyGame.setContinent`, 'continent' message, chips in `continentchips.ts`. Start now tries 10 deals and refuses with a clear message if the pool is too small. Tests: 52 pass. Party test passes.
+- Host lobby on a phone: the QR/join card no longer sticks over the settings (sticky only on wide screens), is smaller, and settings controls wrap instead of running off the screen (party.css, max-width 860px block).
+
 ### Committed (988b120)
 - Tie-break fix: it used to wait only for connected players, so phones asleep after round 1 were skipped and it ended after the first voter. It now waits for everyone until its timer (at least 60 s). The first round still only waits for connected players. Tests: 50 pass.
 - Host setting `emblemsOnFlag` (off by default): the phone stops emblems at the flag edges while dragging and resizing (`keepOnFlag` in fusion.ts), and the server refuses one that's off (`onFlag`). Tests: 49 pass.

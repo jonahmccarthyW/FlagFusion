@@ -46,7 +46,6 @@ h1 span { color: var(--accent); }
 /* ------------------------------------------------------------ host (laptop) */
 #host { max-width: 1200px; margin: 0 auto; padding: 28px 24px 60px; }
 .host-lobby { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.2fr); gap: 40px; align-items: start; }
-@media (max-width: 860px) { .host-lobby { grid-template-columns: 1fr; } }
 .join-card { text-align: center; position: sticky; top: 20px; }
 .join-card h1 { font-size: 40px; margin: 0 0 6px; }
 .qr { background: #fff; border-radius: 16px; padding: 14px; width: min(340px, 80vw); margin: 16px auto; }
@@ -54,6 +53,19 @@ h1 span { color: var(--accent); }
 .qr.small { width: 120px; padding: 6px; border-radius: 8px; margin: 0; }
 .join-url { font-size: 20px; font-family: ui-monospace, monospace; color: var(--muted); }
 .room-code { font-size: 72px; font-weight: 800; letter-spacing: 10px; margin-top: 8px; color: var(--accent); }
+/* One column (a phone): the join card scrolls away instead of covering the settings, and is smaller. */
+@media (max-width: 860px) {
+  #host { padding: 16px 14px 40px; }
+  .host-lobby { grid-template-columns: 1fr; gap: 24px; }
+  .join-card { position: static; }
+  .join-card h1 { font-size: 30px; }
+  .join-card .qr { width: min(240px, 70vw); }
+  .room-code { font-size: 48px; letter-spacing: 6px; }
+  /* Settings fit the screen: a setting's control wraps under its label instead of running off. */
+  .host-lobby > section { min-width: 0; }
+  .setting { flex-wrap: wrap; }
+  .setting > div:first-child { flex: 1 1 180px; }
+}
 .setup h2 { font-size: 17px; margin: 28px 0 12px; }
 .setup h2:first-child { margin-top: 0; }
 .player-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
@@ -339,3 +351,12 @@ button.reaction-choice.pop { animation: reaction-pop 0.3s ease; }
   .score-bars, .bar-row, .bar-fill { transition: none; }
 }
 .lan-url { font-size: 14px; margin-top: 4px; word-break: break-all; }
+
+/* ------------------------------------------------------------ continent toggles (lobby) */
+.continent-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cont-chip {
+  padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--muted); font-size: 14px; text-decoration: line-through;
+}
+.cont-chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--text); text-decoration: none; font-weight: 600; }
+.cont-chip small { color: var(--muted); font-weight: 400; margin-left: 2px; }

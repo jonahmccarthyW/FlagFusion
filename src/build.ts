@@ -479,7 +479,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
       <input class="search" placeholder="Search flags" value="${esc(query)}"><div class="flag-grid"></div>`;
     tabBody.querySelectorAll<HTMLInputElement>('.set-filter input').forEach((c) => {
       c.onchange = () => {
-        sets[c.dataset.set as keyof SetChoice] = c.checked;
+        sets[c.dataset.set as 'countries' | 'territories' | 'regions' | 'orgs'] = c.checked;
         localStorage.setItem(SETS_KEY, JSON.stringify(sets));
         fillGrid();
       };
