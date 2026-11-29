@@ -134,7 +134,6 @@ button { font: inherit; cursor: pointer; }
 .set-filter label:has(input:checked) { border-color: var(--accent); }
 .set-filter input { accent-color: var(--accent); margin: 0; }
 .set-filter small { color: var(--muted); }
-.set-filter .always { padding: 4px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--accent); opacity: 0.8; }
 
 /* build: what's selected */
 @keyframes flash-pick { 0%, 60% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: 0 0 0 2px var(--accent) inset; } }

@@ -4,7 +4,15 @@ Last updated: 2026-11-29
 
 ## Current task: none in progress
 
-### Latest (2026-11-29, not committed yet)
+### Not committed yet
+- Score bar chart (`src/party/scorebars.ts`) on the phone wait and end screens, and on the host game and end screens.
+- Maldives: the green panel is now part of the base, and only the crescent is the emblem. A new `replace` override in `extract.ts` and `overrides.json` swaps the white circle plus green cut-out circle for a real crescent path. Full extraction re-run (270 flags, about 5 min). Only Maldives-related look-alike lists changed. Tests pass.
+- az, cc, eh and uz crescents fixed the same way (no coloured disc travels with the emblem any more). Moon and stars stay separate emblems.
+- Star groups: a new `groups` override in `extract.ts` sets exact emblem parts by piece index, and can split as well as merge. Southern Cross / star groups are now one emblem: ws and cw (via `mergeEmblems`); pg (bird separate), au and hm (Commonwealth star separate) and tk (canoe separate) via `groups`.
+- Full extraction re-run: only those 11 flags and their look-alike lists changed. Tests: 46 pass.
+- Taiwan's blue ring inside the sun was left as it is, because it's part of the real emblem. The user was told and can still ask for a plain white sun.
+
+### Latest (2026-11-29, committed in 49a2c03)
 - All points are doubled (values in `src/party/protocol.ts`): +2 per right part, +2 for first, +1 for first with a hint, +2 streak, +4 sweet spot, +2 per vote, +6 winner (split on a tie). The older notes below use the old numbers.
 - No "first" points with a single guesser (2-player games). Host setting `voteOwnFlag` (off by default).
 - Plainer flag names; name box under the flag preview; compact side-by-side reveal; shorter lobbies; small hints shown on the part buttons; no gold border in the gallery download.

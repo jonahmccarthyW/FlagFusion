@@ -6,7 +6,8 @@ import './party.css';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteSummary } from './gallery';
 import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, type Settings, STREAK_POINTS, SWEET_SPOT_POINTS, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction } from './reactions';
-import { esc, fireBadges, PartySocket, standings, toast } from './socket';
+import { scoreBars } from './scorebars';
+import { esc, PartySocket, standings, toast } from './socket';
 
 const root = document.getElementById('host')!;
 const STORE = 'ff-party-host';
@@ -131,7 +132,7 @@ function gameHtml() {
         </section>
         <section>
           <h2>Scores</h2>
-          <ol class="scores-list"></ol>
+          <div class="score-chart"></div>
           <div class="late-join"><div class="qr small">${hosting!.qrSvg}</div><small class="muted">Late? Scan to join.</small></div>
         </section>
       </div>
@@ -159,7 +160,7 @@ function endHtml() {
     <div class="host-end">
       <h1>Final scores</h1>
       <div class="winner"></div>
-      <ol class="scores-list big-scores"></ol>
+      <div class="score-chart big-chart"></div>
       <button class="big again">Play again</button>
     </div>
     ${
@@ -313,16 +314,13 @@ function update() {
   } else clearInterval(voteTimer);
 
   // scores (game + end)
-  const scores = root.querySelector('.scores-list');
+  const scores = root.querySelector<HTMLElement>('.score-chart');
   if (scores) {
-    scores.innerHTML = standings(v.players)
-      .map((p) => `<li class="${p.id === v.makerId ? 'maker' : ''} ${p.connected ? '' : 'away'}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${p.id === v.makerId && v.stage !== 'end' ? ' <small>making</small>' : ''}${v.stage !== 'end' ? fireBadges(p.streaks) : ''}</span><b>${p.score}</b>${v.stage !== 'end' ? `<button class="kick" data-id="${p.id}" title="Remove">&times;</button>` : ''}</li>`)
-      .join('');
-    scores.querySelectorAll<HTMLButtonElement>('.kick').forEach((b) => {
-      b.onclick = () => {
-        const p = v.players.find((x) => x.id === b.dataset.id);
-        if (p && confirm(`Remove ${p.name} from the game?`)) socket.send({ t: 'kick', id: p.id });
-      };
+    const playing = v.stage !== 'end';
+    scoreBars(scores, v.players, {
+      makerId: playing ? v.makerId : null,
+      streaks: playing,
+      onKick: playing ? (p) => confirm(`Remove ${p.name} from the game?`) && socket.send({ t: 'kick', id: p.id }) : undefined,
     });
   }
   const winner = root.querySelector('.winner');

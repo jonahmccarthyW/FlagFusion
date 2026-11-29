@@ -53,9 +53,11 @@ interface Overrides {
     emblem?: number[]; // leaf indexes forced to emblem
     mergeEmblems?: boolean; // treat all emblem leaves as one group
     mergeBoxes?: number[][]; // parts whose centre is inside one of these boxes become one part
+    groups?: number[][]; // exact parts: each list of piece indexes becomes one part (applied last)
     emblemBox?: number[]; // only pieces inside this box are emblem, everything else is field
     allField?: boolean; // no emblems at all
     recolor?: Record<string, string>; // fix wrong colours in the source SVG: { "#3b5aa3": "#003893" }
+    replace?: [string, string][]; // exact text swaps in the source SVG, e.g. a cut-out circle -> a real crescent path
     name?: string; // the name players see, when flag-icons' name isn't the usual one
     wikimediaEmblem?: boolean; // use the detailed emblem from sources/wikimedia/<code>.svg (see scripts/wikimedia.ts)
     noCanton?: boolean;
@@ -363,6 +365,10 @@ function splitCompoundPaths(root: Element, inNonRender = false) {
 function sourceSvg(code: string, ov: Overrides[string] = {}): string {
   let src = fs.readFileSync(path.join(SRC, `${code}.svg`), 'utf8');
   for (const [from, to] of Object.entries(ov.recolor ?? {})) src = src.replace(new RegExp(from, 'gi'), to);
+  for (const [from, to] of ov.replace ?? []) {
+    if (!src.includes(from)) throw new Error(`${code}: override "replace" text not found: ${from}`);
+    src = src.replace(from, to);
+  }
   if (ov.wikimediaEmblem) src = hybridSvg(code, src, ov);
   return src;
 }
@@ -685,6 +691,14 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
       return cx >= mb[0] && cx <= mb[0] + mb[2] && cy >= mb[1] && cy <= mb[1] + mb[3];
     });
     if (inBox.length > 1) clusters = [...clusters.filter((c) => !inBox.includes(c)), inBox.flat()];
+  }
+  // Hand fix: exact parts, by piece index (can split as well as merge, e.g. a star the canoe swallowed).
+  for (const want of (ov.groups ?? []).map((g) => [...new Set(g)]).filter((g) => g.length)) {
+    const inSome = new Set(clusters.flat());
+    const part = want.filter((i) => inSome.has(i));
+    if (part.length !== want.length) throw new Error(`override "groups": pieces ${want.filter((i) => !inSome.has(i))} are not emblem pieces`);
+    clusters = clusters.map((c) => c.filter((i) => !part.includes(i))).filter((c) => c.length);
+    clusters.push(part);
   }
 
   const groups: Group[] = clusters

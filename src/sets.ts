@@ -1,4 +1,5 @@
-// Which kind of flag each code is. Countries are always in; the rest can be switched on per game.
+// Which kind of flag each code is. In the party game countries are always in and the rest can be
+// switched on; build mode can switch countries off too.
 
 export type FlagSet = 'country' | 'territory' | 'region' | 'org';
 
@@ -19,6 +20,7 @@ export function flagSet(code: string): FlagSet {
 }
 
 export interface SetChoice {
+  countries?: boolean; // only build mode switches these off (missing = on)
   territories: boolean;
   regions: boolean;
   orgs: boolean;
@@ -26,5 +28,5 @@ export interface SetChoice {
 
 export function setAllowed(code: string, s: SetChoice): boolean {
   const k = flagSet(code);
-  return k === 'country' || (k === 'territory' && s.territories) || (k === 'region' && s.regions) || (k === 'org' && s.orgs);
+  return (k === 'country' && s.countries !== false) || (k === 'territory' && s.territories) || (k === 'region' && s.regions) || (k === 'org' && s.orgs);
 }

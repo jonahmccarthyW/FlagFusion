@@ -12,6 +12,7 @@ import { galleryCard, galleryOrder, voteSummary } from './gallery';
 import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
 import { FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
+import { scoreBars } from './scorebars';
 import { esc, fireBadges, PartySocket, standings, toast } from './socket';
 import { cleanTitle, funnyTitle } from './titles';
 
@@ -188,6 +189,10 @@ function patch() {
       .map((p) => `<li class="${p.id === me!.id ? 'me' : ''}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${fireBadges(p.streaks)}</span><b>${p.score}</b></li>`)
       .join(''),
   );
+  // Bar chart of the scores (waiting for a flag to be made, and the end)
+  root.querySelectorAll<HTMLElement>('.score-chart').forEach((box) =>
+    scoreBars(box, v.players, { me: me!.id, makerId: v.stage === 'making' ? v.makerId : null, streaks: v.stage !== 'end' }),
+  );
   if (v.vote) set('.vote-progress', `${v.vote.doneCount} of ${v.vote.voters} done voting`);
   const how = root.querySelector('.how-to');
   if (how) how.innerHTML = howToPlay(v);
@@ -280,7 +285,7 @@ function waitScreen(body: HTMLElement) {
       ${view!.hintsComing ? `<p class="hints-coming">💡 Your hints for this flag: ${comingText(view!.hintsComing)}</p>` : ''}
     </div>
     <h3>Scores</h3>
-    <ol class="scoreboard"></ol>`;
+    <div class="score-chart"></div>`;
 }
 
 // ---------------------------------------------------------------- making (your turn)
@@ -754,7 +759,7 @@ function endScreen(body: HTMLElement) {
       <h2>${top.length > 1 ? `It's a tie! ${top.map((p) => esc(p.name)).join(' & ')}` : `🏆 ${esc(top[0]?.name ?? '')} wins!`}</h2>
       <p class="muted">${mine ? `You came ${ordinal(mine.place)} with ${mine.score} points.` : ''}</p>
     </div>
-    <ol class="scoreboard"></ol>
+    <div class="score-chart"></div>
     <button class="big again">Play again</button>
     ${
       view!.gallery?.length

@@ -442,9 +442,9 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   // ------------------------------------------------------------ side panel
 
   let tab: 'base' | 'colors' | 'emblems' = 'base';
-  // Which extra kinds of flag the lists show (countries always). Remembered between visits.
+  // Which kinds of flag the lists show. Remembered between visits.
   const SETS_KEY = 'ff-build-sets';
-  const sets: SetChoice = { territories: true, regions: true, orgs: true, ...JSON.parse(localStorage.getItem(SETS_KEY) ?? '{}') };
+  const sets: SetChoice = { countries: true, territories: true, regions: true, orgs: true, ...JSON.parse(localStorage.getItem(SETS_KEY) ?? '{}') };
   let query = '';
   function openTab(t: typeof tab) {
     tab = t;
@@ -479,12 +479,12 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
           ? `<p class="muted">Paint the base flag in another flag's colours.</p>
              <p class="current">${state.colors ? `Now using the colours of <b>${esc(state.colors.name)}</b> <button class="clear-colors">Back to original colours</button>` : 'Now using the <b>original colours</b>.'}</p>`
           : `<p class="muted">Click an emblem to add it at its original spot, or drag it onto the flag.</p>`;
-    const counts = { territory: 0, region: 0, org: 0 } as Record<string, number>;
+    const counts = { country: 0, territory: 0, region: 0, org: 0 } as Record<string, number>;
     index.forEach((m) => (counts[flagSet(m.code)] = (counts[flagSet(m.code)] ?? 0) + 1));
     tabBody.innerHTML = `${info}
       <div class="set-filter">
         <span class="muted">Show:</span>
-        <span class="always">Countries</span>
+        <label><input type="checkbox" data-set="countries"${sets.countries ? ' checked' : ''}> Countries <small>${counts.country}</small></label>
         <label><input type="checkbox" data-set="territories"${sets.territories ? ' checked' : ''}> Territories <small>${counts.territory}</small></label>
         <label><input type="checkbox" data-set="regions"${sets.regions ? ' checked' : ''}> Regions <small>${counts.region}</small></label>
         <label><input type="checkbox" data-set="orgs"${sets.orgs ? ' checked' : ''}> Organisations <small>${counts.org}</small></label>

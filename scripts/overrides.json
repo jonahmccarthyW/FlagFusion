@@ -180,5 +180,132 @@
   },
   "sx": {
     "wikimediaEmblem": true
+  },
+  "mv": {
+    "replace": [
+      [
+        "<circle cx=\"350\" cy=\"240\" r=\"80\" fill=\"#fff\"/>",
+        "<path fill=\"#fff\" d=\"M365 161.42A80 80 0 1 0 365 318.58A80 80 0 0 1 365 161.42Z\"/>"
+      ],
+      [
+        "<circle cx=\"380\" cy=\"240\" r=\"80\" fill=\"#007e3a\"/>",
+        ""
+      ]
+    ],
+    "field": [
+      1
+    ],
+    "note": "the green panel is part of the field, only the crescent is the emblem; the crescent is drawn as a real crescent instead of a white circle with a green circle over it"
+  },
+  "az": {
+    "replace": [
+      [
+        "<circle cx=\"304\" cy=\"240\" r=\"72\" fill=\"#fff\"/>",
+        "<path fill=\"#fff\" d=\"M361.5 196.67A72 72 0 1 0 361.5 283.33A60 60 0 1 1 361.5 196.67Z\"/>"
+      ],
+      [
+        "<circle cx=\"320\" cy=\"240\" r=\"60\" fill=\"#ed2939\"/>",
+        ""
+      ]
+    ],
+    "note": "crescent drawn as a real crescent instead of a circle with a background-coloured circle over it (that circle travelled with the emblem)"
+  },
+  "cc": {
+    "replace": [
+      [
+        "<circle cx=\"320\" cy=\"240\" r=\"66.7\" fill=\"#ffe000\"/>",
+        "<path fill=\"#ffe000\" d=\"M364.89 190.67A66.7 66.7 0 1 0 364.89 289.33A54.9 54.9 0 1 1 364.89 190.67Z\"/>"
+      ],
+      [
+        "<circle cx=\"340.8\" cy=\"240\" r=\"54.9\" fill=\"green\"/>",
+        ""
+      ]
+    ],
+    "note": "crescent drawn as a real crescent instead of a circle with a background-coloured circle over it (that circle travelled with the emblem)"
+  },
+  "eh": {
+    "replace": [
+      [
+        "<circle cx=\"352.3\" cy=\"255.3\" r=\"68.1\" fill=\"#c4111b\"/>",
+        "<path fill=\"#c4111b\" d=\"M365.1 188.41A68.1 68.1 0 1 0 365.1 322.19A68.1 68.1 0 0 1 365.1 188.41Z\"/>"
+      ],
+      [
+        "<circle cx=\"377.9\" cy=\"255.3\" r=\"68.1\" fill=\"#fff\"/>",
+        ""
+      ]
+    ],
+    "note": "crescent drawn as a real crescent instead of a circle with a background-coloured circle over it (that circle travelled with the emblem)"
+  },
+  "uz": {
+    "replace": [
+      [
+        "<circle cx=\"134.4\" cy=\"76.8\" r=\"57.6\" fill=\"#fff\"/>",
+        "<path fill=\"#fff\" d=\"M144 20.01A57.6 57.6 0 1 0 144 133.59A57.6 57.6 0 0 1 144 20.01Z\"/>"
+      ],
+      [
+        "<circle cx=\"153.6\" cy=\"76.8\" r=\"57.6\" fill=\"#0099b5\"/>",
+        ""
+      ]
+    ],
+    "note": "crescent drawn as a real crescent instead of a circle with a background-coloured circle over it (that circle travelled with the emblem)"
+  },
+  "ws": {
+    "mergeEmblems": true,
+    "note": "the Southern Cross is one emblem"
+  },
+  "cw": {
+    "mergeEmblems": true,
+    "note": "the two stars are one emblem"
+  },
+  "pg": {
+    "groups": [
+      [
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    ],
+    "note": "the Southern Cross is one emblem; the bird is separate"
+  },
+  "au": {
+    "groups": [
+      [
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
+    ],
+    "note": "the Southern Cross is one emblem; the Commonwealth star is separate"
+  },
+  "hm": {
+    "groups": [
+      [
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
+    ],
+    "note": "the Southern Cross is one emblem; the Commonwealth star is separate"
+  },
+  "tk": {
+    "groups": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4,
+        5,
+        6
+      ]
+    ],
+    "note": "the canoe (with its bottom line) is one emblem, the Southern Cross another"
   }
 }
