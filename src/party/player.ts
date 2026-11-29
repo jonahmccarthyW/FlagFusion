@@ -179,7 +179,7 @@ function patch() {
   const set = (sel: string, html: string) => root.querySelectorAll(sel).forEach((e) => (e.innerHTML = html));
   set('.who', esc(mine?.name ?? ''));
   set('.my-score', `${mine?.score ?? 0} pts`);
-  set('.round-info', v.stage === 'lobby' || v.stage === 'end' ? `Room ${v.code}` : `Round ${v.round}/${v.rounds} <span class="diff-tag ${v.settings.typing ? 'typing' : v.difficulty}">${v.settings.typing ? 'typing' : v.difficulty}</span>`);
+  set('.round-info', v.stage === 'lobby' || v.stage === 'end' ? `Room ${v.code}` : v.stage === 'vote' ? 'Voting round' : `Round ${v.round}/${v.rounds} <span class="diff-tag ${v.settings.typing ? 'typing' : v.difficulty}">${v.settings.typing ? 'typing' : v.difficulty}</span>`);
   if (v.stage === 'lobby') {
     set('.continent-chips', continentChips(v));
     set('.flag-total', `${v.flagCount} flags in play`);
