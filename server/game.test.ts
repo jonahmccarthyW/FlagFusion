@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { composeParty, defaultPlacements, majorColors } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { ROLES, type Role } from '../src/party/protocol';
+import { FIRST_PART_POINT as F, GUESS_POINT as G, HINT_FIRST_POINT as HF, ROLES, type Role, STREAK_POINTS as S, SWEET_SPOT_POINTS as SW, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
 import { GameError, PartyGame, scrubIds } from './game';
 
@@ -241,7 +241,7 @@ describe('the fused flag sent to guessers', () => {
 });
 
 describe('scoring', () => {
-  it('guessers: 1 per part, +1 for the first right on each part, nothing extra for all three', () => {
+  it('guessers: points per part, more for the first right on each part, nothing extra for all three', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy', 'Dee']);
     g.updateSettings({ guessSeconds: 0 });
     g.start();
@@ -256,9 +256,9 @@ describe('scoring', () => {
     assert.deepEqual(rows[d.id].first, ['emblem']);
     assert.deepEqual(rows[b.id].first, ['base']);
     assert.deepEqual(rows[c.id].first, ['colors']);
-    assert.equal(rows[d.id].points, 1 + 1);
-    assert.equal(rows[b.id].points, 2 + 1);
-    assert.equal(rows[c.id].points, 3 + 1); // no bonus for getting all three
+    assert.equal(rows[d.id].points, 1 * G + F);
+    assert.equal(rows[b.id].points, 2 * G + F);
+    assert.equal(rows[c.id].points, 3 * G + F); // no bonus for getting all three
     // the flags they actually picked come along, so wrong guesses can be shown as flags
     const dPicks = g.guesses.get(d.id)!.picks!;
     assert.equal(rows[d.id].pickCodes!.base, g.made!.options[dPicks.base!]);
@@ -278,7 +278,7 @@ describe('scoring', () => {
     assert.equal(g.players.find((p) => p.id === g.makerId)!.score, 0);
   });
 
-  it('sweet-spot mode: 2 per part some but not all got; 0 with only one guesser', () => {
+  it('sweet-spot mode: points per part some but not all got; 0 with only one guesser', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy', 'Dee']);
     g.updateSettings({ guessSeconds: 0, sweetSpot: true });
     g.start();
@@ -289,8 +289,8 @@ describe('scoring', () => {
     g.guess(c.id, picksFor(g));
     clock.advance(10);
     g.guess(d.id, picksFor(g, ['base', 'colors']));
-    // base and colours: some but not all -> 2 each; emblem: everyone -> 0
-    assert.equal(g.reveal!.makerPoints, 4);
+    // base and colours: some but not all -> sweet spot each; emblem: everyone -> 0
+    assert.equal(g.reveal!.makerPoints, 2 * SW);
 
     const two = setup(['Ana', 'Ben']).g;
     two.updateSettings({ guessSeconds: 0, sweetSpot: true });
@@ -341,8 +341,8 @@ describe('streaks (per part, like the trivia game)', () => {
     assert.deepEqual(rows.map((r) => r.streaks.colors), [0, 0, 0, 0]);
     assert.deepEqual(rows.map((r) => r.streaks.base), [1, 2, 0, 1]);
     assert.deepEqual(rows.map((r) => r.streakBonus), [[], [], ['emblem'], ['emblem']]);
-    // 3rd turn: only the emblem right (1) + first on it, as the only guesser (1) + emblem streak (1)
-    assert.equal(rows[2].points, 1 + 1 + 1);
+    // 3rd turn: only the emblem right + emblem streak; no "first" with a single guesser
+    assert.equal(rows[2].points, G + S);
   });
 
   it('a missed part resets only that part', () => {
@@ -360,7 +360,7 @@ describe('streaks (per part, like the trivia game)', () => {
       if (row!.streaks.base === 3) break;
     }
     assert.deepEqual(row!.streakBonus, ['base', 'colors', 'emblem']);
-    assert.equal(row!.points, 3 + 3 + row!.first.length);
+    assert.equal(row!.points, 3 * G + 3 * S + row!.first.length * F);
   });
 });
 
@@ -380,10 +380,10 @@ describe('when the timer runs out', () => {
     assert.equal(g.stage, 'reveal');
     const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
     assert.deepEqual(rows[b.id].correct, { base: true, colors: true, emblem: false });
-    assert.equal(rows[b.id].points, 2);
+    assert.equal(rows[b.id].points, 2 * G);
     assert.ok(rows[b.id].auto);
     assert.equal(rows[b.id].picks!.emblem, '');
-    assert.equal(rows[c.id].points, 3); // no "first" for a guess that wasn't locked in
+    assert.equal(rows[c.id].points, 3 * G); // no "first" for a guess that wasn't locked in
     assert.deepEqual(rows[c.id].first, []);
     assert.equal(rows[d.id].picks, null);
     assert.equal(rows[d.id].points, 0);
@@ -401,7 +401,7 @@ describe('when the timer runs out', () => {
     g.tick();
     const row = g.reveal!.rows.find((r) => r.id === b.id)!;
     assert.equal(row.auto, false);
-    assert.equal(row.points, 3 + 3); // all right, and first on all three
+    assert.equal(row.points, 3 * G + 3 * F); // all right, and first on all three
   });
 
   it('uses typed text so far in typing mode', () => {
@@ -528,7 +528,7 @@ describe('gallery and coolest-flag vote', () => {
     assert.deepEqual(g.viewFor(ana).vote!.yourVotes, others(g, ana).slice(0, 2));
   });
 
-  it('scores +1 per vote and +3 for the winner, then shows makers and votes', () => {
+  it('scores points per vote and a winner bonus, then shows makers and votes', () => {
     const { g, players } = game(['Ana', 'Ben', 'Cy']);
     const [ana, ben, cy] = players.map((p) => p.id);
     const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
@@ -538,11 +538,11 @@ describe('gallery and coolest-flag vote', () => {
     for (const id of [ana, ben, cy]) g.doneVoting(id);
     assert.equal(g.stage, 'end');
     const score = (id: string) => g.players.find((p) => p.id === id)!.score - before[id];
-    assert.equal(score(ana), 2 + 3);
-    assert.equal(score(ben), 1);
+    assert.equal(score(ana), 2 * V + W);
+    assert.equal(score(ben), V);
     assert.equal(score(cy), 0);
     const v = g.viewFor(null);
-    assert.deepEqual(v.voteResult, { winners: shotsOf(g, ana), winnerPoints: 3 });
+    assert.deepEqual(v.voteResult, { winners: shotsOf(g, ana), winnerPoints: W });
     const won = v.gallery!.find((x) => x.winner)!;
     assert.equal(won.maker, 'Ana');
     assert.equal(won.votes, 2);
@@ -558,15 +558,16 @@ describe('gallery and coolest-flag vote', () => {
     g.finish(); // host ends the vote
     assert.equal(g.stage, 'end');
     assert.equal(g.voteResult!.winners.length, 3);
-    assert.equal(g.voteResult!.winnerPoints, 1);
-    for (const id of [ana, ben, cy]) assert.equal(g.players.find((p) => p.id === id)!.score - before[id], 2);
+    assert.equal(g.voteResult!.winnerPoints, W / 3);
+    for (const id of [ana, ben, cy]) assert.equal(g.players.find((p) => p.id === id)!.score - before[id], V + W / 3);
 
     const two = game(['Ana', 'Ben', 'Cy']);
     const [a2, b2, c2] = two.players.map((p) => p.id);
     two.g.vote(c2, shotsOf(two.g, a2));
     two.g.vote(a2, shotsOf(two.g, b2));
     two.g.finish();
-    assert.equal(two.g.voteResult!.winnerPoints, 1.5);
+    assert.equal(two.g.voteResult!.winnerPoints, W / 2);
+    assert.ok(Number.isInteger(W / 2) && Number.isInteger(W / 3), 'a 2- or 3-way tie splits into whole points');
   });
 
   it('counts votes not yet finished when the timer runs out, and no winner if nobody voted', () => {
@@ -663,11 +664,51 @@ describe('catch-up hints', () => {
     g.guess(ana, picksFor(g)); // right this time
     const row = g.reveal!.rows.find((r) => r.id === ana)!;
     assert.deepEqual(row.hinted, ['colors']);
-    assert.ok(row.first.includes('colors'));
-    // first on base and emblem +1 each, on the hinted colours +0.5
-    assert.equal(row.points, 3 + 1 + 1 + 0.5 + row.streakBonus.length);
+    assert.deepEqual(row.first, [], 'no "first" with a single guesser');
+    assert.equal(row.points, 3 * G + row.streakBonus.length * S);
     g.next(null);
     assert.equal(g.viewFor(ana).hintsComing, undefined, 'got it right: hint gone');
+  });
+
+  it('first on a hinted part is worth half', () => {
+    const { g, players, clock } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ easyRounds: 8, hardRounds: 0, guessSeconds: 0 });
+    g.start();
+    const ana = players[0].id;
+    let anaTurns = 0;
+    for (;;) {
+      makeFirst(g);
+      const anaGuesses = g.makerId !== ana;
+      // Ana locks in first: colours wrong on her first 2 flags, all right on the 3rd
+      if (anaGuesses) g.guess(ana, picksFor(g, anaTurns < 2 ? ['colors'] : []));
+      for (const p of g.players)
+        if (p.id !== ana && p.id !== g.makerId) {
+          clock.advance(10);
+          g.guess(p.id, picksFor(g));
+        }
+      const row = g.reveal!.rows.find((r) => r.id === ana);
+      g.next(null);
+      if (!anaGuesses) continue;
+      if (++anaTurns < 3) continue;
+      assert.deepEqual(row!.hinted, ['colors']);
+      assert.deepEqual([...row!.first].sort(), ['base', 'colors', 'emblem']);
+      // 3 right, first on base and emblem, first on the hinted colours (worth less)
+      assert.equal(row!.points, 3 * G + 2 * F + HF + row!.streakBonus.length * S);
+      assert.ok(HF < F && Number.isInteger(HF));
+      break;
+    }
+  });
+
+  it('gives nobody "first" in a 2-player game', () => {
+    const { g, players } = setup(['Ana', 'Ben']);
+    g.updateSettings({ guessSeconds: 0 });
+    g.start();
+    makeFirst(g);
+    const guesser = players.find((p) => p.id !== g.makerId)!.id;
+    g.guess(guesser, picksFor(g));
+    const row = g.reveal!.rows.find((r) => r.id === guesser)!;
+    assert.deepEqual(row.first, []);
+    assert.equal(row.points, 3 * G);
   });
 
   it('gives the base and emblem hints too', () => {
@@ -700,5 +741,23 @@ describe('catch-up hints', () => {
     const { letterPattern } = await import('./game');
     assert.equal(letterPattern('France'), 'F _ _ _ _ _');
     assert.equal(letterPattern('Sri Lanka'), 'S _ _   _ _ _ _ _');
+  });
+});
+
+describe('voting for your own flag', () => {
+  it('is allowed when the host switches it on, and counts', () => {
+    const { g, players } = setup(['Ana', 'Ben']);
+    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0, voteOwnFlag: true });
+    g.start();
+    playAll(g);
+    assert.equal(g.stage, 'vote');
+    const [ana, ben] = players.map((p) => p.id);
+    const own = g.gallery.find((s) => s.makerId === ana)!.id;
+    assert.equal(g.votesEach(ana), 1);
+    g.vote(ana, [own]);
+    g.vote(ben, [own]);
+    g.finish();
+    assert.equal(g.gallery.find((s) => s.id === own)!.votes, 2);
+    assert.deepEqual(g.voteResult!.winners, [own]);
   });
 });

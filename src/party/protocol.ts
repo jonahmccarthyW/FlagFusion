@@ -8,31 +8,37 @@ export type Role = 'base' | 'colors' | 'emblem';
 export const ROLES: Role[] = ['base', 'colors', 'emblem'];
 export const ROLE_NAME: Record<Role, string> = { base: 'Base', colors: 'Colours', emblem: 'Emblem' };
 
+// Points. Everything is doubled from 1-point units so that the half point for being first with a
+// hint, and the winner bonus split between 2, 3 or 6 tied flags, come out as whole numbers.
+export const GUESS_POINT = 2; // per part right
+export const FIRST_PART_POINT = 2; // first to lock in a right answer for that part (3+ players)
+export const SWEET_SPOT_POINTS = 4; // maker, per part some but not all got (sweet-spot mode only)
+
 /**
  * Streaks, like the trivia game but per part: once you've got the same part (say, the emblem)
  * right STREAK_LENGTH times in a row, each further right answer for that part earns STREAK_POINTS
  * extra. Getting that part wrong (or not guessing) resets it; other parts don't matter.
  */
 export const STREAK_LENGTH = 3;
-export const STREAK_POINTS = 1;
+export const STREAK_POINTS = 2;
 
 /**
  * Catch-up hints, per part, switched on by themselves: miss the same part HINT_AFTER times in a row
  * and you get that part's hint (colours: pie chart, base: tiny blurry flag, emblem: where it sits on
  * its own flag) until you get it right again. FIFTY_AFTER misses in a row adds a 50/50 on that part
  * (half the wrong names crossed out; in typing mode the first letter and length). Being first on a
- * part you had a hint for is worth HINT_FIRST_POINT instead of 1.
+ * part you had a hint for is worth HINT_FIRST_POINT instead of FIRST_PART_POINT.
  */
 export const HINT_AFTER = 2;
 export const FIFTY_AFTER = 4;
-export const HINT_FIRST_POINT = 0.5;
+export const HINT_FIRST_POINT = 1;
 
 /**
  * Best-flag vote (after the last round): everyone votes for the coolest-looking flags. A flag's
  * maker gets VOTE_POINT per vote, and the winner WINNER_POINTS (split evenly if flags tie).
  */
-export const VOTE_POINT = 1;
-export const WINNER_POINTS = 3;
+export const VOTE_POINT = 2;
+export const WINNER_POINTS = 6;
 export const MAX_TITLE = 40; // a flag's funny name
 
 /** Emoji anyone can send during reveals, the vote and the final scores (same as the trivia quiz). */
@@ -50,6 +56,7 @@ export interface Settings {
   sweetSpot: boolean; // optional mode: maker scores 2 per part some-but-not-all guessers got right (else 0)
   guessSeconds: number; // 0 = no timer
   bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
+  voteOwnFlag: boolean; // players may vote for their own flags too
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -62,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sweetSpot: false,
   guessSeconds: 60,
   bestFlagVote: true,
+  voteOwnFlag: false,
 };
 
 export interface FlagRef {
@@ -104,7 +112,7 @@ export interface RevealRow {
   pickCodes: Record<Role, string | null> | null; // the flag each pick means (null: blank, or typed name not recognised)
   correct: Record<Role, boolean>;
   points: number;
-  first: Role[]; // parts they were the first to get right (+1 each)
+  first: Role[]; // parts they were the first to get right (FIRST_PART_POINT each)
   auto: boolean; // didn't lock in: what they had picked when time ran out
   streaks: Record<Role, number>; // after this turn
   streakBonus: Role[]; // parts whose streak earned extra points this turn

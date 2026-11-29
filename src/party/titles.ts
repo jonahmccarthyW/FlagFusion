@@ -1,5 +1,5 @@
-// Funny names for made flags, built from the countries that went into them:
-// France + Japan -> "The Grand Duchy of Frapan", Spain + Canada -> "Spanada Free State".
+// Names for made flags: a mix of the countries that went into them, sometimes in a real-country
+// style: France + Japan -> "Frapan" or "Republic of Frapan", Spain + Canada -> "Spainada".
 // Used on the maker's phone (they can reroll it or type their own) and by the server when none is sent.
 
 import { MAX_TITLE } from './protocol';
@@ -11,39 +11,21 @@ const FILLER = new Set([
   'north', 'south', 'east', 'west', 'central', 'new', 'great', 'sint', 'san', 'santa', 'sao', 'el', 'la', 'le', 'de',
 ]);
 
+// Real-country styles. About half the time the name is just the mix on its own.
 const PLAIN = [
-  '{X}',
   '{X}stan',
   '{X}ia',
   'Greater {X}',
-  'Lesser {X}',
   'New {X}',
-  'Upper {X}',
-  'Lower {X}',
-  'Outer {X}',
-  'The Kingdom of {X}',
-  'The Grand Duchy of {X}',
-  "The People's Republic of {X}",
-  'The Most Serene Republic of {X}',
-  'The Federated States of {X}',
-  'The United Emirates of {X}',
-  'The Holy {X} Empire',
-  'The Principality of {X}',
-  '{X} Free State',
-  'The {X} Archipelago',
-  'The {X} Commonwealth',
-  'The Isle of {X}',
-  'The Sovereign Sandbar of {X}',
-  '{X} (Probably)',
-  '{X}, Population 4',
-  '{X}: The Sequel',
-  'Definitely Real {X}',
-  'The Snack Republic of {X}',
-  'The Disputed Roundabout of {X}',
-  'The Unsinkable Isle of {X}',
-  'The Lost Kingdom of {X}',
-  'The Duchy of {X}-on-Sea',
-  'Royal {X}',
+  'North {X}',
+  'South {X}',
+  'Republic of {X}',
+  'Kingdom of {X}',
+  'United States of {X}',
+  'Grand Duchy of {X}',
+  'Principality of {X}',
+  'Federation of {X}',
+  '{X} Islands',
 ];
 
 // Countries whose every word is filler.
@@ -114,7 +96,7 @@ export function funnyTitle(countries: string[], rand: () => number = Math.random
     const b = pick(names.filter((n) => n !== a));
     x = blend(a, b, rand);
   }
-  let template = pick(PLAIN);
+  let template = rand() < 0.5 ? '{X}' : pick(PLAIN);
   // "Frapanstan" yes, "Swedenia" no: endings only go on names that end in a consonant.
   if ((template === '{X}stan' || template === '{X}ia') && VOWEL.test(x.slice(-1))) template = 'Greater {X}';
   return cleanTitle(template.replace('{X}', x));

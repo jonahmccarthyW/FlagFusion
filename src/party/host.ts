@@ -4,7 +4,7 @@
 
 import './party.css';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteSummary } from './gallery';
-import { type ServerMsg, type Settings, type View, WINNER_POINTS } from './protocol';
+import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, type Settings, STREAK_POINTS, SWEET_SPOT_POINTS, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction } from './reactions';
 import { esc, fireBadges, PartySocket, standings, toast } from './socket';
 
@@ -76,15 +76,15 @@ function lobbyHtml() {
           </div>
         </div>
         <div class="setting">
-          <div><b>Easy rounds</b><small>Each round, everyone makes one flag. Wrong answers are random flags.</small></div>
+          <div><b>Easy rounds</b><small>Everyone makes one flag per round. Random wrong answers.</small></div>
           <div class="stepper" data-setting="easyRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
         </div>
         <div class="setting">
-          <div><b>Hard rounds</b><small>Wrong answers look like the real ones. Played after the easy rounds.</small></div>
+          <div><b>Hard rounds</b><small>Look-alike wrong answers. Played after the easy rounds.</small></div>
           <div class="stepper" data-setting="hardRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
         </div>
         <div class="setting">
-          <div><b>Guess timer</b><small>When time runs out, whatever players picked so far counts</small></div>
+          <div><b>Guess timer</b><small>Picks so far count when time runs out</small></div>
           <select data-setting="guessSeconds">
             <option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option>
             <option value="60">60 s</option><option value="90">90 s</option><option value="120">2 min</option>
@@ -97,11 +97,13 @@ function lobbyHtml() {
         <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>Organisations</b><small>EU, UN, ASEAN, Arab League…</small></span></label>
 
         <h2>Scoring</h2>
-        <p class="muted small">Guessers: 1 point per part right. ⚡ +1 for the first to lock in the right base, colours or emblem (each part separately). 🔥 The same part right 3+ times in a row earns +1 extra each time. Makers score 0.</p>
-        <label class="toggle"><input type="checkbox" data-setting="sweetSpot"><span><b>Sweet-spot mode for the maker</b>
-          <small>Off (normal): the maker scores 0. On: the maker gets 2 points for each part that some, but not all, guessers got right (needs 3+ players).</small></span></label>
-        <label class="toggle"><input type="checkbox" data-setting="bestFlagVote"><span><b>Coolest flag vote at the end</b>
-          <small>Everyone votes for the best-looking flags. +1 per vote to its maker, +${WINNER_POINTS} for the winner (split if flags tie). All the flags are shown at the end either way.</small></span></label>
+        <p class="muted small">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (3+ players), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 hint after 2 misses. Makers score 0.</p>
+        <label class="toggle"><input type="checkbox" data-setting="sweetSpot"><span><b>Sweet-spot mode</b>
+          <small>Maker gets +${SWEET_SPOT_POINTS} per part some, but not all, guessers get. Needs 3+ players.</small></span></label>
+        <label class="toggle"><input type="checkbox" data-setting="bestFlagVote"><span><b>Coolest flag vote</b>
+          <small>At the end: +${VOTE_POINT} per vote, +${WINNER_POINTS} for the winner (split on a tie). All flags are shown either way.</small></span></label>
+        <label class="toggle sub-toggle"><input type="checkbox" data-setting="voteOwnFlag"><span><b>Can vote for your own flag</b>
+          <small>Off: only other people's flags.</small></span></label>
 
         <button class="big start">Start game</button>
         <p class="start-hint muted"></p>
@@ -274,6 +276,7 @@ function update() {
     root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
     root.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));
     root.querySelector('.flag-count')!.textContent = `${v.flagCount} flags in play`;
+    root.querySelector<HTMLElement>('.sub-toggle')!.hidden = !s.bestFlagVote;
     const start = root.querySelector<HTMLButtonElement>('.start')!;
     start.disabled = connected.length < 2;
     const total = s.easyRounds + s.hardRounds;

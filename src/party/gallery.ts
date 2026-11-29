@@ -90,7 +90,7 @@ export async function saveFlag(item: GalleryItem) {
   await saveCanvas(c, `${slug(item.title)}.png`);
 }
 
-/** Every flag on one PNG: flag, name, maker and votes, the winner(s) in gold. */
+/** Every flag on one PNG: flag, name, maker and votes; the winner(s) get a crown. */
 export async function saveGallery(items: GalleryItem[]) {
   const list = galleryOrder(items);
   const imgs = await Promise.all(list.map((g) => loadImage(g.img)));
@@ -119,10 +119,6 @@ export async function saveGallery(items: GalleryItem[]) {
   list.forEach((g, i) => {
     const x = pad + (i % cols) * (cw + pad);
     const y = head + Math.floor(i / cols) * (fh + th + pad);
-    if (g.winner) {
-      ctx.fillStyle = '#f5b83d';
-      ctx.fillRect(x - 8, y - 8, cw + 16, fh + 16);
-    }
     ctx.drawImage(imgs[i], x, y, cw, fh);
     if (g.winner) {
       ctx.font = '56px system-ui, sans-serif';

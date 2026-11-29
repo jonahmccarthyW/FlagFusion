@@ -5,12 +5,11 @@ import { type HintComing, type Hints, ROLE_NAME, type Role } from './protocol';
 
 export const HINT_ICON: Record<Role, string> = { colors: '🥧', base: '🔲', emblem: '📍' };
 
-/** A pie chart of colours (shares add up to 1), each slice labelled with its percentage. */
+/** A pie chart of colours (shares add up to 1). */
 export function pieSvg(slices: { c: string; a: number }[]): string {
   const r = 50, cx = 60, cy = 60;
   let angle = -Math.PI / 2;
   let out = '';
-  const labels: string[] = [];
   for (const s of slices) {
     const sweep = s.a * Math.PI * 2;
     const end = angle + sweep;
@@ -20,12 +19,11 @@ export function pieSvg(slices: { c: string; a: number }[]): string {
       const [x2, y2] = [cx + r * Math.cos(end), cy + r * Math.sin(end)];
       out += `<path d="M${cx},${cy} L${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${sweep > Math.PI ? 1 : 0} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${s.c}"/>`;
     }
-    labels.push(`<li><i style="background:${s.c}"></i>${Math.round(s.a * 100)}%</li>`);
     angle = end;
   }
   // A thin ring so white and pale slices still show against the page.
   out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#fff6" stroke-width="1.5"/>`;
-  return `<div class="pie"><svg viewBox="0 0 120 120" aria-hidden="true">${out}</svg><ul>${labels.join('')}</ul></div>`;
+  return `<svg class="pie-chart" viewBox="0 0 120 120" aria-hidden="true">${out}</svg>`;
 }
 
 /** The base flag as a 16x12 block picture (from its base64 RGB thumbnail). */
@@ -53,31 +51,30 @@ export function describeSpot(b: [number, number, number, number]): string {
   return `${where}, ${size}`;
 }
 
-/** Adds the emblem's home-spot outline to the fused flag's SVG markup. */
+/**
+ * Marks where the emblem sits on its own flag: everything outside that box is dimmed, and the box
+ * gets a black and yellow edge, so it shows up on any flag (white ones like Nepal's too).
+ */
 export function withEmblemSpot(svg: string, b: [number, number, number, number]): string {
   const [x, y, w, h] = b;
   const box =
-    `<g class="hint-spot" pointer-events="none"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width="7" opacity="0.6"/>` +
+    `<g class="hint-spot" pointer-events="none">` +
+    `<path d="M-50,-50H690V530H-50Z M${x},${y}v${h}h${w}v${-h}Z" fill="#000" fill-opacity="0.45" fill-rule="evenodd"/>` +
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width="8"/>` +
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#ffe14d" stroke-width="4" stroke-dasharray="14 8"/></g>`;
   return svg.replace(/<\/svg>\s*$/, `${box}</svg>`);
 }
 
-/** The hint cards under the flag on the guess screen. */
-export function hintPanel(h: Hints, typing: boolean): string {
-  const cards: string[] = [];
-  if (h.colors)
-    cards.push(`<div class="hint-card"><b>${HINT_ICON.colors} Colours hint</b><small>The colours flag's real colours, and how much of it each one covers</small>${pieSvg(h.colors)}</div>`);
-  if (h.base) cards.push(`<div class="hint-card"><b>${HINT_ICON.base} Base hint</b><small>The base flag, very blurry, in its own colours</small>${pixelFlagSvg(h.base)}</div>`);
-  if (h.emblem)
-    cards.push(`<div class="hint-card"><b>${HINT_ICON.emblem} Emblem hint</b><small>The yellow box on the flag is where the emblem sits on its own flag: ${describeSpot(h.emblem)}</small></div>`);
-  const fifty = Object.keys((typing ? h.letters : h.crossed) ?? {}) as Role[];
-  if (fifty.length)
-    cards.push(
-      `<div class="hint-card"><b>✂️ 50/50</b><small>${
-        typing ? 'The first letter and the number of letters, under the box' : "Half the wrong names are crossed out on that part's tab"
-      }: ${fifty.map((r) => ROLE_NAME[r]).join(', ')}</small></div>`,
-    );
-  return cards.length ? `<div class="hint-panel">${cards.join('')}</div>` : '';
+/** Percentages for the pie's tooltip: "red 50%, white 30%...". */
+const pieTitle = (slices: { c: string; a: number }[]) => slices.map((s) => `${Math.round(s.a * 100)}%`).join(' / ');
+
+/** The small hint that sits right on a part's button (nothing if there's no hint for it). */
+export function miniHint(h: Hints, r: Role): string {
+  if (r === 'colors' && h.colors) return `<span class="mini-hint" title="Colours hint: ${pieTitle(h.colors)}">${pieSvg(h.colors)}</span>`;
+  if (r === 'base' && h.base) return `<span class="mini-hint" title="Base hint: the base flag, blurry">${pixelFlagSvg(h.base)}</span>`;
+  if (r === 'emblem' && h.emblem) return `<span class="mini-hint pin" title="Emblem hint: the box on the flag is where it sits on its own flag (${describeSpot(h.emblem)})">📍</span>`;
+  if (h.crossed?.[r] || h.letters?.[r]) return `<span class="mini-hint pin" title="50/50">✂️</span>`;
+  return '';
 }
 
 /** "🥧 Colours, 🔲 Base (+ 50/50)" */

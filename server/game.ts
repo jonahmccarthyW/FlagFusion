@@ -7,15 +7,12 @@
 
 import { composeParty, emblemGroups, confusable, majorColors, type Placement, samePalette, W, H } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { setAllowed } from '../src/sets';
 import type { FlagData, FlagMeta } from '../src/types';
 
-export const GUESS_POINT = 1; // per correct part
-export const FIRST_PART_POINT = 1; // first to lock in a right answer for that part
-export const SWEET_SPOT_POINTS = 2; // maker, only in sweet-spot mode
 export const HAND_SIZE = 3; // flags the maker is dealt for each part
 export const OPTION_COUNT = 8;
 export const MAX_NAME = 20;
@@ -222,6 +219,7 @@ export class PartyGame {
       sweetSpot: b(s.sweetSpot, c.sweetSpot),
       guessSeconds: n(s.guessSeconds, 0, 300, c.guessSeconds),
       bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
+      voteOwnFlag: b(s.voteOwnFlag, c.voteOwnFlag),
     };
     if (next.easyRounds + next.hardRounds === 0) next.easyRounds = 1;
     this.settings = next;
@@ -621,7 +619,9 @@ export class PartyGame {
     }
     const locked = [...this.guesses.entries()].filter(([id, g]) => this.player(id) && !g.auto).sort((a, b) => a[1].at - b[1].at);
     // Each part has its own "first": whoever locked in earliest with that part right.
-    const firstOn = Object.fromEntries(ROLES.map((r) => [r, locked.find(([, g]) => isRight(g, r))?.[0]])) as Record<Role, string | undefined>;
+    // Not with a single guesser (a 2-player game): they'd always be first.
+    const race = this.guessers().length >= 2;
+    const firstOn = Object.fromEntries(ROLES.map((r) => [r, race ? locked.find(([, g]) => isRight(g, r))?.[0] : undefined])) as Record<Role, string | undefined>;
 
     // Which flag each pick means, so a wrong guess can be shown as a flag too.
     const pickCodesOf = (g: Guess) =>
@@ -689,10 +689,15 @@ export class PartyGame {
 
   // ------------------------------------------------------------ best-flag vote
 
-  /** How many flags this player can vote for (not their own). */
+  /** Can this player vote for this flag? (Their own only if the host allows it.) */
+  private canVoteFor(id: string, s: Shot): boolean {
+    return this.settings.voteOwnFlag || s.makerId !== id;
+  }
+
+  /** How many flags this player can vote for. */
   votesEach(id: string): number {
-    const others = this.gallery.filter((s) => s.makerId !== id).length;
-    return Math.min(votesFor(this.gallery.length), others);
+    const allowed = this.gallery.filter((s) => this.canVoteFor(id, s)).length;
+    return Math.min(votesFor(this.gallery.length), allowed);
   }
 
   /** The flags a player is voting for so far (they can change them until they press Done). */
@@ -705,7 +710,7 @@ export class PartyGame {
     for (const g of list) {
       const shot = this.gallery.find((s) => s.id === g);
       if (!shot) throw new GameError("That flag isn't in this game.");
-      if (shot.makerId === id) throw new GameError("You can't vote for your own flag.");
+      if (!this.canVoteFor(id, shot)) throw new GameError("You can't vote for your own flag.");
     }
     const max = this.votesEach(id);
     if (list.length > max) throw new GameError(`You only have ${max} vote${max === 1 ? '' : 's'}.`);
@@ -738,7 +743,7 @@ export class PartyGame {
       if (!this.player(voter)) continue;
       for (const g of ids) {
         const s = this.gallery.find((x) => x.id === g);
-        if (s && s.makerId !== voter) s.votes++;
+        if (s && this.canVoteFor(voter, s)) s.votes++;
       }
     }
     const most = Math.max(0, ...this.gallery.map((s) => s.votes));

@@ -4,6 +4,11 @@ Last updated: 2026-11-29
 
 ## Current task: none in progress
 
+### Latest (2026-11-29, not committed yet)
+- All points are doubled (values in `src/party/protocol.ts`): +2 per right part, +2 for first, +1 for first with a hint, +2 streak, +4 sweet spot, +2 per vote, +6 winner (split on a tie). The older notes below use the old numbers.
+- No "first" points with a single guesser (2-player games). Host setting `voteOwnFlag` (off by default).
+- Plainer flag names; name box under the flag preview; compact side-by-side reveal; shorter lobbies; small hints shown on the part buttons; no gold border in the gallery download.
+
 ### Last done (2026-11-29): catch-up hints
 - 2 misses in a row on a part switch that part's hint on automatically, until the player gets it right: colours pie chart, blurry base thumbnail, or a box where the emblem sits on its own flag. 4 misses in a row add a 50/50 (crossed-out names, or first letter and length in typing mode). Being ⚡ first with a hint is worth +0.5.
 - The code is in `server/game.ts` (`hintsComing`, `hintsFor`, misses counted in `doReveal`), `src/party/hints.ts` and `player.ts`. Tests: 43 pass. Party test passes in both modes.
