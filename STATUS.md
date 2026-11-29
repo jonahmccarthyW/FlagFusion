@@ -4,7 +4,12 @@ Last updated: 2026-11-29
 
 ## Current task: none in progress
 
-### Last done (2026-11-29): party end-of-game features
+### Last done (2026-11-29): catch-up hints
+- 2 misses in a row on a part switch that part's hint on automatically, until the player gets it right: colours pie chart, blurry base thumbnail, or a box where the emblem sits on its own flag. 4 misses in a row add a 50/50 (crossed-out names, or first letter and length in typing mode). Being ⚡ first with a hint is worth +0.5.
+- The code is in `server/game.ts` (`hintsComing`, `hintsFor`, misses counted in `doReveal`), `src/party/hints.ts` and `player.ts`. Tests: 43 pass. Party test passes in both modes.
+- Note: stopping the background `npx tsx server/server.ts` task leaves the node process running on Windows. Check port 8099 and kill it by PID.
+
+### Earlier (2026-11-29): party end-of-game features
 - Funny flag names (`src/party/titles.ts`). The maker can tap 🎲 for a new one or type their own. Names show from the reveal on.
 - Coolest flag vote after the last round. There is a host setting `bestFlagVote`, which is on by default. Each player gets 1 vote per 4 flags (up to 3) and can't vote for their own flag. Makers get +1 per vote; the winner gets +3, split evenly between tied flags (so scores can have decimals, like 1.5). The vote ends when everyone presses Done, when the timer runs out (30 s + 3 s per flag, up to 120 s), or when the host ends it.
 - The gallery of every flag is always shown at the end. The server serves the images at `/g/ROOM/ID.svg`. The host can download one flag or all of them as a PNG (`src/party/gallery.ts`).

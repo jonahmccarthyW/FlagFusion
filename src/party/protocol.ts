@@ -17,6 +17,17 @@ export const STREAK_LENGTH = 3;
 export const STREAK_POINTS = 1;
 
 /**
+ * Catch-up hints, per part, switched on by themselves: miss the same part HINT_AFTER times in a row
+ * and you get that part's hint (colours: pie chart, base: tiny blurry flag, emblem: where it sits on
+ * its own flag) until you get it right again. FIFTY_AFTER misses in a row adds a 50/50 on that part
+ * (half the wrong names crossed out; in typing mode the first letter and length). Being first on a
+ * part you had a hint for is worth HINT_FIRST_POINT instead of 1.
+ */
+export const HINT_AFTER = 2;
+export const FIFTY_AFTER = 4;
+export const HINT_FIRST_POINT = 0.5;
+
+/**
  * Best-flag vote (after the last round): everyone votes for the coolest-looking flags. A flag's
  * maker gets VOTE_POINT per vote, and the winner WINNER_POINTS (split evenly if flags tie).
  */
@@ -59,6 +70,21 @@ export interface FlagRef {
   colors?: number; // in the maker's hand: how many main colours it has (base and colours must match)
 }
 
+/** Your hints for this flag (only ever sent to you). */
+export interface Hints {
+  colors?: { c: string; a: number }[]; // the colours flag's main colours and how much of it each covers (adds up to 1)
+  base?: string; // the base flag as a 16x12 RGB picture, base64
+  emblem?: [number, number, number, number]; // where the emblem sits on its own flag (640x480 units)
+  crossed?: Partial<Record<Role, number[]>>; // 50/50, multiple choice: option indexes that are wrong for that part
+  letters?: Partial<Record<Role, string>>; // 50/50, typing: the answer as "F _ _ _ _ _"
+}
+
+/** A hint you'll get on the next flag you guess. */
+export interface HintComing {
+  role: Role;
+  fifty: boolean;
+}
+
 export interface PlayerView {
   id: string;
   name: string;
@@ -82,6 +108,7 @@ export interface RevealRow {
   auto: boolean; // didn't lock in: what they had picked when time ran out
   streaks: Record<Role, number>; // after this turn
   streakBonus: Role[]; // parts whose streak earned extra points this turn
+  hinted: Role[]; // parts they had a hint for
 }
 
 export interface RevealView {
@@ -136,6 +163,8 @@ export interface View {
   yourPicks?: Picks | null;
   yourTyped?: Typed | null;
   millisLeft?: number | null; // guess timer
+  hints?: Hints; // yours, while guessing
+  hintsComing?: HintComing[]; // yours, for the next flag you guess
   reveal?: RevealView;
   millisUntilNext?: number;
   flagCount: number; // flags in play with these settings

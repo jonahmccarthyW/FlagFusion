@@ -612,3 +612,93 @@ describe('reactions', () => {
     assert.equal(g.react('stranger', '👏'), null);
   });
 });
+
+describe('catch-up hints', () => {
+  /** Ana and Ben take turns making; on Ben's turns Ana guesses, getting `wrong` parts wrong. */
+  const twoPlayers = (typing = false) => {
+    const s = setup(['Ana', 'Ben']);
+    s.g.updateSettings({ easyRounds: 8, hardRounds: 0, guessSeconds: 0, typing });
+    s.g.start();
+    return s;
+  };
+  /** Plays turns until Ana is guessing again, with Ana missing `wrong` on the flags she guesses. */
+  const anaGuesses = (g: PartyGame, ana: string, ben: string, wrong: Role[]) => {
+    if (g.makerId === ana) {
+      makeFirst(g);
+      g.guess(ben, picksFor(g));
+      g.next(null);
+    }
+    makeFirst(g);
+    assert.equal(g.makerId, ben);
+    g.guess(ana, picksFor(g, wrong));
+    const row = g.reveal!.rows.find((r) => r.id === ana)!;
+    g.next(null);
+    return row;
+  };
+  /** Gets Ana to the point where she's about to guess a flag. */
+  const toAnasGuess = (g: PartyGame, ana: string, ben: string) => {
+    if (g.makerId === ana) {
+      makeFirst(g);
+      g.guess(ben, picksFor(g));
+      g.next(null);
+    }
+    makeFirst(g);
+  };
+
+  it('gives a colours pie chart after 2 misses in a row, only to that player, until they get it right', () => {
+    const { g, players } = twoPlayers();
+    const [ana, ben] = players.map((p) => p.id);
+    anaGuesses(g, ana, ben, ['colors']);
+    assert.equal(g.viewFor(ana).hintsComing, undefined, 'one miss is not enough');
+    anaGuesses(g, ana, ben, ['colors']);
+    assert.deepEqual(g.viewFor(ana).hintsComing, [{ role: 'colors', fifty: false }]);
+    toAnasGuess(g, ana, ben);
+    const h = g.viewFor(ana).hints!;
+    assert.ok(h.colors && h.colors.length >= 2);
+    assert.ok(Math.abs(h.colors.reduce((s, c) => s + c.a, 0) - 1) < 0.01);
+    assert.equal(h.base, undefined);
+    assert.equal(h.emblem, undefined);
+    assert.equal(g.viewFor(ben).hints, undefined);
+    assert.equal(g.viewFor(null).hints, undefined);
+    g.guess(ana, picksFor(g)); // right this time
+    const row = g.reveal!.rows.find((r) => r.id === ana)!;
+    assert.deepEqual(row.hinted, ['colors']);
+    assert.ok(row.first.includes('colors'));
+    // first on base and emblem +1 each, on the hinted colours +0.5
+    assert.equal(row.points, 3 + 1 + 1 + 0.5 + row.streakBonus.length);
+    g.next(null);
+    assert.equal(g.viewFor(ana).hintsComing, undefined, 'got it right: hint gone');
+  });
+
+  it('gives the base and emblem hints too', () => {
+    const { g, players } = twoPlayers();
+    const [ana, ben] = players.map((p) => p.id);
+    anaGuesses(g, ana, ben, ['base', 'emblem']);
+    anaGuesses(g, ana, ben, ['base', 'emblem']);
+    toAnasGuess(g, ana, ben);
+    const h = g.viewFor(ana).hints!;
+    assert.equal(Buffer.from(h.base!, 'base64').length, 16 * 12 * 3);
+    assert.equal(h.base, meta(g.made!.answer.base).thumb);
+    assert.deepEqual(h.emblem, meta(g.made!.answer.emblem).emblem);
+    assert.equal(h.colors, undefined);
+  });
+
+  it('adds a 50/50 after 4 misses: wrong names crossed out, the same every time', () => {
+    const { g, players } = twoPlayers();
+    const [ana, ben] = players.map((p) => p.id);
+    for (let i = 0; i < 4; i++) anaGuesses(g, ana, ben, ['colors']);
+    assert.deepEqual(g.viewFor(ana).hintsComing, [{ role: 'colors', fifty: true }]);
+    toAnasGuess(g, ana, ben);
+    const crossed = g.viewFor(ana).hints!.crossed!.colors!;
+    assert.deepEqual(g.viewFor(ana).hints!.crossed!.colors, crossed);
+    const answers = ROLES.map((r) => g.made!.answer[r]);
+    assert.ok(crossed.length >= 2);
+    assert.ok(crossed.every((i) => !answers.includes(g.made!.options[i])));
+  });
+
+  it('typing mode: the 50/50 shows the first letter and the length', async () => {
+    const { letterPattern } = await import('./game');
+    assert.equal(letterPattern('France'), 'F _ _ _ _ _');
+    assert.equal(letterPattern('Sri Lanka'), 'S _ _   _ _ _ _ _');
+  });
+});

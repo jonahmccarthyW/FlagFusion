@@ -43,6 +43,12 @@ Builds the game and starts the party server on port 8080. On the laptop open htt
 - Everyone else guesses which country gave each part: from 8 names (hard rounds use look-alike wrong answers), or by typing names (spelling is forgiving, look-alikes count).
 - Guessers: 1 per part right, ⚡ +1 for the first to lock in the right answer on each part, 🔥 +1 per part on a streak of 3+ in a row (per part). No bonus for all three.
 - Maker: 0. Optional sweet-spot mode: 2 per part that some, but not all, guessers got right.
+- **💡 Catch-up hints** (`src/party/hints.ts`): miss the same part 2 times in a row and you get its hint automatically on the next flags you guess, until you get that part right again. Only your own phone gets your hints.
+  - **🥧 Colours**: a pie chart of the colours flag's real colours, showing how much of the flag each covers.
+  - **🔲 Base**: a tiny, blurry version of the base flag.
+  - **📍 Emblem**: a box on the flag showing where the emblem sits on its own flag.
+  - **✂️ 50/50**: after 4 misses in a row you also get this. Half the wrong names are crossed out, or in typing mode you see the first letter and the length.
+  - Being ⚡ first on a part you had a hint for is worth +0.5 instead of +1. The waiting screen and the reveal show the hints you'll get next.
 - **Flag names**: each flag gets a funny name made from its countries (France + Japan → "The Grand Duchy of Frapan", `src/party/titles.ts`). The maker can tap 🎲 for another one or type their own. Guessers only see it after the reveal.
 - **Coolest flag vote** (host setting, on by default): after the last round everyone votes for the best-looking flags, but not their own. Makers aren't shown during the vote. With more flags you get more votes: 1 for every 4 flags, up to 3. Makers get +1 per vote and the winner gets +3. If flags tie, the 3 points are split between them (1.5 each for two, 1 each for three).
 - **Gallery**: the end screen always shows every flag made, with its name, maker and parts, plus votes if there was a vote. The host can save each flag as a PNG, or all of them as one picture.

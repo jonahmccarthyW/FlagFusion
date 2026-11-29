@@ -7,7 +7,7 @@
 
 import { composeParty, emblemGroups, confusable, majorColors, type Placement, samePalette, W, H } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { DEFAULT_SETTINGS, type Difficulty, type FlagRef, type GalleryItem, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { setAllowed } from '../src/sets';
@@ -41,6 +41,13 @@ export interface Player {
   joinedAt: number;
   device: string | null; // the phone it joined from
   streaks: Record<Role, number>; // right in a row, per part (see STREAK_LENGTH)
+  misses: Record<Role, number>; // wrong in a row, per part (see HINT_AFTER)
+}
+
+/** A guesser's hints for the current flag. */
+interface TurnHints {
+  roles: Role[]; // parts with a hint
+  hints: Hints;
 }
 
 interface Made {
@@ -103,6 +110,7 @@ export class PartyGame {
   voteDeadline: number | null = null;
   voteResult: VoteResult | null = null;
   private lastReact = new Map<string, number>();
+  private turnHints = new Map<string, TurnHints>(); // player id -> this flag's hints, made once so the 50/50 doesn't change
   private madeThisRound = new Set<string>();
   private matcher: NameMatcher;
   private thumbs = new Map<string, Buffer>();
@@ -149,7 +157,7 @@ export class PartyGame {
       throw new GameError('Someone already has that name.');
     }
     if (this.players.length >= 12) throw new GameError('This game is full (12 players).');
-    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks() };
+    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), misses: noStreaks() };
     this.players.push(p);
     this.bump();
     return p;
@@ -232,7 +240,7 @@ export class PartyGame {
   start() {
     if (this.stage !== 'lobby') throw new GameError('The game has already started.');
     if (this.players.filter((p) => p.connected).length < 2) throw new GameError('You need at least 2 players.');
-    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
+    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks()), (p.misses = noStreaks())));
     this.clearGallery();
     this.round = 1;
     this.turn = 0;
@@ -246,7 +254,7 @@ export class PartyGame {
     if (this.stage === 'lobby') return; // someone else already pressed it
     if (this.stage !== 'end') throw new GameError('The game is still going.');
     this.stage = 'lobby';
-    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
+    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks()), (p.misses = noStreaks())));
     this.clearTurn();
     this.clearGallery();
     this.makerId = null;
@@ -292,6 +300,7 @@ export class PartyGame {
     this.drafts.clear();
     this.guessDeadline = null;
     this.reveal = null;
+    this.turnHints.clear();
   }
 
   // ------------------------------------------------------------ turns
@@ -422,6 +431,7 @@ export class PartyGame {
     const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
     this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept };
     this.guesses.clear();
+    this.turnHints.clear();
     this.stage = 'guessing';
     this.guessDeadline = this.settings.guessSeconds > 0 ? this.now() + this.settings.guessSeconds * 1000 : null;
     this.bump();
@@ -534,6 +544,44 @@ export class PartyGame {
     this.drafts.set(id, { picks: clean, at: Infinity, auto: true });
   }
 
+  // ------------------------------------------------------------ hints
+
+  /** Parts a player will get a hint for (missed HINT_AFTER+ times in a row). */
+  hintsComing(id: string): HintComing[] {
+    const p = this.player(id);
+    if (!p) return [];
+    return ROLES.filter((r) => p.misses[r] >= HINT_AFTER).map((role) => ({ role, fifty: p.misses[role] >= FIFTY_AFTER }));
+  }
+
+  /** A guesser's hints for the current flag (worked out once per flag). */
+  hintsFor(id: string): TurnHints {
+    let t = this.turnHints.get(id);
+    if (t) return t;
+    const made = this.made!;
+    const meta = (r: Role) => this.byCode.get(made.answer[r])!;
+    const coming = this.hintsComing(id);
+    const hints: Hints = {};
+    for (const { role, fifty } of coming) {
+      if (role === 'colors') {
+        const major = majorColors(meta('colors').palette);
+        const total = major.reduce((sum, c) => sum + c.a, 0) || 1;
+        hints.colors = major.map((c) => ({ c: c.c, a: Math.round((c.a / total) * 1000) / 1000 })).sort((a, b) => b.a - a.a);
+      } else if (role === 'base') hints.base = meta('base').thumb;
+      else if (meta('emblem').emblem) hints.emblem = [...meta('emblem').emblem!] as [number, number, number, number];
+      if (!fifty) continue;
+      if (this.settings.typing) (hints.letters ??= {})[role] = letterPattern(meta(role).name);
+      else {
+        // Cross out about half of the names that aren't an answer for any part.
+        const answers = new Set(ROLES.map((r) => made.answer[r]));
+        const spare = made.options.map((c, i) => [c, i] as const).filter(([c]) => !answers.has(c)).map(([, i]) => i);
+        (hints.crossed ??= {})[role] = this.shuffle(spare).slice(0, Math.ceil(spare.length / 2)).sort((a, b) => a - b);
+      }
+    }
+    t = { roles: coming.map((c) => c.role), hints };
+    this.turnHints.set(id, t);
+    return t;
+  }
+
   private guessers() {
     return this.players.filter((p) => p.id !== this.makerId);
   }
@@ -585,7 +633,10 @@ export class PartyGame {
       const correct = Object.fromEntries(ROLES.map((r) => [r, !!g && isRight(g, r)])) as Record<Role, boolean>;
       const right = ROLES.filter((r) => correct[r]).length;
       const first = ROLES.filter((r) => firstOn[r] === p.id);
-      const points = right * GUESS_POINT + first.length * FIRST_PART_POINT;
+      const hinted = this.hintsFor(p.id).roles;
+      // First on a part you had a hint for is worth less.
+      const firstPoints = first.reduce((sum, r) => sum + (hinted.includes(r) ? HINT_FIRST_POINT : FIRST_PART_POINT), 0);
+      const points = right * GUESS_POINT + firstPoints;
       const picks = !g
         ? null
         : g.typed
@@ -595,9 +646,11 @@ export class PartyGame {
       const streaks = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? p.streaks[r] + 1 : 0])) as Record<Role, number>;
       const streakBonus = ROLES.filter((r) => streaks[r] >= STREAK_LENGTH);
       p.streaks = streaks;
+      // Misses per part (wrong, blank or no guess), for hints on later flags.
+      p.misses = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? 0 : p.misses[r] + 1])) as Record<Role, number>;
       return {
-        id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus,
-        points: points + streakBonus.length * STREAK_POINTS,
+        id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus, hinted,
+        points: round2(points + streakBonus.length * STREAK_POINTS),
       };
     });
 
@@ -613,7 +666,7 @@ export class PartyGame {
 
     for (const row of rows) {
       const p = this.player(row.id);
-      if (p) p.score += row.points;
+      if (p) p.score = round2(p.score + row.points);
     }
     const maker = this.player(this.makerId);
     if (maker) maker.score += makerPoints;
@@ -763,6 +816,14 @@ export class PartyGame {
       v.yourPicks = (g?.picks as Picks | undefined) ?? null; // locked-in guesses always have all three
       v.yourTyped = g?.typed ?? null;
       v.millisLeft = this.guessDeadline !== null ? Math.max(0, this.guessDeadline - this.now()) : null;
+      if (this.stage === 'guessing' && you && !isMaker && this.player(you)) {
+        const h = this.hintsFor(you).hints;
+        if (Object.keys(h).length) v.hints = h;
+      }
+    }
+    if (you && (this.stage === 'making' || this.stage === 'guessing' || this.stage === 'reveal')) {
+      const coming = this.hintsComing(you);
+      if (coming.length) v.hintsComing = coming;
     }
     if (this.stage === 'reveal' && this.made && this.reveal) {
       v.reveal = {
@@ -802,6 +863,21 @@ export class PartyGame {
     }
     return v;
   }
+}
+
+/** "France" -> "F _ _ _ _ _" (first letter, then a gap per letter; spaces stay wide). */
+export function letterPattern(name: string): string {
+  let first = true;
+  return [...name]
+    .map((ch) => {
+      if (!/\p{L}/u.test(ch)) return ch === ' ' ? ' ' : ch;
+      if (first) {
+        first = false;
+        return ch;
+      }
+      return '_';
+    })
+    .join(' ');
 }
 
 function round2(n: number) {
