@@ -57,6 +57,7 @@ export interface Settings {
   guessSeconds: number; // 0 = no timer
   bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
   voteOwnFlag: boolean; // players may vote for their own flags too
+  emblemsOnFlag: boolean; // makers can't move or resize an emblem off the edge of the flag
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -70,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   guessSeconds: 60,
   bestFlagVote: true,
   voteOwnFlag: false,
+  emblemsOnFlag: false,
 };
 
 export interface FlagRef {
@@ -146,11 +148,13 @@ export interface VoteView {
   doneCount: number;
   voters: number; // connected players who have votes to give
   millisLeft: number;
+  tieBreak: boolean; // second round: only the flags that tied, one vote each
 }
 
 export interface VoteResult {
   winners: string[]; // gallery ids with the most votes (several if tied, none if nobody voted)
   winnerPoints: number; // each winner's share of WINNER_POINTS
+  tieBreak?: boolean; // decided by a tie-break round
 }
 
 export interface View {

@@ -103,7 +103,7 @@ async function main() {
       const wrong = opts.map((_, i) => i).filter((i) => !Object.values(right).includes(i));
       others[1].send({ t: 'guess', picks: { base: right.base, colors: wrong[0], emblem: wrong[1] } });
     }
-    await until('reveal', () => host.view?.stage === 'reveal');
+    await until('reveal', () => host.view?.stage === 'reveal' && others.every((o) => !!o.view?.reveal));
     const rv = others[0].view!.reveal!;
     if (turns === 1 && rv.title !== 'Test Land') throw new Error('typed flag name not used');
     console.log(
@@ -131,9 +131,21 @@ async function main() {
     p.send({ t: 'vote', ids });
     p.send({ t: 'vote-done' });
   }
-  await until('end', () => host.view?.stage === 'end');
+  await until('end or tie-break', () => host.view?.stage === 'end' || !!host.view?.vote?.tieBreak);
+  if (host.view!.stage === 'vote') {
+    // Tie-break: only the tied flags, one vote each. Everyone picks the first one they can.
+    await until('phones see the tie-break', () => phones.every((p) => p.view?.vote?.tieBreak));
+    const tied = host.view!.gallery!.length;
+    for (const p of phones) {
+      const pick = p.view!.gallery!.find((g) => !g.yours);
+      if (pick) p.send({ t: 'vote', ids: [pick.id] });
+      p.send({ t: 'vote-done' });
+    }
+    await until('end', () => host.view?.stage === 'end');
+    console.log(`tie-break between ${tied} flags`);
+  }
   const res = host.view!.voteResult!;
-  console.log('vote:', host.view!.gallery!.map((g) => `"${g.title}" by ${g.maker} ${g.votes}`).join(', '), '| winners', res.winners.length, '+' + res.winnerPoints);
+  console.log('vote:', host.view!.gallery!.map((g) => `"${g.title}" by ${g.maker} ${g.votes}`).join(', '), '| winners', res.winners.length, '+' + res.winnerPoints, res.tieBreak ? '(after tie-break)' : '');
   console.log(`game over after ${turns} turns:`, host.view!.players.map((p) => `${p.name} ${p.score}`).join(', '));
 
   // reconnect: a phone drops and comes back with its token

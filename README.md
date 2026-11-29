@@ -38,6 +38,7 @@ npm run party
 
 Builds the game and starts the party server on port 8080. On the laptop open http://localhost:8080/host. It shows a QR code and room code. Everyone joins on their phone (same Wi-Fi). If Windows asks, allow Node.js on private networks.
 
+- Host setting **Keep emblems on the flag** (off by default): makers can't drag or resize an emblem past the flag's edges.
 - The host picks easy and hard rounds (easy first), multiple choice or typing, extra flag sets (territories, regions, organisations), the guess timer, and sweet-spot scoring for the maker.
 - On your turn you get 3 flags for each part (base, colours, emblem). Pick one of each, move and resize the emblem, and send it.
 - Everyone else guesses which country gave each part: from 8 names (hard rounds use look-alike wrong answers), or by typing names (spelling is forgiving, look-alikes count).
@@ -51,7 +52,7 @@ Builds the game and starts the party server on port 8080. On the laptop open htt
   - **✂️ 50/50**: after 4 misses in a row you also get this. Half the wrong names are crossed out, or in typing mode you see the first letter and the length.
   - Being ⚡ first on a part you had a hint for is worth +1 instead of +2. The waiting screen and the reveal show the hints you'll get next.
 - **Flag names**: each flag gets a funny name made from its countries (France + Japan → "The Grand Duchy of Frapan", `src/party/titles.ts`). The maker can tap 🎲 for another one or type their own. Guessers only see it after the reveal.
-- **Coolest flag vote** (host setting, on by default): after the last round everyone votes for the best-looking flags. Voting for your own flag is a host setting, off by default. Makers aren't shown during the vote. With more flags you get more votes: 1 for every 4 flags, up to 3. Makers get +2 per vote and the winner gets +6. If flags tie, the 6 points are split between them (3 each for two, 2 each for three).
+- **Coolest flag vote** (host setting, on by default): after the last round everyone votes for the best-looking flags. Voting for your own flag is a host setting, off by default. Makers aren't shown during the vote. With more flags you get more votes: 1 for every 4 flags, up to 3. Makers get +2 per vote and the winner gets +6. If flags tie for the most votes, there's a tie-break round: only the tied flags, 1 vote each, and the winner gets the whole +6 (tie-break votes don't give points). The tie-break lasts at least a minute and waits for everyone, even phones that went to sleep after the first round. If it's still a tie, the 6 points are split (3 each for two, 2 each for three).
 - **Gallery**: the end screen always shows every flag made, with its name, maker and parts, plus votes if there was a vote. The host can save each flag as a PNG, or all of them as one picture.
 - **Score chart** (`src/party/scorebars.ts`): scores as sliding bars, like the trivia quiz. Shown on the phones while a flag is being made and at the end, and on the host screen.
 - **Emoji reactions** (👍 😂 😮 🔥 👏 😢 ❤️ 🤯, as in the trivia quiz): phones get a row of emoji during reveals, the vote and the end. Each one floats up every screen with the sender's name.

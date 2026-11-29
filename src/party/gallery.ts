@@ -36,8 +36,9 @@ export function voteSummary(items: GalleryItem[], result: VoteResult | null | un
   const won = items.filter((g) => result.winners.includes(g.id));
   if (!won.length) return 'Nobody voted for a coolest flag.';
   const pts = result.winnerPoints;
-  if (won.length === 1) return `👑 Coolest flag: <b>${esc(won[0].title)}</b> by ${esc(won[0].maker ?? '')} (+${pts} bonus)`;
-  return `👑 It's a tie for coolest flag! ${won.map((g) => `<b>${esc(g.title)}</b> by ${esc(g.maker ?? '')}`).join(', ')} split the bonus: +${pts} each`;
+  const tb = result.tieBreak ? ' after a tie-break' : '';
+  if (won.length === 1) return `👑 Coolest flag${tb}: <b>${esc(won[0].title)}</b> by ${esc(won[0].maker ?? '')} (+${pts} bonus)`;
+  return `👑 ${result.tieBreak ? 'Still a tie after the tie-break!' : "It's a tie for coolest flag!"} ${won.map((g) => `<b>${esc(g.title)}</b> by ${esc(g.maker ?? '')}`).join(', ')} split the bonus: +${pts} each`;
 }
 
 // ---------------------------------------------------------------- saving

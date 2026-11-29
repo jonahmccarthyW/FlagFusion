@@ -44,10 +44,11 @@ const set = (s: Partial<Settings>) => socket.send({ t: 'settings', settings: s }
 
 function render() {
   if (!view || !hosting) return;
-  const key = view.stage === 'lobby' || view.stage === 'end' || view.stage === 'vote' ? view.stage : 'game';
+  // The tie-break is a fresh vote screen (only the tied flags).
+  const key = view.stage === 'vote' ? (view.vote?.tieBreak ? 'tiebreak' : 'vote') : view.stage === 'lobby' || view.stage === 'end' ? view.stage : 'game';
   if (key !== screen) {
     screen = key;
-    root.innerHTML = key === 'lobby' ? lobbyHtml() : key === 'end' ? endHtml() : key === 'vote' ? voteHtml() : gameHtml();
+    root.innerHTML = key === 'lobby' ? lobbyHtml() : key === 'end' ? endHtml() : key === 'vote' || key === 'tiebreak' ? voteHtml() : gameHtml();
     wire();
   }
   update();
@@ -85,6 +86,8 @@ function lobbyHtml() {
           <div><b>Hard rounds</b><small>Look-alike wrong answers. Played after the easy rounds.</small></div>
           <div class="stepper" data-setting="hardRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
         </div>
+        <label class="toggle"><input type="checkbox" data-setting="emblemsOnFlag"><span><b>Keep emblems on the flag</b>
+          <small>Makers can't drag or resize an emblem past the edge of the flag.</small></span></label>
         <div class="setting">
           <div><b>Guess timer</b><small>Picks so far count when time runs out</small></div>
           <select data-setting="guessSeconds">
@@ -145,7 +148,7 @@ function voteHtml() {
   return `
     <div class="host-vote">
       <header class="host-bar">
-        <div>Vote for the coolest flag! <span class="muted">(on your phones)</span></div>
+        <div>${v.vote?.tieBreak ? "It's a tie! Vote again for the coolest flag" : 'Vote for the coolest flag!'} <span class="muted">(on your phones)</span></div>
         <div class="room-small">Room <b>${hosting!.code}</b></div>
       </header>
       <p class="vote-status"><span class="vote-count"></span> <span class="timer"></span></p>

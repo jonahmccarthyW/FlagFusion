@@ -5,7 +5,7 @@
 // Everyone else guesses which country played each role: from a list of 8 names (easy rounds: random
 // wrong answers, hard rounds: wrong answers that look like the real ones), or by typing the names.
 
-import { composeParty, emblemGroups, confusable, majorColors, type Placement, samePalette, W, H } from '../src/fusion';
+import { composeParty, emblemGroups, confusable, majorColors, onFlag, type Placement, samePalette, W, H } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
@@ -106,6 +106,7 @@ export class PartyGame {
   voteDone = new Set<string>();
   voteDeadline: number | null = null;
   voteResult: VoteResult | null = null;
+  tieBreak: string[] | null = null; // during a tie-break round: the tied flags' ids
   private lastReact = new Map<string, number>();
   private turnHints = new Map<string, TurnHints>(); // player id -> this flag's hints, made once so the 50/50 doesn't change
   private madeThisRound = new Set<string>();
@@ -183,7 +184,7 @@ export class PartyGame {
     this.votes.delete(id);
     this.voteDone.delete(id);
     if (this.players.length < 2) {
-      if (this.stage === 'vote') this.closeVote();
+      if (this.stage === 'vote') this.closeVote(true);
       else this.endGame(false);
       return;
     }
@@ -220,6 +221,7 @@ export class PartyGame {
       guessSeconds: n(s.guessSeconds, 0, 300, c.guessSeconds),
       bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
       voteOwnFlag: b(s.voteOwnFlag, c.voteOwnFlag),
+      emblemsOnFlag: b(s.emblemsOnFlag, c.emblemsOnFlag),
     };
     if (next.easyRounds + next.hardRounds === 0) next.easyRounds = 1;
     this.settings = next;
@@ -273,6 +275,7 @@ export class PartyGame {
     const voters = this.players.filter((p) => p.connected && this.votesEach(p.id) > 0);
     if (allowVote && this.settings.bestFlagVote && this.gallery.length >= 2 && voters.length >= 1) {
       this.stage = 'vote';
+      this.tieBreak = null;
       this.votes.clear();
       this.voteDone.clear();
       this.voteDeadline = this.now() + voteSeconds(this.gallery.length) * 1000;
@@ -289,6 +292,7 @@ export class PartyGame {
     this.voteDone.clear();
     this.voteDeadline = null;
     this.voteResult = null;
+    this.tieBreak = null;
   }
 
   private clearTurn() {
@@ -424,6 +428,8 @@ export class PartyGame {
     if (!Array.isArray(places) || places.length !== n) throw new GameError('Place every emblem.');
     for (const p of places)
       if (!ok(p?.x, -W, 2 * W) || !ok(p?.y, -H, 2 * H) || !ok(p?.s, 0.02, 20)) throw new GameError('That emblem position is off the flag.');
+    if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, places[k])))
+      throw new GameError('Keep every emblem on the flag (the host has switched that on).');
     const svg = scrubIds(composeParty(base, colors, emblem, places.map((p) => ({ x: p.x, y: p.y, s: p.s }))));
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
     const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
@@ -694,10 +700,15 @@ export class PartyGame {
     return this.settings.voteOwnFlag || s.makerId !== id;
   }
 
-  /** How many flags this player can vote for. */
+  /** The flags being voted on: all of them, or only the tied ones in a tie-break. */
+  private ballot(): Shot[] {
+    return this.tieBreak ? this.gallery.filter((s) => this.tieBreak!.includes(s.id)) : this.gallery;
+  }
+
+  /** How many flags this player can vote for (1 in a tie-break). */
   votesEach(id: string): number {
-    const allowed = this.gallery.filter((s) => this.canVoteFor(id, s)).length;
-    return Math.min(votesFor(this.gallery.length), allowed);
+    const allowed = this.ballot().filter((s) => this.canVoteFor(id, s)).length;
+    return Math.min(this.tieBreak ? 1 : votesFor(this.gallery.length), allowed);
   }
 
   /** The flags a player is voting for so far (they can change them until they press Done). */
@@ -708,8 +719,8 @@ export class PartyGame {
     if (!Array.isArray(ids) || ids.some((x) => typeof x !== 'string')) throw new GameError('Pick some flags.');
     const list = [...new Set(ids as string[])];
     for (const g of list) {
-      const shot = this.gallery.find((s) => s.id === g);
-      if (!shot) throw new GameError("That flag isn't in this game.");
+      const shot = this.ballot().find((s) => s.id === g);
+      if (!shot) throw new GameError(this.tieBreak ? "That flag isn't in the tie-break." : "That flag isn't in this game.");
       if (!this.canVoteFor(id, shot)) throw new GameError("You can't vote for your own flag.");
     }
     const max = this.votesEach(id);
@@ -726,35 +737,71 @@ export class PartyGame {
     this.checkAllVoted();
   }
 
-  private checkAllVoted() {
-    if (this.stage !== 'vote') return;
-    const voters = this.players.filter((p) => p.connected && this.votesEach(p.id) > 0);
-    if (voters.every((p) => this.voteDone.has(p.id))) this.closeVote();
+  /**
+   * Players the vote waits for. The first round only waits for connected players; the tie-break
+   * waits for everyone (until its timer), because phones that went to sleep after the first round
+   * drop their connection, and the tie-break would otherwise end after just the first voter.
+   */
+  private voters() {
+    return this.players.filter((p) => (this.tieBreak || p.connected) && this.votesEach(p.id) > 0);
   }
 
-  /**
-   * Counts the votes (including those of players who never pressed Done). Each maker gets VOTE_POINT
-   * per vote; the flag(s) with the most votes win WINNER_POINTS, split evenly between tied flags.
-   */
-  private closeVote() {
+  private checkAllVoted() {
     if (this.stage !== 'vote') return;
-    for (const s of this.gallery) s.votes = 0;
+    if (this.voters().every((p) => this.voteDone.has(p.id))) this.closeVote();
+  }
+
+  /** Votes for each flag on the ballot (including from players who never pressed Done). */
+  private tally(): Map<Shot, number> {
+    const count = new Map(this.ballot().map((s) => [s, 0]));
     for (const [voter, ids] of this.votes) {
       if (!this.player(voter)) continue;
       for (const g of ids) {
-        const s = this.gallery.find((x) => x.id === g);
-        if (s && this.canVoteFor(voter, s)) s.votes++;
+        const s = this.ballot().find((x) => x.id === g);
+        if (s && this.canVoteFor(voter, s)) count.set(s, count.get(s)! + 1);
       }
     }
-    const most = Math.max(0, ...this.gallery.map((s) => s.votes));
-    const winners = most > 0 ? this.gallery.filter((s) => s.votes === most) : [];
-    const share = winners.length ? round2(WINNER_POINTS / winners.length) : 0;
-    for (const s of this.gallery) {
-      const p = this.player(s.makerId);
-      if (!p) continue;
-      p.score = round2(p.score + s.votes * VOTE_POINT + (winners.includes(s) ? share : 0));
+    return count;
+  }
+
+  /**
+   * First round: each maker gets VOTE_POINT per vote. If flags tie for the most votes, a tie-break
+   * round follows (only those flags, one vote each, no points per vote) unless `final` or nobody
+   * could vote in it. The winner gets WINNER_POINTS; flags still tied after the tie-break split them.
+   */
+  private closeVote(final = false) {
+    if (this.stage !== 'vote') return;
+    const count = this.tally();
+    const most = Math.max(0, ...count.values());
+    const top = most > 0 ? [...count.keys()].filter((s) => count.get(s) === most) : [];
+    if (!this.tieBreak) {
+      for (const s of this.gallery) {
+        s.votes = count.get(s) ?? 0;
+        const p = this.player(s.makerId);
+        if (p) p.score = round2(p.score + s.votes * VOTE_POINT);
+      }
+      if (top.length > 1 && !final) {
+        this.tieBreak = top.map((s) => s.id);
+        this.votes.clear();
+        this.voteDone.clear();
+        if (this.players.some((p) => p.connected && this.votesEach(p.id) > 0)) {
+          // At least a minute: people may have put their phones down after the first round.
+          this.voteDeadline = this.now() + Math.max(60, voteSeconds(top.length)) * 1000;
+          this.bump();
+          return;
+        }
+        this.tieBreak = null; // nobody could vote in it: the tie stands
+      }
     }
-    this.voteResult = { winners: winners.map((s) => s.id), winnerPoints: share };
+    // A tie-break nobody voted in leaves every tied flag a winner.
+    const winners = this.tieBreak && !top.length ? this.ballot() : top;
+    const share = winners.length ? round2(WINNER_POINTS / winners.length) : 0;
+    for (const s of winners) {
+      const p = this.player(s.makerId);
+      if (p) p.score = round2(p.score + share);
+    }
+    this.voteResult = { winners: winners.map((s) => s.id), winnerPoints: share, tieBreak: !!this.tieBreak };
+    this.tieBreak = null;
     this.voteDeadline = null;
     this.stage = 'end';
     this.bump();
@@ -842,7 +889,7 @@ export class PartyGame {
     if (this.stage === 'vote' || this.stage === 'end') {
       const voting = this.stage === 'vote';
       const winners = new Set(this.voteResult?.winners ?? []);
-      v.gallery = this.gallery.map((s): GalleryItem => {
+      v.gallery = (voting ? this.ballot() : this.gallery).map((s): GalleryItem => {
         const item: GalleryItem = { id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, yours: s.makerId === you };
         if (!voting) {
           item.maker = s.maker;
@@ -855,7 +902,7 @@ export class PartyGame {
         return item;
       });
       if (voting) {
-        const voters = this.players.filter((p) => p.connected && this.votesEach(p.id) > 0);
+        const voters = this.voters();
         v.vote = {
           votesEach: you ? this.votesEach(you) : 0,
           yourVotes: (you && this.votes.get(you)) || [],
@@ -863,6 +910,7 @@ export class PartyGame {
           doneCount: voters.filter((p) => this.voteDone.has(p.id)).length,
           voters: voters.length,
           millisLeft: Math.max(0, (this.voteDeadline ?? this.now()) - this.now()),
+          tieBreak: !!this.tieBreak,
         };
       } else v.voteResult = this.voteResult;
     }

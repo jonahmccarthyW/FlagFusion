@@ -542,32 +542,105 @@ describe('gallery and coolest-flag vote', () => {
     assert.equal(score(ben), V);
     assert.equal(score(cy), 0);
     const v = g.viewFor(null);
-    assert.deepEqual(v.voteResult, { winners: shotsOf(g, ana), winnerPoints: W });
+    assert.deepEqual(v.voteResult, { winners: shotsOf(g, ana), winnerPoints: W, tieBreak: false });
     const won = v.gallery!.find((x) => x.winner)!;
     assert.equal(won.maker, 'Ana');
     assert.equal(won.votes, 2);
   });
 
-  it('splits the winner points between tied flags', () => {
+  it('breaks a tie with a second round on only the tied flags, one vote each', () => {
+    const { g, players } = game(['Ana', 'Ben', 'Cy']);
+    const [ana, ben, cy] = players.map((p) => p.id);
+    const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
+    g.vote(cy, shotsOf(g, ana));
+    g.vote(ana, shotsOf(g, ben));
+    for (const id of [ana, ben, cy]) g.doneVoting(id);
+    // Ana's and Ben's flags tied on 1 vote each: tie-break
+    assert.equal(g.stage, 'vote');
+    const tied = [...shotsOf(g, ana), ...shotsOf(g, ben)].sort();
+    assert.deepEqual([...g.tieBreak!].sort(), tied);
+    const v = g.viewFor(cy);
+    assert.equal(v.vote!.tieBreak, true);
+    assert.equal(v.vote!.votesEach, 1);
+    assert.deepEqual(v.gallery!.map((x) => x.id).sort(), tied, 'only the tied flags are shown');
+    assert.throws(() => g.vote(cy, shotsOf(g, cy)), GameError, 'a flag that did not tie');
+    assert.throws(() => g.vote(cy, tied), GameError, 'only one vote');
+    // first-round votes already paid
+    for (const id of [ana, ben]) assert.equal(g.players.find((p) => p.id === id)!.score - before[id], V);
+    g.vote(cy, shotsOf(g, ben));
+    g.vote(ana, shotsOf(g, ben));
+    g.vote(ben, shotsOf(g, ana));
+    for (const id of [ana, ben, cy]) g.doneVoting(id);
+    assert.equal(g.stage, 'end');
+    assert.deepEqual(g.voteResult, { winners: shotsOf(g, ben), winnerPoints: W, tieBreak: true });
+    // tie-break votes don't pay per vote; the winner gets the whole bonus
+    assert.equal(g.players.find((p) => p.id === ben)!.score - before[ben], V + W);
+    assert.equal(g.players.find((p) => p.id === ana)!.score - before[ana], V);
+    assert.equal(g.gallery.find((s) => s.makerId === ben)!.votes, 1, 'the gallery shows first-round votes');
+  });
+
+  it('splits the winner points when the tie-break ties too', () => {
     const { g, players } = game(['Ana', 'Ben', 'Cy']);
     const [ana, ben, cy] = players.map((p) => p.id);
     const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
     g.vote(ana, shotsOf(g, ben));
     g.vote(ben, shotsOf(g, cy));
     g.vote(cy, shotsOf(g, ana));
-    g.finish(); // host ends the vote
+    g.finish(); // host ends the first round: 3-way tie
+    assert.equal(g.stage, 'vote');
+    assert.equal(g.tieBreak!.length, 3);
+    g.vote(ana, shotsOf(g, ben));
+    g.vote(ben, shotsOf(g, cy));
+    g.vote(cy, shotsOf(g, ana));
+    g.finish(); // host ends the tie-break: still a 3-way tie
     assert.equal(g.stage, 'end');
     assert.equal(g.voteResult!.winners.length, 3);
     assert.equal(g.voteResult!.winnerPoints, W / 3);
+    assert.equal(g.voteResult!.tieBreak, true);
     for (const id of [ana, ben, cy]) assert.equal(g.players.find((p) => p.id === id)!.score - before[id], V + W / 3);
-
-    const two = game(['Ana', 'Ben', 'Cy']);
-    const [a2, b2, c2] = two.players.map((p) => p.id);
-    two.g.vote(c2, shotsOf(two.g, a2));
-    two.g.vote(a2, shotsOf(two.g, b2));
-    two.g.finish();
-    assert.equal(two.g.voteResult!.winnerPoints, W / 2);
     assert.ok(Number.isInteger(W / 2) && Number.isInteger(W / 3), 'a 2- or 3-way tie splits into whole points');
+  });
+
+  it("waits for everyone in the tie-break, even phones that went to sleep, until its timer", () => {
+    const { g, players, clock } = game(['Ana', 'Ben', 'Cy']);
+    const [ana, ben, cy] = players.map((p) => p.id);
+    g.vote(cy, shotsOf(g, ana));
+    g.vote(ana, shotsOf(g, ben));
+    for (const id of [ana, ben, cy]) g.doneVoting(id);
+    assert.ok(g.tieBreak, 'tie-break started');
+    // Ana and Ben put their phones down: they drop off
+    g.setConnected(ana, false);
+    g.setConnected(ben, false);
+    g.vote(cy, shotsOf(g, ben));
+    g.doneVoting(cy);
+    assert.equal(g.stage, 'vote', "doesn't end after the only connected voter");
+    assert.equal(g.viewFor(cy).vote!.voters, 3);
+    // Ben wakes up and votes
+    g.setConnected(ben, true);
+    g.vote(ben, shotsOf(g, ana));
+    g.doneVoting(ben);
+    assert.equal(g.stage, 'vote', 'still waiting for Ana');
+    clock.advance(59_000);
+    g.tick();
+    assert.equal(g.stage, 'vote', 'the tie-break lasts at least a minute');
+    clock.advance(2_000);
+    g.tick();
+    assert.equal(g.stage, 'end');
+    assert.equal(g.voteResult!.winners.length, 2, '1 vote each: still a tie');
+  });
+
+  it('keeps the tie when nobody votes in the tie-break', () => {
+    const { g, players, clock } = game(['Ana', 'Ben', 'Cy']);
+    const [ana, ben, cy] = players.map((p) => p.id);
+    g.vote(cy, shotsOf(g, ana));
+    g.vote(ana, shotsOf(g, ben));
+    g.finish();
+    assert.equal(g.stage, 'vote');
+    clock.advance(10 * 60_000);
+    g.tick();
+    assert.equal(g.stage, 'end');
+    assert.equal(g.voteResult!.winners.length, 2);
+    assert.equal(g.voteResult!.winnerPoints, W / 2);
   });
 
   it('counts votes not yet finished when the timer runs out, and no winner if nobody voted', () => {
@@ -580,7 +653,7 @@ describe('gallery and coolest-flag vote', () => {
 
     const none = game(['Ana', 'Ben']);
     none.g.finish();
-    assert.deepEqual(none.g.voteResult, { winners: [], winnerPoints: 0 });
+    assert.deepEqual(none.g.voteResult, { winners: [], winnerPoints: 0, tieBreak: false });
   });
 
   it("doesn't wait for players who left, and play again clears the gallery", () => {
@@ -759,5 +832,37 @@ describe('voting for your own flag', () => {
     g.finish();
     assert.equal(g.gallery.find((s) => s.id === own)!.votes, 2);
     assert.deepEqual(g.voteResult!.winners, [own]);
+  });
+});
+
+describe('keep emblems on the flag (host setting)', () => {
+  it('refuses an emblem past the edge only when switched on', async () => {
+    const { onFlag, keepOnFlag, W: FW, H: FH } = await import('../src/fusion');
+    const play = (on: boolean) => {
+      const { g } = setup(['Ana', 'Ben']);
+      g.updateSettings({ guessSeconds: 0, emblemsOnFlag: on });
+      g.start();
+      const base = g.hand!.base[0];
+      const colors = g.hand!.colors.find((c) => colorCount(c) === meta(base).fieldColors)!;
+      const choice = { base, colors, emblem: g.hand!.emblem[0] };
+      const places = defaultPlacements(loadFlag(base), loadFlag(choice.emblem));
+      return { g, choice, places };
+    };
+    const off = play(false);
+    off.places[0].x = FW - 10; // hanging off the right edge
+    off.g.make(off.g.makerId!, off.choice, off.places);
+    assert.equal(off.g.stage, 'guessing');
+
+    const on = play(true);
+    on.places[0].x = FW - 10;
+    assert.throws(() => on.g.make(on.g.makerId!, on.choice, on.places), GameError);
+    // the phone's clamp always gives a position the server accepts
+    const em = loadFlag(on.choice.emblem);
+    const gis = (await import('../src/fusion')).emblemGroups(em);
+    const fixed = on.places.map((p, k) => keepOnFlag(em, gis[k], { ...p, s: p.s * 50 }));
+    assert.ok(fixed.every((p, k) => onFlag(em, gis[k], p)));
+    assert.ok(fixed.every((p) => p.x >= 0 && p.y >= 0 && p.x <= FW && p.y <= FH));
+    on.g.make(on.g.makerId!, on.choice, fixed);
+    assert.equal(on.g.stage, 'guessing');
   });
 });

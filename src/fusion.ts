@@ -229,6 +229,20 @@ export function defaultPlacements(base: FlagData, emblem: FlagData): Placement[]
   });
 }
 
+/** Is emblem group `gi` of flag F, placed at p, inside the flag (within `slack` units)? */
+export function onFlag(F: FlagData, gi: number, p: Placement, slack = 2): boolean {
+  const b = F.groups[gi].b;
+  return p.x >= -slack && p.y >= -slack && p.x + b[2] * p.s <= W + slack && p.y + b[3] * p.s <= H + slack;
+}
+
+/** Moves (and if needed shrinks) a placement so emblem group `gi` of flag F stays inside the flag. */
+export function keepOnFlag(F: FlagData, gi: number, p: Placement): Placement {
+  const b = F.groups[gi].b;
+  const s = Math.min(p.s, W / b[2], H / b[3]);
+  const clamp = (v: number, hi: number) => Math.min(Math.max(v, 0), Math.max(0, hi));
+  return { x: clamp(p.x, W - b[2] * s), y: clamp(p.y, H - b[3] * s), s };
+}
+
 /** SVG transform that puts emblem group `gi` of flag F at placement p. */
 export function emblemTransform(F: FlagData, gi: number, p: Placement): string {
   const b = F.groups[gi].b;

@@ -165,9 +165,9 @@ h1 span { color: var(--accent); }
 .role-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
 .role-tabs button { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; min-height: 62px; }
 .role-tabs button small { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
-.role-tabs button span { display: block; font-weight: 700; font-size: 14px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.role-tabs button .pick-name { display: block; font-weight: 700; font-size: 14px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .role-tabs button.active { border-color: var(--accent); }
-.role-tabs button.filled span { color: var(--accent); }
+.role-tabs button.filled .pick-name { color: var(--accent); }
 .pick-hint { margin: 10px 0 8px; }
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .option { position: relative; text-align: left; padding: 12px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); min-height: 52px; font-size: 15px; }

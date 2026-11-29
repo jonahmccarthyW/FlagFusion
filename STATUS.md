@@ -5,6 +5,12 @@ Last updated: 2026-11-29
 ## Current task: none in progress
 
 ### Not committed yet
+- Tie-break fix: it used to wait only for connected players, so phones asleep after round 1 were skipped and it ended after the first voter. It now waits for everyone until its timer (at least 60 s). The first round still only waits for connected players. Tests: 50 pass.
+- Host setting `emblemsOnFlag` (off by default): the phone stops emblems at the flag edges while dragging and resizing (`keepOnFlag` in fusion.ts), and the server refuses one that's off (`onFlag`). Tests: 49 pass.
+- Coolest-flag tie-break: flags tied for the most first-round votes go to a second round (only those flags, 1 vote each, no points per vote). Its winner gets the whole bonus; a tie that stays (or a tie-break nobody votes in) splits it. `server/game.ts` `tieBreak`, `ballot()`, `closeVote(final)`. Tests: 48 pass. `partytest.ts` now plays through the tie-break, and waits for the phones' reveal (that was a timing flake).
+- Fix: the colours pie and base hint badges (and 🔥 badges) on the multiple-choice part buttons were wiped on the first update, because the pick text was written into the button's first `<span>`. It now uses its own `.pick-name` span.
+
+### Committed (9bbfe11)
 - Online play through a Cloudflare quick tunnel, like the trivia quiz: `npm run party -- --public-url=https://...trycloudflare.com` (or `PUBLIC_URL`). The QR code and join link use the public address; the host page also shows the Wi-Fi one. Requests through the tunnel (Cf-/X-Forwarded headers, or a public IP) can only reach player paths. WebSocket hosting (`host-create`/`host-resume`) is refused for them. Tested with simulated tunnel requests; not yet tried with a real `cloudflared`. See README "Play online".
 - Build mode: picking a base shows just the base, without its own emblems; add them from the Emblems tab if wanted. "Reset flag" now clears to the plain base. The old `own` layers are gone from `build.ts`.
 

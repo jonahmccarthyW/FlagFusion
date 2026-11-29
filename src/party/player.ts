@@ -6,7 +6,7 @@
 
 import './party.css';
 import { loadFlag } from '../data';
-import { composeParty, defaultPlacements, emblemGroups, emblemTransform, type Placement } from '../fusion';
+import { composeParty, defaultPlacements, emblemGroups, emblemTransform, H, keepOnFlag, type Placement, W } from '../fusion';
 import type { FlagData } from '../types';
 import { galleryCard, galleryOrder, voteSummary } from './gallery';
 import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
@@ -144,7 +144,7 @@ function render() {
   const v = view;
   const isMaker = v.makerId === me.id;
   const locked = !!(v.yourPicks || v.yourTyped);
-  const key = `${v.stage}:${v.turn}:${isMaker}:${v.stage === 'guessing' ? locked : ''}:${v.vote?.done ?? ''}`;
+  const key = `${v.stage}:${v.turn}:${isMaker}:${v.stage === 'guessing' ? locked : ''}:${v.vote?.done ?? ''}:${v.vote?.tieBreak ?? ''}`;
   if (key !== screenKey) {
     screenKey = key;
     root.innerHTML = '';
@@ -443,6 +443,12 @@ function makeScreen(body: HTMLElement) {
       const { from } = boxOf(drag.k);
       p.s = Math.max(20 / from[2], drag.p.s + (x - drag.sx) / from[2]);
     }
+    // Host setting: emblems stop at the edges of the flag (resizing stops growing there, it doesn't push the emblem away).
+    if (view!.settings.emblemsOnFlag) {
+      const { from } = boxOf(drag.k);
+      if (drag.mode === 'size') p.s = Math.max(20 / from[2], Math.min(p.s, (W - p.x) / from[2], (H - p.y) / from[3]));
+      Object.assign(p, keepOnFlag(emblemFlag(), groupsOf()[drag.k], p));
+    }
     moveEmblem(drag.k);
   });
   const end = () => (drag = null);
@@ -513,7 +519,7 @@ function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
   const picks: Partial<Picks> = {};
   let active: Role = 'base';
   area.innerHTML = `
-    <div class="role-tabs">${ROLES.map((r) => `<button data-role="${r}"><small>${ROLE_NAME[r]}${miniHint(hints, r)}${myStreak(r)}</small><span>?</span></button>`).join('')}</div>
+    <div class="role-tabs">${ROLES.map((r) => `<button data-role="${r}"><small>${ROLE_NAME[r]}${miniHint(hints, r)}${myStreak(r)}</small><span class="pick-name">?</span></button>`).join('')}</div>
     <p class="muted small pick-hint"></p>
     <div class="options">${options.map((o, i) => `<button class="option" data-i="${i}"><span class="tag"></span>${esc(o)}</button>`).join('')}</div>
     <button class="big lock" disabled>Lock in</button>`;
@@ -524,7 +530,7 @@ function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
       const r = b.dataset.role as Role;
       b.classList.toggle('active', r === active);
       b.classList.toggle('filled', picks[r] !== undefined);
-      b.querySelector('span')!.textContent = picks[r] !== undefined ? options[picks[r]!] : '?';
+      b.querySelector('.pick-name')!.textContent = picks[r] !== undefined ? options[picks[r]!] : '?'; // not the first span: hint and 🔥 badges are spans too
     });
     area.querySelectorAll<HTMLButtonElement>('.option').forEach((b) => {
       const i = Number(b.dataset.i);
@@ -702,7 +708,7 @@ function voteScreen(body: HTMLElement) {
   const max = v.vote!.votesEach;
   let mine = [...v.vote!.yourVotes];
   body.innerHTML = `
-    <div class="guess-head"><h2>Vote for the coolest flag!</h2><span class="timer" hidden></span></div>
+    <div class="guess-head"><h2>${v.vote!.tieBreak ? "It's a tie! Vote again" : 'Vote for the coolest flag!'}</h2><span class="timer" hidden></span></div>
     <p class="muted small votes-left"></p>
     <div class="gallery vote-grid">${v.gallery!.map((g, i) => galleryCard(g, i, { button: true })).join('')}</div>
     <button class="big vote-done">Done</button>`;
@@ -713,7 +719,9 @@ function voteScreen(body: HTMLElement) {
       c.disabled = !v.settings.voteOwnFlag && c.classList.contains('yours');
     });
     const n = max - mine.length;
-    left.textContent = `Tap the best-looking flags${v.settings.voteOwnFlag ? '' : ' (not your own)'}. ${n ? `${n} vote${n === 1 ? '' : 's'} left.` : 'All votes used: tap one to take it back.'}`;
+    left.textContent = v.vote!.tieBreak
+      ? `These flags tied. Tap your favourite${v.settings.voteOwnFlag ? '' : ' (not your own)'}. The winner gets the bonus.`
+      : `Tap the best-looking flags${v.settings.voteOwnFlag ? '' : ' (not your own)'}. ${n ? `${n} vote${n === 1 ? '' : 's'} left.` : 'All votes used: tap one to take it back.'}`;
   };
   body.querySelectorAll<HTMLButtonElement>('.g-card').forEach((c) => {
     c.onclick = () => {
