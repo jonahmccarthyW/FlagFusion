@@ -95,6 +95,26 @@ Every time you start `cloudflared` this way you get a new random address, so rep
 
 **What people online can do:** only join and play. Anything coming through the tunnel can reach only the phone page, its files and the flag pictures. The host screen, its buttons (start, skip, kick, end), build mode and the review page all answer "This page isn't available online", so always host from the computer running the game.
 
+## Host from an Android phone (Termux)
+
+No laptop needed: the phone runs the server and friends join its hotspot.
+
+1. Install **Termux** from F-Droid or github.com/termux/termux-app/releases (`arm64-v8a` for a Pixel). The "built for an older version of Android" warning is expected.
+2. In Termux, once:
+   ```
+   pkg update -y
+   pkg install -y nodejs git gh net-tools
+   gh auth login            (only if the repo is private: GitHub.com, HTTPS, login with a web browser)
+   gh repo clone jonahmccarthyW/FlagFusion
+   cd FlagFusion
+   npm install
+   ```
+3. Turn on the phone's hotspot and have friends connect to it.
+4. In Termux: `termux-wake-lock` (keeps Termux running when the screen is off), then `npm run party`.
+5. In Chrome, open `localhost:8080/host` and show the QR code. To play too, open the join link in a second tab.
+
+If it says it couldn't find the phone's address: with the hotspot on, run `ifconfig` in Termux and look for an `inet` address starting with `192.168.` or `10.` (not `127.0.0.1`), then start with `npm run party -- --lan-ip=<that address>`. Later: `cd FlagFusion && git pull` to update.
+
 ## Scripts
 
 | command | what |

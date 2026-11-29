@@ -4,7 +4,7 @@ Last updated: 2026-11-29
 
 ## Current task: none in progress
 
-### Not committed yet
+### Committed (988b120)
 - Tie-break fix: it used to wait only for connected players, so phones asleep after round 1 were skipped and it ended after the first voter. It now waits for everyone until its timer (at least 60 s). The first round still only waits for connected players. Tests: 50 pass.
 - Host setting `emblemsOnFlag` (off by default): the phone stops emblems at the flag edges while dragging and resizing (`keepOnFlag` in fusion.ts), and the server refuses one that's off (`onFlag`). Tests: 49 pass.
 - Coolest-flag tie-break: flags tied for the most first-round votes go to a second round (only those flags, 1 vote each, no points per vote). Its winner gets the whole bonus; a tie that stays (or a tie-break nobody votes in) splits it. `server/game.ts` `tieBreak`, `ballot()`, `closeVote(final)`. Tests: 48 pass. `partytest.ts` now plays through the tie-break, and waits for the phones' reveal (that was a timing flake).

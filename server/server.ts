@@ -7,6 +7,7 @@
 // With a public URL (a Cloudflare tunnel), the QR code and join link use it so players anywhere can
 // join. Anything that comes in through the tunnel can only reach the player pages, never hosting.
 
+import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -41,12 +42,33 @@ function loadFlag(code: string): FlagData {
 
 // ---------------------------------------------------------------- addresses
 
-/** This computer's address on the local network, so phones can reach it. */
+/**
+ * This computer's address on the local network, so phones can reach it. `--lan-ip=` (or LAN_IP)
+ * wins. On Android (Termux) Node is often not allowed to list network interfaces, so then the
+ * addresses come from the `ifconfig` / `ip` commands instead.
+ */
 function lanAddress(): string {
-  const all = Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal) as os.NetworkInterfaceInfo[];
+  const given = process.argv.find((a) => a.startsWith('--lan-ip='))?.slice('--lan-ip='.length) ?? process.env.LAN_IP;
+  if (given?.trim()) return given.trim();
+  let ips: string[] = [];
+  try {
+    ips = (Object.values(os.networkInterfaces()).flat() as os.NetworkInterfaceInfo[]).filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address);
+  } catch {
+    // not allowed here (Android): try the commands below
+  }
+  if (!ips.length)
+    for (const cmd of ['ifconfig', 'ip -4 addr']) {
+      try {
+        const out = execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 });
+        ips = [...out.matchAll(/inet (?:addr:)?(\d+\.\d+\.\d+\.\d+)/g)].map((m) => m[1]).filter((ip) => !ip.startsWith('127.'));
+        if (ips.length) break;
+      } catch {
+        // command missing or not allowed
+      }
+    }
   const score = (ip: string) => (ip.startsWith('192.168.') ? 3 : ip.startsWith('10.') ? 2 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 1 : 0);
-  all.sort((a, b) => score(b.address) - score(a.address));
-  return all[0]?.address ?? 'localhost';
+  ips.sort((a, b) => score(b) - score(a));
+  return ips[0] ?? 'localhost';
 }
 const BASE_URL = `http://${lanAddress()}:${PORT}`;
 
@@ -403,6 +425,11 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`  On this laptop, open:  http://localhost:${PORT}/host`);
   console.log(`  Phones join at:        ${BASE_URL}/j/<code>  (or scan the QR code on the host screen)`);
   if (PUBLIC_URL) console.log(`  Online, anyone joins:  ${PUBLIC_URL}/j/<code>  (the QR code uses this)`);
+  if (BASE_URL.includes('localhost'))
+    console.log(
+      "\n  Couldn't find this device's Wi-Fi/hotspot address, so phones can't join yet. Start again with\n" +
+        '  --lan-ip=<address> (e.g. npm run party -- --lan-ip=192.168.43.1), or use --public-url (see README).',
+    );
   console.log(
     PUBLIC_URL
       ? '\n  Keep the cloudflared window open while you play.'
