@@ -1,0 +1,254 @@
+// Host screen (the laptop): makes the room, shows the join code/QR, holds the settings, starts the game.
+// During the game it shows progress and the scores, with Skip turn / End game / remove player.
+
+import './party.css';
+import type { ServerMsg, Settings, View } from './protocol';
+import { esc, fireBadges, PartySocket, standings, toast } from './socket';
+
+const root = document.getElementById('host')!;
+const STORE = 'ff-party-host';
+
+let hosting: Extract<ServerMsg, { t: 'hosting' }> | null = null;
+let view: View | null = null;
+let screen = '';
+
+const socket = new PartySocket(
+  () => {
+    const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null');
+    socket.send(saved ? { t: 'host-resume', code: saved.code, token: saved.token } : { t: 'host-create' });
+  },
+  (msg) => {
+    if (msg.t === 'hosting') {
+      hosting = msg;
+      localStorage.setItem(STORE, JSON.stringify({ code: msg.code, token: msg.token }));
+    } else if (msg.t === 'state') {
+      view = msg.view;
+      render();
+    } else if (msg.t === 'error') {
+      if (msg.fatal) {
+        localStorage.removeItem(STORE);
+        socket.send({ t: 'host-create' });
+      } else toast(msg.message);
+    }
+  },
+  (ok) => document.body.classList.toggle('offline', !ok),
+);
+
+const set = (s: Partial<Settings>) => socket.send({ t: 'settings', settings: s });
+
+function render() {
+  if (!view || !hosting) return;
+  const key = view.stage === 'lobby' ? 'lobby' : view.stage === 'end' ? 'end' : 'game';
+  if (key !== screen) {
+    screen = key;
+    root.innerHTML = key === 'lobby' ? lobbyHtml() : key === 'end' ? endHtml() : gameHtml();
+    wire();
+  }
+  update();
+}
+
+// ---------------------------------------------------------------- lobby
+
+function lobbyHtml() {
+  return `
+    <div class="host-lobby">
+      <section class="join-card">
+        <h1>Flag <span>Fusion</span> Party</h1>
+        <p class="muted">Join on your phone (same Wi-Fi)</p>
+        <div class="qr">${hosting!.qrSvg}</div>
+        <div class="join-url">${esc(hosting!.joinUrl.replace(/^https?:\/\//, ''))}</div>
+        <div class="room-code">${hosting!.code}</div>
+      </section>
+      <section class="setup">
+        <h2>Players <span class="count"></span></h2>
+        <ul class="player-list"></ul>
+
+        <h2>Game</h2>
+        <div class="setting">
+          <div><b>Answers</b><small>How guessers answer</small></div>
+          <div class="seg" data-setting="typing">
+            <button data-v="false">Multiple choice</button><button data-v="true">Type the names</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div><b>Easy rounds</b><small>Each round, everyone makes one flag. Wrong answers are random flags.</small></div>
+          <div class="stepper" data-setting="easyRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
+        </div>
+        <div class="setting">
+          <div><b>Hard rounds</b><small>Wrong answers look like the real ones. Played after the easy rounds.</small></div>
+          <div class="stepper" data-setting="hardRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
+        </div>
+        <div class="setting">
+          <div><b>Guess timer</b><small>When time runs out, whatever players picked so far counts</small></div>
+          <select data-setting="guessSeconds">
+            <option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option>
+            <option value="60">60 s</option><option value="90">90 s</option><option value="120">2 min</option>
+          </select>
+        </div>
+
+        <h2>Extra flags <small class="muted flag-count"></small></h2>
+        <label class="toggle"><input type="checkbox" data-setting="territories"><span><b>Territories</b><small>Greenland, Puerto Rico, Hong Kong, Bermuda…</small></span></label>
+        <label class="toggle"><input type="checkbox" data-setting="regions"><span><b>Regions</b><small>England, Scotland, Wales, Catalonia, Basque Country…</small></span></label>
+        <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>Organisations</b><small>EU, UN, ASEAN, Arab League…</small></span></label>
+
+        <h2>Scoring</h2>
+        <p class="muted small">Guessers: 1 point per part right. ⚡ +1 for the first to lock in the right base, colours or emblem (each part separately). 🔥 The same part right 3+ times in a row earns +1 extra each time. Makers score 0.</p>
+        <label class="toggle"><input type="checkbox" data-setting="sweetSpot"><span><b>Sweet-spot mode for the maker</b>
+          <small>Off (normal): the maker scores 0. On: the maker gets 2 points for each part that some, but not all, guessers got right (needs 3+ players).</small></span></label>
+
+        <button class="big start">Start game</button>
+        <p class="start-hint muted"></p>
+      </section>
+    </div>`;
+}
+
+// ---------------------------------------------------------------- game in progress
+
+function gameHtml() {
+  return `
+    <div class="host-game">
+      <header class="host-bar">
+        <div><span class="round"></span> <span class="diff-tag"></span></div>
+        <div class="room-small">Room <b>${hosting!.code}</b></div>
+      </header>
+      <div class="host-game-main">
+        <section>
+          <h1 class="stage-line"></h1>
+          <p class="muted stage-sub"></p>
+          <div class="host-actions">
+            <button class="skip">Skip this turn</button>
+            <button class="end danger">End game</button>
+          </div>
+        </section>
+        <section>
+          <h2>Scores</h2>
+          <ol class="scores-list"></ol>
+          <div class="late-join"><div class="qr small">${hosting!.qrSvg}</div><small class="muted">Late? Scan to join.</small></div>
+        </section>
+      </div>
+    </div>`;
+}
+
+function endHtml() {
+  return `
+    <div class="host-end">
+      <h1>Final scores</h1>
+      <div class="winner"></div>
+      <ol class="scores-list big-scores"></ol>
+      <button class="big again">Play again</button>
+    </div>`;
+}
+
+// ---------------------------------------------------------------- wiring and updates
+
+function wire() {
+  root.querySelectorAll<HTMLElement>('.seg[data-setting]').forEach((seg) => {
+    seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+      b.onclick = () => set({ [seg.dataset.setting!]: b.dataset.v === 'true' } as Partial<Settings>);
+    });
+  });
+  root.querySelectorAll<HTMLElement>('.stepper[data-setting]').forEach((st) => {
+    st.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+      b.onclick = () => {
+        const k = st.dataset.setting as 'easyRounds' | 'hardRounds';
+        set({ [k]: view!.settings[k] + Number(b.dataset.d) });
+      };
+    });
+  });
+  root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => {
+    c.onchange = () => set({ [c.dataset.setting!]: c.checked } as Partial<Settings>);
+  });
+  root.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((s) => {
+    s.onchange = () => set({ [s.dataset.setting!]: Number(s.value) } as Partial<Settings>);
+  });
+  root.querySelector<HTMLButtonElement>('.start')?.addEventListener('click', () => {
+    socket.send({ t: 'start' });
+  });
+  root.querySelector<HTMLButtonElement>('.skip')?.addEventListener('click', () => {
+    if (confirm('Skip this turn? Nobody scores for it.')) socket.send({ t: 'skip' });
+  });
+  root.querySelector<HTMLButtonElement>('.end')?.addEventListener('click', () => {
+    if (confirm('End the game now and show the final scores?')) socket.send({ t: 'end' });
+  });
+  root.querySelector<HTMLButtonElement>('.again')?.addEventListener('click', () => socket.send({ t: 'again' }));
+}
+
+function update() {
+  const v = view!;
+  const s = v.settings;
+  const connected = v.players.filter((p) => p.connected);
+
+  // lobby
+  const list = root.querySelector('.player-list');
+  if (list) {
+    list.innerHTML = v.players.length
+      ? v.players
+          .map((p) => `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${p.connected ? '' : ' <small>(away)</small>'}</span><button class="kick" data-id="${p.id}" title="Remove">&times;</button></li>`)
+          .join('')
+      : '<li class="muted">Waiting for players…</li>';
+    list.querySelectorAll<HTMLButtonElement>('.kick').forEach((b) => {
+      b.onclick = () => {
+        const p = v.players.find((x) => x.id === b.dataset.id);
+        if (p && confirm(`Remove ${p.name} from the game?`)) socket.send({ t: 'kick', id: p.id });
+      };
+    });
+    root.querySelector('.count')!.textContent = `(${v.players.length})`;
+    root.querySelectorAll<HTMLElement>('.seg[data-setting]').forEach((seg) => {
+      const val = String(s[seg.dataset.setting as keyof Settings]);
+      seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === val));
+    });
+    root.querySelectorAll<HTMLElement>('.stepper[data-setting]').forEach((st) => {
+      const k = st.dataset.setting as 'easyRounds' | 'hardRounds';
+      st.querySelector('span')!.textContent = String(s[k]);
+    });
+    root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
+    root.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));
+    root.querySelector('.flag-count')!.textContent = `${v.flagCount} flags in play`;
+    const start = root.querySelector<HTMLButtonElement>('.start')!;
+    start.disabled = connected.length < 2;
+    const total = s.easyRounds + s.hardRounds;
+    root.querySelector('.start-hint')!.textContent =
+      connected.length < 2 ? 'Need at least 2 players.' : `${total} round${total === 1 ? '' : 's'} × ${connected.length} players = ${total * connected.length} flags to make.`;
+  }
+
+  // game
+  const line = root.querySelector('.stage-line');
+  if (line) {
+    const maker = v.players.find((p) => p.id === v.makerId);
+    root.querySelector('.round')!.textContent = `Round ${v.round} of ${v.rounds}`;
+    const tag = root.querySelector<HTMLElement>('.diff-tag')!;
+    tag.textContent = s.typing ? 'typing' : v.difficulty;
+    tag.className = `diff-tag ${s.typing ? 'typing' : v.difficulty}`;
+    const guessers = v.players.filter((p) => p.id !== v.makerId && p.connected);
+    const locked = guessers.filter((p) => p.locked).length;
+    line.textContent =
+      v.stage === 'making' ? `${maker?.name ?? 'Someone'} is making a flag` : v.stage === 'guessing' ? 'Everyone is guessing' : 'Reveal';
+    root.querySelector('.stage-sub')!.textContent =
+      v.stage === 'guessing' ? `${locked} of ${guessers.length} locked in` : v.stage === 'reveal' ? 'Anyone can tap Next on their phone.' : 'Watch your phones!';
+    root.querySelector<HTMLButtonElement>('.skip')!.disabled = v.stage === 'reveal';
+  }
+
+  // scores (game + end)
+  const scores = root.querySelector('.scores-list');
+  if (scores) {
+    scores.innerHTML = standings(v.players)
+      .map((p) => `<li class="${p.id === v.makerId ? 'maker' : ''} ${p.connected ? '' : 'away'}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${p.id === v.makerId && v.stage !== 'end' ? ' <small>making</small>' : ''}${v.stage !== 'end' ? fireBadges(p.streaks) : ''}</span><b>${p.score}</b>${v.stage !== 'end' ? `<button class="kick" data-id="${p.id}" title="Remove">&times;</button>` : ''}</li>`)
+      .join('');
+    scores.querySelectorAll<HTMLButtonElement>('.kick').forEach((b) => {
+      b.onclick = () => {
+        const p = v.players.find((x) => x.id === b.dataset.id);
+        if (p && confirm(`Remove ${p.name} from the game?`)) socket.send({ t: 'kick', id: p.id });
+      };
+    });
+  }
+  const winner = root.querySelector('.winner');
+  if (winner) {
+    const st = standings(v.players);
+    const top = st.filter((p) => p.place === 1);
+    winner.innerHTML = top.length
+      ? top.length > 1
+        ? `It's a tie! ${top.map((p) => esc(p.name)).join(' & ')} win`
+        : `🏆 ${esc(top[0].name)} wins!`
+      : '';
+  }
+}

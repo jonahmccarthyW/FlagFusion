@@ -1,0 +1,52 @@
+// All boxes are [x, y, width, height] in flag units (every flag is 640 x 480).
+export type Box = [number, number, number, number];
+
+export interface Leaf {
+  m: string; // SVG markup of this piece (with its parent groups, so it draws exactly as in the flag)
+  k: 'f' | 'e'; // field or emblem
+  g: number; // emblem group index, -1 for field
+  c: boolean; // part of the canton
+  b: Box;
+}
+
+export interface Group {
+  b: Box;
+  a: number; // fraction of the flag it covers
+  leaves: number[];
+}
+
+export interface PaletteEntry {
+  c: string; // #rrggbb
+  a: number; // fraction of the flag
+}
+
+export interface FlagData {
+  code: string;
+  name: string;
+  defs: string;
+  leaves: Leaf[];
+  groups: Group[];
+  primary: number; // main emblem group, -1 if none
+  canton: { b: Box; bg: string | null; leaves: number[] } | null;
+  palette: PaletteEntry[];
+  fieldPalette: PaletteEntry[]; // colours left once all its emblems are taken off (what a new colour scheme repaints)
+}
+
+export interface FlagMeta {
+  code: string;
+  name: string;
+  emblem: Box | null; // main emblem box
+  emblems: Box[];
+  canton: Box | null;
+  striped: boolean; // full-width stripes only, can receive a canton
+  palette: PaletteEntry[];
+  fieldColors: number; // major colours left once its emblems are removed
+  thumb: string; // 16x12 RGB, base64 (look-alike check)
+  twins: string[]; // flags that look (almost) the same
+  baseTwins: string[]; // flags that look like this one with its emblem removed (Mexico -> Italy)
+  emblemTwins: string[]; // flags with a similar main emblem (plain white stars...)
+  cantonTwins: string[]; // flags with a similar corner, or that look like this corner (Union Jack)
+  layoutTwins: string[]; // flags with the same pattern in other colours (France / Italy)
+  patternTwins: string[]; // flags whose pattern matches this one's with its emblems taken off (Mexico -> Italy, France...)
+  warnings: string[];
+}

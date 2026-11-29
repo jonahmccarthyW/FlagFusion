@@ -1,0 +1,629 @@
+// Flag Fusion Party rules. No network here: the server calls these methods and sends views out.
+//
+// A game is a number of rounds. In each round every player is the maker once. The maker is dealt
+// 3 flags for each role (base, colours, emblem), picks one of each, places the emblem, and sends it.
+// Everyone else guesses which country played each role: from a list of 8 names (easy rounds: random
+// wrong answers, hard rounds: wrong answers that look like the real ones), or by typing the names.
+
+import { composeParty, emblemGroups, confusable, majorColors, type Placement, samePalette, W, H } from '../src/fusion';
+import { NameMatcher } from '../src/party/names';
+import { DEFAULT_SETTINGS, STREAK_LENGTH, STREAK_POINTS, type Difficulty, type FlagRef, type Picks, type PlayerView, type RevealRow, ROLES, type Role, type Settings, type Stage, type Typed, type View } from '../src/party/protocol';
+import { isCanonical } from '../src/rounds';
+import { setAllowed } from '../src/sets';
+import type { FlagData, FlagMeta } from '../src/types';
+
+export const GUESS_POINT = 1; // per correct part
+export const FIRST_PART_POINT = 1; // first to lock in a right answer for that part
+export const SWEET_SPOT_POINTS = 2; // maker, only in sweet-spot mode
+export const HAND_SIZE = 3; // flags the maker is dealt for each part
+export const OPTION_COUNT = 8;
+export const MAX_NAME = 20;
+
+export interface Player {
+  id: string;
+  token: string;
+  name: string;
+  score: number;
+  connected: boolean;
+  joinedAt: number;
+  device: string | null; // the phone it joined from
+  streaks: Record<Role, number>; // right in a row, per part (see STREAK_LENGTH)
+}
+
+interface Made {
+  answer: Record<Role, string>; // codes
+  svg: string;
+  options: string[]; // codes, shuffled; guessers only ever see names. Empty in typing mode.
+  accept: Record<Role, Set<string>>; // codes counted as right (typing mode: look-alikes too)
+}
+
+interface Guess {
+  picks?: Partial<Picks>;
+  typed?: Typed;
+  at: number;
+  auto?: boolean; // a draft used because time ran out
+}
+
+export interface GameDeps {
+  index: FlagMeta[];
+  loadFlag: (code: string) => FlagData;
+  rand?: () => number;
+  now?: () => number;
+  revealHoldMs?: number;
+  makeId?: () => string;
+}
+
+export class GameError extends Error {}
+
+export class PartyGame {
+  readonly code: string;
+  stage: Stage = 'lobby';
+  settings: Settings = { ...DEFAULT_SETTINGS };
+  players: Player[] = [];
+  version = 0;
+  turn = 0;
+  round = 0;
+  makerId: string | null = null;
+  hand: Record<Role, string[]> | null = null;
+  made: Made | null = null;
+  guesses = new Map<string, Guess>();
+  drafts = new Map<string, Guess>(); // picks so far, for players who haven't locked in
+  guessDeadline: number | null = null;
+  revealedAt = 0;
+  reveal: { rows: RevealRow[]; makerPoints: number } | null = null;
+  private madeThisRound = new Set<string>();
+  private matcher: NameMatcher;
+  private thumbs = new Map<string, Buffer>();
+  private recent: string[] = [];
+  private byCode: Map<string, FlagMeta>;
+  private rand: () => number;
+  private now: () => number;
+  private revealHold: number;
+  private makeId: () => string;
+
+  constructor(code: string, private deps: GameDeps) {
+    this.code = code;
+    this.byCode = new Map(deps.index.map((m) => [m.code, m]));
+    this.matcher = new NameMatcher(deps.index);
+    this.rand = deps.rand ?? Math.random;
+    this.now = deps.now ?? Date.now;
+    this.revealHold = deps.revealHoldMs ?? 1500;
+    this.makeId = deps.makeId ?? (() => Math.random().toString(36).slice(2, 12));
+  }
+
+  private bump() {
+    this.version++;
+  }
+
+  // ------------------------------------------------------------ players
+
+  join(name: string, token?: string, device?: string): Player {
+    const back = (p: Player) => {
+      p.connected = true;
+      this.bump();
+      return p;
+    };
+    if (token) {
+      const p = this.players.find((x) => x.token === token);
+      if (p) return back(p);
+    }
+    const clean = name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+    if (!clean) throw new GameError('Type a name first.');
+    const same = this.players.find((p) => p.name.toLowerCase() === clean.toLowerCase());
+    if (same) {
+      // The same phone trying again (its first join went through but the reply got lost),
+      // or a player whose phone dropped out taking their seat back.
+      if ((device && same.device === device) || !same.connected) return back(same);
+      throw new GameError('Someone already has that name.');
+    }
+    if (this.players.length >= 12) throw new GameError('This game is full (12 players).');
+    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks() };
+    this.players.push(p);
+    this.bump();
+    return p;
+  }
+
+  setConnected(id: string, connected: boolean) {
+    const p = this.player(id);
+    if (!p || p.connected === connected) return;
+    p.connected = connected;
+    this.bump();
+    if (!connected) this.checkAllGuessed();
+  }
+
+  /** Host removes a player, or a player leaves. */
+  remove(id: string) {
+    const i = this.players.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    this.players.splice(i, 1);
+    this.guesses.delete(id);
+    this.madeThisRound.delete(id);
+    this.bump();
+    if (this.stage === 'lobby' || this.stage === 'end') return;
+    if (this.players.length < 2) {
+      this.finish();
+      return;
+    }
+    if (this.makerId === id && (this.stage === 'making' || this.stage === 'guessing')) {
+      this.nextTurn(); // the maker's flag can't be scored without them
+      return;
+    }
+    this.checkAllGuessed();
+  }
+
+  private player(id: string | null) {
+    return this.players.find((p) => p.id === id);
+  }
+
+  // ------------------------------------------------------------ lobby
+
+  updateSettings(s: Partial<Settings>) {
+    if (this.stage !== 'lobby' && this.stage !== 'end') throw new GameError('Settings can only change before the game starts.');
+    const n = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d);
+    const b = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
+    const c = this.settings;
+    const next: Settings = {
+      easyRounds: n(s.easyRounds, 0, 10, c.easyRounds),
+      hardRounds: n(s.hardRounds, 0, 10, c.hardRounds),
+      typing: b(s.typing, c.typing),
+      territories: b(s.territories, c.territories),
+      regions: b(s.regions, c.regions),
+      orgs: b(s.orgs, c.orgs),
+      sweetSpot: b(s.sweetSpot, c.sweetSpot),
+      guessSeconds: n(s.guessSeconds, 0, 300, c.guessSeconds),
+    };
+    if (next.easyRounds + next.hardRounds === 0) next.easyRounds = 1;
+    this.settings = next;
+    this.bump();
+  }
+
+  get totalRounds() {
+    return this.settings.easyRounds + this.settings.hardRounds;
+  }
+
+  /** Easy rounds come first, then hard. */
+  get difficulty(): Difficulty {
+    return this.round > this.settings.easyRounds ? 'hard' : 'easy';
+  }
+
+  start() {
+    if (this.stage !== 'lobby') throw new GameError('The game has already started.');
+    if (this.players.filter((p) => p.connected).length < 2) throw new GameError('You need at least 2 players.');
+    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
+    this.round = 1;
+    this.turn = 0;
+    this.madeThisRound.clear();
+    this.recent = [];
+    this.nextTurn();
+  }
+
+  /** Back to the lobby with the same players. */
+  playAgain() {
+    this.stage = 'lobby';
+    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
+    this.clearTurn();
+    this.makerId = null;
+    this.round = 0;
+    this.bump();
+  }
+
+  /** Host ends the game early. */
+  finish() {
+    this.clearTurn();
+    this.makerId = null;
+    this.stage = 'end';
+    this.bump();
+  }
+
+  private clearTurn() {
+    this.hand = null;
+    this.made = null;
+    this.guesses.clear();
+    this.drafts.clear();
+    this.guessDeadline = null;
+    this.reveal = null;
+  }
+
+  // ------------------------------------------------------------ turns
+
+  /** Host skips the current turn (maker gone quiet, etc). */
+  skip() {
+    if (this.stage !== 'making' && this.stage !== 'guessing') throw new GameError('Nothing to skip right now.');
+    this.nextTurn();
+  }
+
+  private nextTurn() {
+    if (this.makerId) this.madeThisRound.add(this.makerId);
+    this.clearTurn();
+    const pickMaker = () => this.players.find((p) => p.connected && !this.madeThisRound.has(p.id));
+    let maker = pickMaker();
+    if (!maker) {
+      this.round++;
+      this.madeThisRound.clear();
+      if (this.round > this.totalRounds) {
+        this.makerId = null;
+        this.stage = 'end';
+        this.bump();
+        return;
+      }
+      maker = pickMaker();
+    }
+    if (!maker) {
+      this.finish();
+      return;
+    }
+    this.turn++;
+    this.makerId = maker.id;
+    this.hand = this.deal();
+    this.stage = 'making';
+    this.bump();
+  }
+
+  /** Flags allowed by the chosen sets, one of each look-alike group. */
+  pool(): FlagMeta[] {
+    const key = `${this.settings.territories}${this.settings.regions}${this.settings.orgs}`;
+    if (this.poolCache?.key !== key)
+      this.poolCache = { key, list: this.deps.index.filter((m) => setAllowed(m.code, this.settings) && isCanonical(m, this.byCode)) };
+    return this.poolCache.list;
+  }
+  private poolCache: { key: string; list: FlagMeta[] } | null = null;
+
+  private shuffle<T>(arr: T[]): T[] {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  /** HAND_SIZE flags for each role. Prefers flags whose part is easy to tell apart from other flags. */
+  private deal(): Record<Role, string[]> {
+    const pool = this.pool();
+    const inPool = new Set(pool.map((m) => m.code));
+    const fresh = pool.filter((m) => !this.recent.includes(m.code));
+    const src = fresh.length >= 30 ? fresh : pool;
+    const count = (list: string[]) => list.filter((c) => inPool.has(c)).length;
+    const boxArea = (b: number[]) => (b[2] * b[3]) / (W * H);
+    const colorCount = (m: FlagMeta) => majorColors(m.palette).length;
+    const samePattern = (m: FlagMeta) => this.patternTwins(m).filter((c) => inPool.has(c));
+    const hand = { base: [], colors: [], emblem: [] } as Record<Role, string[]>;
+
+    // The colours flag must have as many main colours as the base, so only deal bases whose
+    // colour count is common enough to give a choice.
+    const colorFlags = new Map<number, number>();
+    for (const m of pool) if (colorCount(m) >= 2) colorFlags.set(colorCount(m), (colorFlags.get(colorCount(m)) ?? 0) + 1);
+    const fits: Record<Role, (m: FlagMeta) => boolean> = {
+      // A base's pattern (emblems off, any colours) must belong to no other flag in play,
+      // or guessers couldn't tell France from Italy, Belgium...
+      base: (m) => m.fieldColors >= 2 && (colorFlags.get(m.fieldColors) ?? 0) >= 4 && samePattern(m).length === 0,
+      colors: (m) => colorCount(m) >= 2 && hand.base.some((b) => this.byCode.get(b)!.fieldColors === colorCount(m)),
+      emblem: (m) => !!m.emblem && boxArea(m.emblem) >= 0.01,
+    };
+    const distinct: Record<Role, (m: FlagMeta) => boolean> = {
+      base: () => true,
+      colors: (m) => pool.filter((o) => o !== m && samePalette(m, o)).length <= 3,
+      emblem: (m) => count(m.emblemTwins) === 0,
+    };
+
+    const taken: FlagMeta[] = [];
+    const clash = (m: FlagMeta) => taken.some((t) => t.code === m.code || t.twins.includes(m.code) || m.twins.includes(t.code));
+    // Emblems first (the scarcest), then bases, then colours to match the bases.
+    for (const role of ['emblem', 'base', 'colors'] as Role[]) {
+      const good = this.shuffle(src.filter((m) => fits[role](m) && distinct[role](m)));
+      const ok = this.shuffle(pool.filter((m) => fits[role](m)));
+      const order = [...good, ...ok];
+      const take = (m: FlagMeta) => {
+        hand[role].push(m.code);
+        taken.push(m);
+      };
+      if (role === 'colors') {
+        // First one colours flag for every base's colour count (skipping look-alikes), then the rest.
+        for (const n of new Set(hand.base.map((b) => this.byCode.get(b)!.fieldColors))) {
+          const m = order.find((x) => colorCount(x) === n && !clash(x));
+          if (m) take(m);
+        }
+      }
+      for (const m of order) {
+        if (hand[role].length >= HAND_SIZE) break;
+        if (!clash(m)) take(m);
+      }
+      if (hand[role].length < HAND_SIZE) throw new GameError('Not enough flags to deal. Switch on more flag sets.');
+    }
+    this.recent.push(...taken.map((m) => m.code));
+    while (this.recent.length > 60) this.recent.shift();
+    return hand;
+  }
+
+  /** The maker sends their flag. */
+  make(id: string, choice: Record<Role, string>, places: Placement[]) {
+    if (this.stage !== 'making' || id !== this.makerId || !this.hand) throw new GameError("It isn't your turn to make a flag.");
+    for (const r of ROLES) if (!this.hand[r].includes(choice[r])) throw new GameError('Pick one flag for each role from your hand.');
+    const baseMeta = this.byCode.get(choice.base)!, colorsMeta = this.byCode.get(choice.colors)!;
+    if (majorColors(colorsMeta.palette).length !== baseMeta.fieldColors)
+      throw new GameError(`${baseMeta.name} has ${baseMeta.fieldColors} colours, so pick colours from a flag with ${baseMeta.fieldColors} colours.`);
+
+    const [base, colors, emblem] = ROLES.map((r) => this.deps.loadFlag(choice[r]));
+    const n = emblemGroups(emblem).length;
+    const ok = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+    if (!Array.isArray(places) || places.length !== n) throw new GameError('Place every emblem.');
+    for (const p of places)
+      if (!ok(p?.x, -W, 2 * W) || !ok(p?.y, -H, 2 * H) || !ok(p?.s, 0.02, 20)) throw new GameError('That emblem position is off the flag.');
+    const svg = scrubIds(composeParty(base, colors, emblem, places.map((p) => ({ x: p.x, y: p.y, s: p.s }))));
+    const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
+    this.made = { answer: { ...choice }, svg, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept };
+    this.guesses.clear();
+    this.stage = 'guessing';
+    this.guessDeadline = this.settings.guessSeconds > 0 ? this.now() + this.settings.guessSeconds * 1000 : null;
+    this.bump();
+  }
+
+  /** Flags that look the same as the answer in this role, so they'd also be right. */
+  private accepted(role: Role, code: string): Set<string> {
+    const m = this.byCode.get(code)!;
+    if (role === 'base') return new Set([code, ...m.twins, ...this.patternTwins(m)]);
+    return new Set([code, ...confusable(role === 'emblem' ? 'emblem' : 'colors', 'b', m, this.deps.index)]);
+  }
+
+  /** Flags with the same pattern as m once emblems are off (either way round), not counting m's twins. */
+  private patternTwins(m: FlagMeta): string[] {
+    const back = this.deps.index.filter((x) => x.patternTwins?.includes(m.code)).map((x) => x.code);
+    return [...new Set([...(m.patternTwins ?? []), ...back])].filter((c) => c !== m.code && !m.twins.includes(c));
+  }
+
+  private thumb(m: FlagMeta): Buffer {
+    let t = this.thumbs.get(m.code);
+    if (!t) this.thumbs.set(m.code, (t = Buffer.from(m.thumb, 'base64')));
+    return t;
+  }
+
+  /** How different two flags look (small = alike). */
+  private lookDistance(a: FlagMeta, b: FlagMeta): number {
+    const x = this.thumb(a), y = this.thumb(b);
+    let d = 0;
+    for (let i = 0; i < x.length; i++) d += Math.abs(x[i] - y[i]);
+    return d / x.length;
+  }
+
+  /**
+   * 8 names, none of which would also be right.
+   * Easy: the 3 answers and the maker's unused flags (random fill if some can't be used).
+   * Hard: the 3 answers and flags that look like them.
+   */
+  private options(answer: Record<Role, string>, difficulty: Difficulty): string[] {
+    const index = this.deps.index;
+    const meta = (c: string) => this.byCode.get(c)!;
+    const avoid = new Set<string>();
+    const add = (s: Set<string>) => s.forEach((c) => avoid.add(c));
+    this.accepted('base', answer.base).forEach((c) => avoid.add(c)); // same pattern as the base
+    add(confusable('colors', 'b', meta(answer.colors), index)); // same colours
+    add(confusable('emblem', 'b', meta(answer.emblem), index)); // same emblem
+    const chosen: FlagMeta[] = ROLES.map((r) => meta(answer[r]));
+    const fine = (m: FlagMeta) =>
+      !avoid.has(m.code) && !chosen.some((c) => c.code === m.code || c.twins.includes(m.code) || c.name === m.name);
+    const pool = this.shuffle(this.pool());
+    if (difficulty === 'hard') {
+      const plan: [Role, number][] = [['base', 2], ['colors', 2], ['emblem', 1]];
+      for (const [role, n] of plan) {
+        const a = meta(answer[role]);
+        const near = pool
+          .filter((m) => fine(m) && (role !== 'emblem' || !!m.emblem))
+          .sort((x, y) => this.lookDistance(a, x) - this.lookDistance(a, y))
+          .slice(0, 6);
+        for (const m of this.shuffle(near).slice(0, n)) if (chosen.length < OPTION_COUNT && fine(m)) chosen.push(m);
+      }
+    } else {
+      const unused = ROLES.flatMap((r) => this.hand![r].filter((c) => c !== answer[r])).map(meta);
+      for (const m of unused) if (chosen.length < OPTION_COUNT && fine(m)) chosen.push(m);
+    }
+    for (const m of pool) {
+      if (chosen.length >= OPTION_COUNT) break;
+      if (fine(m)) chosen.push(m);
+    }
+    return this.shuffle(chosen.map((m) => m.code));
+  }
+
+  guess(id: string, picks?: Picks, typed?: Typed) {
+    if (this.stage !== 'guessing' || !this.made) throw new GameError('Guessing is closed.');
+    if (id === this.makerId) throw new GameError("You made this one, you can't guess it.");
+    if (!this.player(id)) throw new GameError("You're not in this game.");
+    if (this.guesses.has(id)) throw new GameError("You've already locked in.");
+    if (this.settings.typing) {
+      const t = ROLES.map((r) => (typeof typed?.[r] === 'string' ? typed[r].trim().slice(0, 60) : ''));
+      if (t.every((x) => !x)) throw new GameError('Type at least one country.');
+      this.guesses.set(id, { typed: { base: t[0], colors: t[1], emblem: t[2] }, at: this.now() });
+      this.bump();
+      this.checkAllGuessed();
+      return;
+    }
+    const n = this.made.options.length;
+    const vals = ROLES.map((r) => picks?.[r]);
+    if (!vals.every((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n)) throw new GameError('Pick a country for each role.');
+    if (new Set(vals).size !== 3) throw new GameError('Pick a different country for each role.');
+    this.guesses.set(id, { picks: { base: vals[0]!, colors: vals[1]!, emblem: vals[2]! }, at: this.now() });
+    this.bump();
+    this.checkAllGuessed();
+  }
+
+  /**
+   * What a guesser has picked so far (sent as they go, not locked in). If the timer runs out
+   * before they lock in, this is scored instead of nothing.
+   */
+  draft(id: string, picks?: Partial<Picks>, typed?: Partial<Typed>) {
+    if (this.stage !== 'guessing' || !this.made || id === this.makerId || !this.player(id) || this.guesses.has(id)) return;
+    if (this.settings.typing) {
+      const t = ROLES.map((r) => (typeof typed?.[r] === 'string' ? typed[r]!.trim().slice(0, 60) : ''));
+      this.drafts.set(id, { typed: { base: t[0], colors: t[1], emblem: t[2] }, at: Infinity, auto: true });
+      return;
+    }
+    const n = this.made.options.length;
+    const clean: Partial<Picks> = {};
+    for (const r of ROLES) {
+      const v = picks?.[r];
+      if (Number.isInteger(v) && (v as number) >= 0 && (v as number) < n && !Object.values(clean).includes(v as number)) clean[r] = v as number;
+    }
+    this.drafts.set(id, { picks: clean, at: Infinity, auto: true });
+  }
+
+  private guessers() {
+    return this.players.filter((p) => p.id !== this.makerId);
+  }
+
+  private checkAllGuessed() {
+    if (this.stage !== 'guessing') return;
+    const waiting = this.guessers().filter((p) => p.connected && !this.guesses.has(p.id));
+    if (waiting.length === 0 && this.guesses.size > 0) this.doReveal();
+  }
+
+  /** Call regularly; reveals when the guess timer runs out. */
+  tick() {
+    if (this.stage === 'guessing' && this.guessDeadline !== null && this.now() >= this.guessDeadline) this.doReveal();
+  }
+
+  private doReveal() {
+    const made = this.made!;
+    const name = (code: string) => this.byCode.get(code)!.name;
+    const isRight = (g: Guess, r: Role): boolean => {
+      if (g.typed) {
+        const code = this.matcher.match(g.typed[r]);
+        return !!code && made.accept[r].has(code);
+      }
+      const i = g.picks?.[r];
+      return i !== undefined && made.options[i] === made.answer[r];
+    };
+    // Didn't lock in? Whatever they had picked so far counts (but can't be first on a part).
+    for (const [id, d] of this.drafts) {
+      const empty = d.typed ? ROLES.every((r) => !d.typed![r]) : ROLES.every((r) => d.picks?.[r] === undefined);
+      if (!this.guesses.has(id) && !empty) this.guesses.set(id, d);
+    }
+    const locked = [...this.guesses.entries()].filter(([id, g]) => this.player(id) && !g.auto).sort((a, b) => a[1].at - b[1].at);
+    // Each part has its own "first": whoever locked in earliest with that part right.
+    const firstOn = Object.fromEntries(ROLES.map((r) => [r, locked.find(([, g]) => isRight(g, r))?.[0]])) as Record<Role, string | undefined>;
+
+    // Which flag each pick means, so a wrong guess can be shown as a flag too.
+    const pickCodesOf = (g: Guess) =>
+      Object.fromEntries(
+        ROLES.map((r) => [r, g.typed ? this.matcher.match(g.typed[r]) : g.picks?.[r] === undefined ? null : made.options[g.picks[r]!]]),
+      ) as Record<Role, string | null>;
+    const rows: RevealRow[] = this.guessers().map((p) => {
+      const g = this.guesses.get(p.id);
+      const correct = Object.fromEntries(ROLES.map((r) => [r, !!g && isRight(g, r)])) as Record<Role, boolean>;
+      const right = ROLES.filter((r) => correct[r]).length;
+      const first = ROLES.filter((r) => firstOn[r] === p.id);
+      const points = right * GUESS_POINT + first.length * FIRST_PART_POINT;
+      const picks = !g
+        ? null
+        : g.typed
+          ? g.typed
+          : (Object.fromEntries(ROLES.map((r) => [r, g.picks?.[r] === undefined ? '' : name(made.options[g.picks[r]!])])) as Record<Role, string>);
+      // Streaks per part: carry on while that part is right, whatever happens to the others.
+      const streaks = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? p.streaks[r] + 1 : 0])) as Record<Role, number>;
+      const streakBonus = ROLES.filter((r) => streaks[r] >= STREAK_LENGTH);
+      p.streaks = streaks;
+      return {
+        id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus,
+        points: points + streakBonus.length * STREAK_POINTS,
+      };
+    });
+
+    // Maker: nothing, unless sweet-spot mode is on: then 2 for each part some, but not all, got right.
+    const answered = rows.filter((r) => r.picks);
+    let makerPoints = 0;
+    if (this.settings.sweetSpot && answered.length >= 2) {
+      for (const role of ROLES) {
+        const k = answered.filter((r) => r.correct[role]).length;
+        if (k > 0 && k < answered.length) makerPoints += SWEET_SPOT_POINTS;
+      }
+    }
+
+    for (const row of rows) {
+      const p = this.player(row.id);
+      if (p) p.score += row.points;
+    }
+    const maker = this.player(this.makerId);
+    if (maker) maker.score += makerPoints;
+    this.reveal = { rows, makerPoints };
+    this.stage = 'reveal';
+    this.guessDeadline = null;
+    this.revealedAt = this.now();
+    this.bump();
+  }
+
+  /** Anyone moves on from the reveal (after a short hold so nobody skips it by accident). */
+  next(id: string | null) {
+    if (this.stage !== 'reveal') return;
+    if (id !== null && !this.player(id)) throw new GameError("You're not in this game.");
+    if (this.now() - this.revealedAt < this.revealHold) return;
+    this.nextTurn();
+  }
+
+  // ------------------------------------------------------------ views
+
+  viewFor(you: string | null): View {
+    const isMaker = you !== null && you === this.makerId;
+    const name = (code: string) => this.byCode.get(code)!.name;
+    const ref = (code: string): FlagRef => ({ code, name: name(code) });
+    const players: PlayerView[] = this.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      score: p.score,
+      connected: p.connected,
+      locked: this.guesses.has(p.id),
+      streaks: { ...p.streaks },
+    }));
+    const v: View = {
+      code: this.code,
+      stage: this.stage,
+      version: this.version,
+      turn: this.turn,
+      round: this.round,
+      rounds: this.totalRounds,
+      difficulty: this.difficulty,
+      settings: this.settings,
+      players,
+      you,
+      makerId: this.makerId,
+      flagCount: this.pool().length,
+    };
+    if (this.stage === 'making' && isMaker && this.hand) {
+      const count = (r: Role, c: string) => (r === 'base' ? this.byCode.get(c)!.fieldColors : r === 'colors' ? majorColors(this.byCode.get(c)!.palette).length : undefined);
+      v.hand = Object.fromEntries(ROLES.map((r) => [r, this.hand![r].map((c) => ({ ...ref(c), colors: count(r, c) }))])) as Record<Role, FlagRef[]>;
+    }
+    if ((this.stage === 'guessing' || this.stage === 'reveal') && this.made) {
+      v.svg = this.made.svg;
+      if (!this.settings.typing) v.options = this.made.options.map(name);
+      const g = you ? this.guesses.get(you) : undefined;
+      v.yourPicks = (g?.picks as Picks | undefined) ?? null; // locked-in guesses always have all three
+      v.yourTyped = g?.typed ?? null;
+      v.millisLeft = this.guessDeadline !== null ? Math.max(0, this.guessDeadline - this.now()) : null;
+    }
+    if (this.stage === 'reveal' && this.made && this.reveal) {
+      v.reveal = {
+        answers: Object.fromEntries(ROLES.map((r) => [r, ref(this.made!.answer[r])])) as Record<Role, FlagRef>,
+        rows: this.reveal.rows,
+        makerPoints: this.reveal.makerPoints,
+      };
+      v.millisUntilNext = Math.max(0, this.revealHold - (this.now() - this.revealedAt));
+    }
+    return v;
+  }
+}
+
+function noStreaks(): Record<Role, number> {
+  return { base: 0, colors: 0, emblem: 0 };
+}
+
+/** Renames every id in the SVG so the flag codes inside them ("us-a") don't give the answer away. */
+export function scrubIds(svg: string): string {
+  const map = new Map<string, string>();
+  const rename = (id: string) => {
+    if (!map.has(id)) map.set(id, `i${map.size}`);
+    return map.get(id)!;
+  };
+  for (const m of svg.matchAll(/\sid="([^"]+)"/g)) rename(m[1]);
+  return svg
+    .replace(/(\sid=")([^"]+)(")/g, (_, a, id, b) => a + rename(id) + b)
+    .replace(/url\(#([^)]+)\)/g, (_, id) => `url(#${map.get(id) ?? id})`)
+    .replace(/(href=")#([^"]+)(")/g, (_, a, id, b) => `${a}#${map.get(id) ?? id}${b}`);
+}
+

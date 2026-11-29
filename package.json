@@ -1,0 +1,32 @@
+{
+  "name": "flag-fusion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "extract": "tsx scripts/extract.ts",
+    "sheet": "tsx scripts/sheet.ts",
+    "fusetest": "tsx scripts/fusetest.ts",
+    "typecheck": "tsc --noEmit",
+    "party": "vite build && tsx server/server.ts",
+    "test": "tsx --test server/game.test.ts"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2",
+    "@xmldom/xmldom": "^0.9.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "flag-icons": "^7.6.0",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.1"
+  }
+}

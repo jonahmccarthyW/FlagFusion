@@ -1,0 +1,570 @@
+// Build mode: pick a base flag, optionally paint it in another flag's colours,
+// and drag emblems from any flag onto it. Save the result as a PNG.
+
+import { flagUrl, loadFlag } from './data';
+import { el, esc } from './dom';
+import { emblemGroups, H, majorColors, recolorer, W } from './fusion';
+import { flagSet, type SetChoice, setAllowed } from './sets';
+import type { Box, FlagData, FlagMeta } from './types';
+
+interface Layer {
+  id: number;
+  code: string; // flag the emblem comes from
+  group: number; // emblem group in that flag
+  from: Box; // the emblem's box in its own flag
+  x: number; // top-left where it is now
+  y: number;
+  s: number; // scale
+  own?: boolean; // one of the base flag's own emblems
+  batch?: number; // emblems added together (Kiribati's bird and sun share a batch)
+}
+
+const SNAP = 14; // flag units
+const MIN_W = 12;
+
+export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => void) {
+  const byCode = new Map(index.map((m) => [m.code, m]));
+  const flags = new Map<string, FlagData>();
+  const state = {
+    base: null as FlagData | null,
+    colors: null as FlagData | null,
+    layers: [] as Layer[],
+    selected: -1,
+  };
+  let nextId = 1;
+
+  const get = async (code: string) => {
+    if (!flags.has(code)) flags.set(code, await loadFlag(code));
+    return flags.get(code)!;
+  };
+
+  // ------------------------------------------------------------ layout
+
+  app.innerHTML = '';
+  const screen = el(`
+    <div class="build-screen">
+      <header>
+        <button class="back">&larr; Menu</button>
+        <h2>Build a fusion</h2>
+        <div class="header-buttons">
+          <button class="reset-flag" title="Back to the plain base flag: original colours, no added emblems">Reset flag</button>
+          <button class="present">Show flag only</button>
+          <button class="save">Save image</button>
+        </div>
+      </header>
+      <div class="build-main">
+        <div class="build-left">
+          <div class="summary"></div>
+          <div class="canvas-wrap">
+            <svg class="canvas" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <p class="build-help">Drag emblems to move them. Drag the corner handle to resize. Delete key removes the selected one. Emblems snap back to their original spot when you get close.</p>
+          <div class="layers"></div>
+        </div>
+        <div class="build-right">
+          <div class="tabs">
+            <button data-tab="base" class="active"><small>Step 1</small>Base flag<span class="tab-pick"></span></button>
+            <button data-tab="colors"><small>Step 2</small>Colours<span class="tab-pick"></span></button>
+            <button data-tab="emblems"><small>Step 3</small>Emblems<span class="tab-pick"></span></button>
+          </div>
+          <div class="tab-body"></div>
+        </div>
+      </div>
+    </div>`);
+  app.append(screen);
+  const svg = screen.querySelector<SVGSVGElement>('.canvas')!;
+  const layersBox = screen.querySelector<HTMLElement>('.layers')!;
+  const tabBody = screen.querySelector<HTMLElement>('.tab-body')!;
+  const summary = screen.querySelector<HTMLElement>('.summary')!;
+
+  const cleanup = () => {
+    exitPresent();
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('fullscreenchange', onFullscreenChange);
+  };
+  screen.querySelector<HTMLButtonElement>('.back')!.onclick = () => {
+    cleanup();
+    onBack();
+  };
+  screen.querySelector<HTMLButtonElement>('.save')!.onclick = () => savePng();
+  screen.querySelector<HTMLButtonElement>('.reset-flag')!.onclick = () => {
+    if (!state.base) return;
+    const added = state.layers.filter((l) => !l.own).length;
+    const moved = state.layers.some((l) => l.own && (l.x !== l.from[0] || l.y !== l.from[1] || l.s !== 1));
+    if ((added || state.colors || moved) && !confirm('Reset to the plain base flag? This removes the new colours and every emblem you added.')) return;
+    resetFlag();
+  };
+  screen.querySelector<HTMLButtonElement>('.present')!.onclick = (e) => {
+    e.stopPropagation(); // otherwise this same click reaches the "click to go back" handler
+    enterPresent();
+  };
+
+  // ------------------------------------------------------------ "show flag only" (for showing someone your screen)
+
+  let presenting = false;
+  const exitHint = el('<div class="present-hint">Press Esc or click to go back</div>');
+
+  function enterPresent() {
+    presenting = true;
+    state.selected = -1;
+    drawOverlay();
+    screen.classList.add('presenting');
+    screen.append(exitHint);
+    exitHint.classList.remove('fade');
+    setTimeout(() => exitHint.classList.add('fade'), 2000);
+    document.documentElement.requestFullscreen?.().catch(() => {}); // fine if the browser says no
+  }
+
+  function exitPresent() {
+    if (!presenting) return;
+    presenting = false;
+    screen.classList.remove('presenting');
+    exitHint.remove();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    renderLayers();
+  }
+
+  // Esc in fullscreen leaves fullscreen first; leave the flag-only view with it.
+  function onFullscreenChange() {
+    if (!document.fullscreenElement) exitPresent();
+  }
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  screen.addEventListener('click', () => {
+    if (presenting) exitPresent();
+  });
+
+  // ------------------------------------------------------------ drawing
+
+  function colorMap(): Map<string, string> | null {
+    if (!state.base || !state.colors) return null;
+    const ma = majorColors(state.base.palette), mb = majorColors(state.colors.palette);
+    if (!ma.length || !mb.length) return null;
+    return new Map(ma.map((p, i) => [p.c, mb[i % mb.length].c]));
+  }
+
+  function transformOf(l: Layer) {
+    const r = (n: number) => Math.round(n * 100) / 100;
+    return `translate(${r(l.x)} ${r(l.y)}) scale(${r(l.s)}) translate(${r(-l.from[0])} ${r(-l.from[1])})`;
+  }
+
+  /** Everything except the selection outline. */
+  function content(): { defs: string; body: string } {
+    const base = state.base!;
+    const map = colorMap();
+    const recolor = map ? recolorer(map) : (s: string) => s;
+    const codes = new Set(state.layers.map((l) => l.code));
+    let defs = recolor(base.defs);
+    for (const c of codes) if (c !== base.code) defs += flags.get(c)!.defs;
+    const field = base.leaves.filter((l) => l.g < 0).map((l) => recolor(l.m)).join('');
+    const layers = state.layers
+      .map((l) => {
+        const f = flags.get(l.code)!;
+        const markup = f.groups[l.group].leaves.map((i) => f.leaves[i].m).join('');
+        return `<g data-layer="${l.id}" transform="${transformOf(l)}">${l.code === base.code ? recolor(markup) : markup}</g>`;
+      })
+      .join('');
+    return { defs, body: field + layers };
+  }
+
+  function render() {
+    if (!state.base) {
+      svg.innerHTML = '';
+      return;
+    }
+    const { defs, body } = content();
+    svg.innerHTML = `<defs>${defs}</defs>${body}<g class="overlay"></g>`;
+    drawOverlay();
+    renderLayers();
+    renderSummary();
+  }
+
+  /** "Your flag": what's chosen for each step, always visible above the flag. */
+  function renderSummary() {
+    if (!state.base) return;
+    const added = addedBatches();
+    const ownKept = state.layers.filter((l) => l.own).length;
+    const ownTotal = state.base.groups.length;
+    const thumb = (code: string) => `<img src="${flagUrl(code)}" alt="">`;
+    summary.innerHTML = `
+      <button class="pick" data-tab="base">
+        <small>Base flag</small>
+        <span class="val">${thumb(state.base.code)}<b>${esc(state.base.name)}</b></span>
+      </button>
+      <button class="pick" data-tab="colors">
+        <small>Colours</small>
+        <span class="val">${state.colors ? `${thumb(state.colors.code)}<b>${esc(state.colors.name)}</b>` : '<i>Original colours</i>'}</span>
+      </button>
+      <button class="pick" data-tab="emblems">
+        <small>Added emblems</small>
+        <span class="val">${
+          added.length
+            ? added.map((l) => thumb(l.code)).join('') + `<b>${added.length === 1 ? esc(byCode.get(added[0].code)!.name) : `${added.length} added`}</b>`
+            : '<i>None added</i>'
+        }</span>
+        ${ownTotal && ownKept < ownTotal ? `<em>${ownTotal - ownKept} of the base's own removed</em>` : ''}
+      </button>`;
+    summary.querySelectorAll<HTMLButtonElement>('.pick').forEach((b) => (b.onclick = () => openTab(b.dataset.tab as typeof tab)));
+    // Tab labels show the current pick too.
+    const label = (t: string, text: string) => (screen.querySelector(`.tabs [data-tab="${t}"] .tab-pick`)!.textContent = text);
+    label('base', state.base.name);
+    label('colors', state.colors ? state.colors.name : 'Original');
+    label('emblems', added.length ? `${added.length} added` : 'None yet');
+  }
+
+  function resetFlag() {
+    state.colors = null;
+    state.layers = state.layers.filter((l) => l.own);
+    // the base's own emblems go back, in place
+    const base = state.base!;
+    state.layers = base.groups.map((g, gi) => ({ id: nextId++, code: base.code, group: gi, from: g.b, x: g.b[0], y: g.b[1], s: 1, own: true }));
+    state.selected = -1;
+    render();
+    refreshTab();
+  }
+
+  function drawOverlay() {
+    const ov = svg.querySelector('.overlay');
+    if (!ov) return;
+    const l = state.layers.find((x) => x.id === state.selected);
+    if (!l) {
+      ov.innerHTML = '';
+      return;
+    }
+    const w = l.from[2] * l.s, h = l.from[3] * l.s;
+    ov.innerHTML =
+      `<rect x="${l.x}" y="${l.y}" width="${w}" height="${h}" fill="none" stroke="#fff" stroke-width="5" pointer-events="none"/>` +
+      `<rect x="${l.x}" y="${l.y}" width="${w}" height="${h}" fill="none" stroke="#f5b83d" stroke-width="2.5" stroke-dasharray="10 6" pointer-events="none"/>` +
+      `<rect data-handle="1" x="${l.x + w - 11}" y="${l.y + h - 11}" width="22" height="22" rx="4" fill="#f5b83d" stroke="#1a1405" stroke-width="2" style="cursor:nwse-resize"/>`;
+  }
+
+  function updateLayerDom(l: Layer) {
+    svg.querySelector(`[data-layer="${l.id}"]`)?.setAttribute('transform', transformOf(l));
+    drawOverlay();
+  }
+
+  function renderLayers() {
+    layersBox.innerHTML = state.layers.length
+      ? '<h3>Emblems on the flag <small class="muted">click one to select it</small></h3>'
+      : '<h3>Emblems on the flag</h3><p class="muted">None yet. Add some in step 3 (Emblems).</p>';
+    for (const l of [...state.layers].reverse()) {
+      const m = byCode.get(l.code)!;
+      const row = el(`
+        <div class="layer-row${l.id === state.selected ? ' selected' : ''}">
+          <img src="${flagUrl(l.code)}" alt="">
+          <span>${esc(m.name)} <small class="muted">${l.own ? "(base flag's own)" : '(added)'}${partLabel(l)}</small></span>
+          <em class="sel-badge">Selected</em>
+          <button class="reset" title="Back to its original spot and size">Snap back</button>
+          <button class="remove" title="Remove">&times;</button>
+        </div>`);
+      row.onclick = () => select(l.id);
+      row.querySelector<HTMLButtonElement>('.reset')!.onclick = (e) => {
+        e.stopPropagation();
+        Object.assign(l, { x: l.from[0], y: l.from[1], s: 1 });
+        select(l.id);
+        updateLayerDom(l);
+      };
+      row.querySelector<HTMLButtonElement>('.remove')!.onclick = (e) => {
+        e.stopPropagation();
+        removeLayer(l.id);
+      };
+      layersBox.append(row);
+    }
+  }
+
+  /** "part 1 of 2" when a flag's emblems came as several pieces. */
+  function partLabel(l: Layer): string {
+    if (l.own) return '';
+    const same = state.layers.filter((x) => !x.own && (x.batch ?? x.id) === (l.batch ?? l.id));
+    return same.length > 1 ? `, part ${same.indexOf(l) + 1} of ${same.length}` : '';
+  }
+
+  function select(id: number) {
+    state.selected = id;
+    drawOverlay();
+    layersBox.querySelectorAll('.layer-row').forEach((r, i, all) => {
+      const l = state.layers[all.length - 1 - i];
+      r.classList.toggle('selected', l?.id === id);
+    });
+  }
+
+  function removeLayer(id: number) {
+    state.layers = state.layers.filter((l) => l.id !== id);
+    if (state.selected === id) state.selected = -1;
+    render();
+    if (tab === 'emblems') fillGrid();
+  }
+
+  // ------------------------------------------------------------ actions
+
+  async function setBase(code: string) {
+    const base = await get(code);
+    state.base = base;
+    // Its own emblems become movable layers; emblems added from other flags stay.
+    state.layers = state.layers.filter((l) => !l.own);
+    const own: Layer[] = base.groups.map((g, gi) => ({ id: nextId++, code, group: gi, from: g.b, x: g.b[0], y: g.b[1], s: 1, own: true }));
+    state.layers = [...own, ...state.layers];
+    state.selected = -1;
+    render();
+    refreshTab();
+  }
+
+  async function setColors(code: string | null) {
+    state.colors = code ? await get(code) : null;
+    render();
+    refreshTab();
+  }
+
+  /** Adds all of a flag's emblems (Kiribati: bird and sun), each one movable on its own. */
+  async function addEmblem(code: string, center?: [number, number]) {
+    const f = await get(code);
+    const groups = emblemGroups(f);
+    if (!groups.length) return;
+    // Dropped somewhere: keep the emblems' layout, centred on the drop point.
+    let dx = 0, dy = 0;
+    if (center) {
+      const bs = groups.map((gi) => f.groups[gi].b);
+      const x0 = Math.min(...bs.map((b) => b[0])), x1 = Math.max(...bs.map((b) => b[0] + b[2]));
+      const y0 = Math.min(...bs.map((b) => b[1])), y1 = Math.max(...bs.map((b) => b[1] + b[3]));
+      dx = center[0] - (x0 + x1) / 2;
+      dy = center[1] - (y0 + y1) / 2;
+    }
+    const batch = nextId++;
+    const added = groups.map((gi): Layer => {
+      const b = f.groups[gi].b;
+      return { id: nextId++, code, group: gi, from: b, x: b[0] + dx, y: b[1] + dy, s: 1, batch };
+    });
+    state.layers.push(...added);
+    state.selected = added[0].id;
+    render();
+    if (tab === 'emblems') fillGrid();
+  }
+
+  /** Added emblems, one entry per time a flag's emblems were added. */
+  function addedBatches(): Layer[] {
+    const seen = new Map<number, Layer>();
+    for (const l of state.layers) if (!l.own && !seen.has(l.batch ?? l.id)) seen.set(l.batch ?? l.id, l);
+    return [...seen.values()];
+  }
+
+  // ------------------------------------------------------------ pointer: move / resize
+
+  const toSvg = (e: { clientX: number; clientY: number }): [number, number] => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
+    return [p.x, p.y];
+  };
+
+  let drag: { mode: 'move' | 'resize'; layer: Layer; start: [number, number]; x: number; y: number; s: number } | null = null;
+
+  svg.addEventListener('pointerdown', (e) => {
+    if (presenting) return;
+    const target = e.target as Element;
+    const sel = state.layers.find((l) => l.id === state.selected);
+    if (target.closest('[data-handle]') && sel) {
+      drag = { mode: 'resize', layer: sel, start: toSvg(e), x: sel.x, y: sel.y, s: sel.s };
+    } else {
+      const g = target.closest('[data-layer]');
+      if (!g) {
+        select(-1);
+        return;
+      }
+      const l = state.layers.find((x) => x.id === Number(g.getAttribute('data-layer')))!;
+      select(l.id);
+      drag = { mode: 'move', layer: l, start: toSvg(e), x: l.x, y: l.y, s: l.s };
+    }
+    svg.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  svg.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const [px, py] = toSvg(e);
+    const l = drag.layer;
+    if (drag.mode === 'move') {
+      l.x = drag.x + px - drag.start[0];
+      l.y = drag.y + py - drag.start[1];
+      // Snap to its original spot, or to the base flag's main emblem spot.
+      const w = l.from[2] * l.s, h = l.from[3] * l.s;
+      const cx = l.x + w / 2, cy = l.y + h / 2;
+      const spots: [number, number][] = [[l.from[0] + l.from[2] / 2, l.from[1] + l.from[3] / 2]];
+      const base = state.base!;
+      if (base.primary >= 0) {
+        const b = base.groups[base.primary].b;
+        spots.push([b[0] + b[2] / 2, b[1] + b[3] / 2]);
+      }
+      for (const [sx, sy] of spots) {
+        if (Math.hypot(cx - sx, cy - sy) < SNAP) {
+          l.x = sx - w / 2;
+          l.y = sy - h / 2;
+          break;
+        }
+      }
+    } else {
+      const w = Math.max(MIN_W, drag.s * l.from[2] + (px - drag.start[0]));
+      l.s = w / l.from[2];
+    }
+    updateLayerDom(l);
+  });
+
+  const endDrag = () => (drag = null);
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  // Drop an emblem from the list straight onto the flag.
+  svg.addEventListener('dragover', (e) => e.preventDefault());
+  svg.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const code = e.dataTransfer?.getData('text/flag');
+    if (code) addEmblem(code, toSvg(e));
+  });
+
+  function onKey(e: KeyboardEvent) {
+    if (presenting) {
+      if (e.key === 'Escape') exitPresent();
+      return;
+    }
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    const l = state.layers.find((x) => x.id === state.selected);
+    if (!l) return;
+    const step = e.shiftKey ? 10 : 2;
+    if (e.key === 'Delete' || e.key === 'Backspace') removeLayer(l.id);
+    else if (e.key === 'ArrowLeft') l.x -= step;
+    else if (e.key === 'ArrowRight') l.x += step;
+    else if (e.key === 'ArrowUp') l.y -= step;
+    else if (e.key === 'ArrowDown') l.y += step;
+    else if (e.key === '+' || e.key === '=') l.s *= 1.05;
+    else if (e.key === '-') l.s = Math.max(MIN_W / l.from[2], l.s / 1.05);
+    else return;
+    e.preventDefault();
+    if (state.layers.includes(l)) updateLayerDom(l);
+  }
+  document.addEventListener('keydown', onKey);
+
+  // ------------------------------------------------------------ side panel
+
+  let tab: 'base' | 'colors' | 'emblems' = 'base';
+  // Which extra kinds of flag the lists show (countries always). Remembered between visits.
+  const SETS_KEY = 'ff-build-sets';
+  const sets: SetChoice = { territories: true, regions: true, orgs: true, ...JSON.parse(localStorage.getItem(SETS_KEY) ?? '{}') };
+  let query = '';
+  function openTab(t: typeof tab) {
+    tab = t;
+    screen.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((x) => x.classList.toggle('active', x.dataset.tab === t));
+    summary.querySelectorAll<HTMLButtonElement>('.pick').forEach((x) => x.classList.toggle('active', x.dataset.tab === t));
+    query = '';
+    refreshTab();
+    scrollToPick();
+  }
+
+  /** Scrolls the flag list so the current pick (base, colours, or the latest added emblem) is in view. */
+  function scrollToPick() {
+    const code = tab === 'base' ? state.base?.code : tab === 'colors' ? state.colors?.code : addedBatches().at(-1)?.code;
+    const grid = tabBody.querySelector<HTMLElement>('.flag-grid');
+    const item = code ? grid?.querySelector<HTMLElement>(`[data-code="${code}"]`) : null;
+    if (!grid || !item) return;
+    grid.scrollTop = item.offsetTop - grid.clientHeight / 2 + item.clientHeight / 2;
+    item.classList.remove('flash');
+    void item.offsetWidth; // restart the animation
+    item.classList.add('flash');
+  }
+  screen.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
+    b.onclick = () => openTab(b.dataset.tab as typeof tab);
+  });
+
+  function refreshTab() {
+    const info =
+      tab === 'base'
+        ? `<p class="muted">The flag everything goes on. Its own emblems become movable pieces.</p>
+           <p class="current">Now using <b>${esc(state.base?.name ?? '')}</b>.</p>`
+        : tab === 'colors'
+          ? `<p class="muted">Paint the base flag in another flag's colours.</p>
+             <p class="current">${state.colors ? `Now using the colours of <b>${esc(state.colors.name)}</b> <button class="clear-colors">Back to original colours</button>` : 'Now using the <b>original colours</b>.'}</p>`
+          : `<p class="muted">Click an emblem to add it at its original spot, or drag it onto the flag.</p>`;
+    const counts = { territory: 0, region: 0, org: 0 } as Record<string, number>;
+    index.forEach((m) => (counts[flagSet(m.code)] = (counts[flagSet(m.code)] ?? 0) + 1));
+    tabBody.innerHTML = `${info}
+      <div class="set-filter">
+        <span class="muted">Show:</span>
+        <span class="always">Countries</span>
+        <label><input type="checkbox" data-set="territories"${sets.territories ? ' checked' : ''}> Territories <small>${counts.territory}</small></label>
+        <label><input type="checkbox" data-set="regions"${sets.regions ? ' checked' : ''}> Regions <small>${counts.region}</small></label>
+        <label><input type="checkbox" data-set="orgs"${sets.orgs ? ' checked' : ''}> Organisations <small>${counts.org}</small></label>
+      </div>
+      <input class="search" placeholder="Search flags" value="${esc(query)}"><div class="flag-grid"></div>`;
+    tabBody.querySelectorAll<HTMLInputElement>('.set-filter input').forEach((c) => {
+      c.onchange = () => {
+        sets[c.dataset.set as keyof SetChoice] = c.checked;
+        localStorage.setItem(SETS_KEY, JSON.stringify(sets));
+        fillGrid();
+      };
+    });
+    tabBody.querySelector<HTMLButtonElement>('.clear-colors')?.addEventListener('click', () => setColors(null));
+    const input = tabBody.querySelector<HTMLInputElement>('.search')!;
+    input.oninput = () => {
+      query = input.value;
+      fillGrid();
+    };
+    fillGrid();
+  }
+
+  function fillGrid() {
+    const grid = tabBody.querySelector('.flag-grid')!;
+    const q = query.trim().toLowerCase();
+    const list = index.filter(
+      (m) =>
+        setAllowed(m.code, sets) &&
+        (!q || m.name.toLowerCase().includes(q) || m.code === q) &&
+        (tab !== 'emblems' || m.emblem) &&
+        (tab !== 'colors' || majorColors(m.palette).length > 0),
+    );
+    grid.innerHTML = '';
+    const addedCount = (code: string) => addedBatches().filter((l) => l.code === code).length;
+    for (const m of list) {
+      const active = (tab === 'base' && state.base?.code === m.code) || (tab === 'colors' && state.colors?.code === m.code);
+      const n = tab === 'emblems' ? addedCount(m.code) : 0;
+      const badge = active ? '<em class="badge">✓ Selected</em>' : n ? `<em class="badge">✓ Added${n > 1 ? ` ×${n}` : ''}</em>` : '';
+      const item = el(`
+        <button class="flag-item${active || n ? ' active' : ''}" data-code="${m.code}" ${tab === 'emblems' ? 'draggable="true"' : ''} title="${esc(m.name)}">
+          ${badge}
+          <img src="${flagUrl(m.code)}" alt="" loading="lazy" draggable="false">
+          <span>${esc(m.name)}</span>
+        </button>`);
+      item.onclick = () => (tab === 'base' ? setBase(m.code) : tab === 'colors' ? setColors(m.code) : addEmblem(m.code));
+      if (tab === 'emblems') {
+        item.addEventListener('dragstart', (e) => {
+          e.dataTransfer!.setData('text/flag', m.code);
+          get(m.code); // start loading so the drop is instant
+        });
+      }
+      grid.append(item);
+    }
+    if (!list.length) grid.innerHTML = '<p class="muted">No flags match.</p>';
+  }
+
+  // ------------------------------------------------------------ save
+
+  async function savePng() {
+    if (!state.base) return;
+    const { defs, body } = content();
+    const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}"><defs>${defs}</defs>${body}</svg>`;
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc);
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = W * 2;
+    canvas.height = H * 2;
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `flag-fusion-${state.base!.code}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }, 'image/png');
+  }
+
+  // ------------------------------------------------------------ start
+
+  const starters = index.filter((m) => m.fieldColors >= 2);
+  setBase(starters[Math.floor(Math.random() * starters.length)].code);
+}

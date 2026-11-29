@@ -1,0 +1,55 @@
+# Flag Fusion
+
+Two flags fused into one, with every part kept where it belongs. Guess which flags they came from.
+
+## Run it
+
+```
+npm install
+npm run dev
+```
+
+Open the address it prints (usually http://localhost:5173). The parts review page is at `/review.html`.
+
+## How it works
+
+1. **Flags**: SVGs from the [flag-icons](https://github.com/lipis/flag-icons) package (MIT), all on the same 640×480 canvas.
+2. **Splitting** (`npm run extract`, `scripts/extract.ts`): every flag is broken into pieces. Each piece is measured by rendering it alone, then sorted into:
+   - **field**: big pieces that reach the edges (stripes, crosses, triangles)
+   - **emblem groups**: everything else, grouped when they overlap or are repeated copies (rings of stars)
+   - **canton**: the top-left corner, when there is one
+   Output goes to `public/data/` (one JSON per flag + `index.json`).
+3. **Fixes**: `scripts/overrides.json` corrects the flags the automatic split gets wrong. Check them on `/review.html`.
+4. **Fusion** (`src/fusion.ts`):
+   - *colors*: flag A's pattern in flag B's colors (matched by how much area each colour covers)
+   - *emblem*: B's emblem in A's emblem spot (or in B's original spot if A has none), never stretched
+   - *canton*: B's corner on A
+5. **Quality checks** (`src/check.ts`): a round is thrown away if the new part is hard to see or the result looks like a real flag. Wrong answers never include a flag that would also be correct (France/Italy for a pattern, any Union Jack flag for a Union Jack corner).
+
+## Build mode
+
+`src/build.ts`: pick a base flag, optionally paint it in another flag's colors, and add emblems from any flag (click to add at its original spot, or drag onto the flag). Emblems can be moved, resized, nudged with arrow keys (+/- to resize) and removed with Delete, and they snap back to their original spot when dragged close to it. **Save image** downloads a PNG.
+
+## Party mode (play on phones)
+
+```
+npm run party
+```
+
+Builds the game and starts the party server on port 8080. On the laptop open http://localhost:8080/host. It shows a QR code and room code. Everyone joins on their phone (same Wi-Fi). If Windows asks, allow Node.js on private networks.
+
+- The host picks easy and hard rounds (easy first), multiple choice or typing, extra flag sets (territories, regions, organisations), the guess timer, and sweet-spot scoring for the maker.
+- On your turn you get 3 flags for each part (base, colours, emblem). Pick one of each, move and resize the emblem, and send it.
+- Everyone else guesses which country gave each part: from 8 names (hard rounds use look-alike wrong answers), or by typing names (spelling is forgiving, look-alikes count).
+- Guessers: 1 per part right, ⚡ +1 for the first to lock in the right answer on each part, 🔥 +1 per part on a streak of 3+ in a row (per part). No bonus for all three.
+- Maker: 0. Optional sweet-spot mode: 2 per part that some, but not all, guessers got right.
+
+Code: `server/game.ts` (rules, tested by `npm test`), `server/server.ts` (rooms, WebSockets, static files), `src/party/` (host and phone pages). `scripts/partytest.ts` plays whole games against a running server.
+
+## Scripts
+
+| command | what |
+|---|---|
+| `npm run extract` | rebuild `public/data` from the SVGs (add flag codes to do only some) |
+| `npm run sheet -- <dir> [codes]` | PNG contact sheets of the split, for checking |
+| `npx tsx scripts/roundtest.ts <out.png> [n] [seed]` | simulate n game rounds, print the questions, render the flags |

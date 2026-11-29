@@ -1,0 +1,681 @@
+// Phone screen: join, make a flag on your turn, guess on everyone else's, see the reveal.
+//
+// The screen is only rebuilt when it really changes (new stage/turn, or you locked in). Other
+// updates (scores, who's locked in, timer) are patched in place so taps aren't lost.
+
+import './party.css';
+import { loadFlag } from '../data';
+import { composeParty, defaultPlacements, emblemGroups, emblemTransform, type Placement } from '../fusion';
+import type { FlagData } from '../types';
+import { type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View } from './protocol';
+import { esc, fireBadges, PartySocket, standings, toast } from './socket';
+
+const root = document.getElementById('player')!;
+const params = new URLSearchParams(location.search);
+let code = (params.get('room') ?? '').toUpperCase();
+const tokenKey = (c: string) => `ff-party-${c}`;
+
+let me: { id: string; token: string } | null = null;
+let view: View | null = null;
+let screenKey = '';
+let joining = false;
+let joinTimer = 0;
+
+/** Same phone = same device id, so a join whose reply got lost can just be repeated. */
+const deviceId = (() => {
+  let d = localStorage.getItem('ff-device');
+  if (!d) localStorage.setItem('ff-device', (d = Math.random().toString(36).slice(2) + Date.now().toString(36)));
+  return d;
+})();
+
+const socket = new PartySocket(
+  () => {
+    // Back after a drop: rejoin silently with our token.
+    const saved = code ? JSON.parse(localStorage.getItem(tokenKey(code)) ?? 'null') : null;
+    if (saved) socket.send({ t: 'join', code, name: '', token: saved.token, device: deviceId });
+    else if (!me && screenKey !== 'join') showJoin();
+  },
+  onMessage,
+  (ok) => {
+    document.body.classList.toggle('offline', !ok);
+    const status = root.querySelector('.conn-status');
+    if (status) status.textContent = ok ? '' : 'Connecting to the game…';
+  },
+);
+
+function onMessage(msg: ServerMsg) {
+  if (msg.t === 'joined') {
+    code = msg.code;
+    me = { id: msg.id, token: msg.token };
+    localStorage.setItem(tokenKey(code), JSON.stringify(me));
+    history.replaceState(null, '', `?room=${code}`);
+    stopJoining();
+  } else if (msg.t === 'state') {
+    view = msg.view;
+    render();
+  } else if (msg.t === 'error') {
+    stopJoining();
+    if (msg.fatal) {
+      localStorage.removeItem(tokenKey(code));
+      me = null;
+      view = null;
+      screenKey = '';
+      showJoin(msg.message);
+      return;
+    }
+    // A saved token for a game that's gone: forget it and show the join form.
+    if (!me && localStorage.getItem(tokenKey(code))) {
+      localStorage.removeItem(tokenKey(code));
+      showJoin(msg.message);
+      return;
+    }
+    toast(msg.message);
+    root.querySelectorAll<HTMLButtonElement>('button[data-busy]').forEach((b) => {
+      b.disabled = false;
+      delete b.dataset.busy;
+    });
+  }
+}
+
+// ---------------------------------------------------------------- join
+
+function showJoin(error = '') {
+  screenKey = 'join';
+  root.innerHTML = `
+    <div class="join">
+      <h1>Flag <span>Fusion</span> Party</h1>
+      <form class="join-form">
+        <label>Room code<input name="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(code)}" required></label>
+        <label>Your name<input name="name" maxlength="20" autocomplete="nickname" value="${esc(localStorage.getItem('ff-name') ?? '')}" required></label>
+        <button class="big join-btn" type="submit">Join</button>
+        <p class="conn-status muted center">${socket.connected ? '' : 'Connecting to the game…'}</p>
+        <p class="error">${esc(error)}</p>
+      </form>
+    </div>`;
+  const form = root.querySelector<HTMLFormElement>('.join-form')!;
+  if (code) form.querySelector<HTMLInputElement>('[name=name]')!.focus();
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    if (joining) return;
+    const fd = new FormData(form);
+    code = String(fd.get('code')).toUpperCase().trim();
+    const name = String(fd.get('name')).trim();
+    localStorage.setItem('ff-name', name);
+    joining = true;
+    const btn = form.querySelector<HTMLButtonElement>('.join-btn')!;
+    btn.disabled = true;
+    btn.textContent = 'Joining…';
+    form.querySelector('.error')!.textContent = '';
+    socket.send({ t: 'join', code, name, device: deviceId }); // waits for the connection if it's down
+    // Never leave the button stuck: if nothing comes back, let them try again.
+    joinTimer = window.setTimeout(() => {
+      if (!joining) return;
+      stopJoining();
+      const err = root.querySelector('.join-form .error');
+      if (err) err.textContent = "No answer from the game yet. Check you're on the same Wi-Fi as the laptop, then tap Join again.";
+    }, 8000);
+  };
+}
+
+function stopJoining() {
+  joining = false;
+  clearTimeout(joinTimer);
+  const btn = root.querySelector<HTMLButtonElement>('.join-btn');
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = 'Join';
+  }
+}
+
+// ---------------------------------------------------------------- screens
+
+function render() {
+  if (!view || !me) return;
+  const v = view;
+  const isMaker = v.makerId === me.id;
+  const locked = !!(v.yourPicks || v.yourTyped);
+  const key = `${v.stage}:${v.turn}:${isMaker}:${v.stage === 'guessing' ? locked : ''}`;
+  if (key !== screenKey) {
+    screenKey = key;
+    root.innerHTML = '';
+    root.append(topBar());
+    const body = document.createElement('main');
+    body.className = 'phone';
+    root.append(body);
+    if (v.stage === 'lobby') lobbyScreen(body);
+    else if (v.stage === 'making') isMaker ? makeScreen(body) : waitScreen(body);
+    else if (v.stage === 'guessing') !isMaker && !locked ? guessScreen(body) : lockedScreen(body);
+    else if (v.stage === 'reveal') revealScreen(body);
+    else endScreen(body);
+    window.scrollTo(0, 0);
+  }
+  patch();
+}
+
+function topBar() {
+  const bar = document.createElement('header');
+  bar.className = 'phone-bar';
+  bar.innerHTML = `<span class="who"></span><span class="round-info"></span><span class="my-score"></span>`;
+  return bar;
+}
+
+/** Small in-place updates that don't rebuild the screen. */
+function patch() {
+  const v = view!;
+  const mine = v.players.find((p) => p.id === me!.id);
+  const set = (sel: string, html: string) => root.querySelectorAll(sel).forEach((e) => (e.innerHTML = html));
+  set('.who', esc(mine?.name ?? ''));
+  set('.my-score', `${mine?.score ?? 0} pts`);
+  set('.round-info', v.stage === 'lobby' || v.stage === 'end' ? `Room ${v.code}` : `Round ${v.round}/${v.rounds} <span class="diff-tag ${v.settings.typing ? 'typing' : v.difficulty}">${v.settings.typing ? 'typing' : v.difficulty}</span>`);
+  set('.player-names', v.players.map((p) => `<li class="${p.connected ? '' : 'away'}">${esc(p.name)}</li>`).join(''));
+  const guessers = v.players.filter((p) => p.id !== v.makerId && p.connected);
+  set('.locked-count', `${guessers.filter((p) => p.locked).length} of ${guessers.length} locked in`);
+  set('.locked-list', guessers.map((p) => `<li class="${p.locked ? 'done' : ''}">${p.locked ? '✓' : '…'} ${esc(p.name)}</li>`).join(''));
+  set(
+    '.scoreboard',
+    standings(v.players)
+      .map((p) => `<li class="${p.id === me!.id ? 'me' : ''}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${fireBadges(p.streaks)}</span><b>${p.score}</b></li>`)
+      .join(''),
+  );
+  const how = root.querySelector('.how-to');
+  if (how) how.innerHTML = howToPlay(v);
+  startTimer();
+}
+
+/** Rules and scoring for the current settings (shown in the lobby, updates as the host changes them). */
+function howToPlay(v: View) {
+  const s = v.settings;
+  const others = Math.max(1, v.players.length - 1);
+  const rounds =
+    [s.easyRounds && `${s.easyRounds} easy`, s.hardRounds && `${s.hardRounds} hard`].filter(Boolean).join(' then ') +
+    ` round${s.easyRounds + s.hardRounds === 1 ? '' : 's'}`;
+  const maker = s.sweetSpot
+    ? others >= 2
+      ? '<b>Sweet-spot mode:</b> <b>2 points</b> for each part that <i>some, but not all</i>, guessers get right. Everyone gets it, or nobody does: 0. Make it clever, not impossible!'
+      : '<b>Sweet-spot mode</b> needs 3+ players, so the maker scores <b>0</b>.'
+    : 'The maker scores <b>0</b>. Everyone makes the same number of flags, so it evens out.';
+  return `
+    <h3>How to play</h3>
+    <ol class="rules">
+      <li>Each round, everyone takes a turn as the <b>maker</b>. You get 3 flags for each part — <b>base</b> (the pattern), <b>colours</b> and <b>emblem</b> — pick one of each and place the emblem.</li>
+      <li>Everyone else guesses which country gave each part, ${s.typing ? "<b>by typing the names</b> (spelling doesn't have to be perfect)" : '<b>from 8 country names</b>'}.</li>
+      <li>${rounds}.${!s.typing && s.hardRounds ? ' In hard rounds the wrong answers look like the real ones.' : ''}${
+        s.guessSeconds ? ` You get <b>${s.guessSeconds} seconds</b> to guess; if time runs out, whatever you've picked so far counts.` : ''
+      }</li>
+    </ol>
+    <div class="tip">💡 <b>Tip for making flags:</b> drag the emblem to <b>move</b> it, and drag the round handle on its corner to <b>resize</b> it. Some flags have more than one emblem (like Kiribati's bird and sun): tap each one to move or resize it on its own. Your colours must come from a flag with the same number of colours as your base.</div>
+    <h3>Scoring</h3>
+    <div class="score-rules">
+      <div><span class="who-tag">Guessing</span><p><b>1 point</b> for each part you get right.</p></div>
+      <div><span class="who-tag">⚡ First</span><p><b>+1</b> for being the <b>first</b> to lock in the right base, <b>+1</b> for the first right colours, <b>+1</b> for the first right emblem.</p></div>
+      <div><span class="who-tag">🔥 Streaks</span><p>Get the same part right <b>${STREAK_LENGTH}+ times in a row</b> (say, the emblem) and each one earns <b>+${STREAK_POINTS} extra</b>, even if you miss the other parts. Getting that part wrong resets it.</p></div>
+      <div><span class="who-tag">Making</span><p>${maker}</p></div>
+    </div>`;
+}
+
+let timerHandle = 0;
+function startTimer() {
+  clearInterval(timerHandle);
+  const v = view!;
+  const els = root.querySelectorAll<HTMLElement>('.timer');
+  if (!els.length) return;
+  if (v.millisLeft == null) {
+    els.forEach((e) => (e.hidden = true));
+    return;
+  }
+  const end = Date.now() + v.millisLeft;
+  const tick = () => {
+    const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    els.forEach((e) => {
+      e.hidden = false;
+      e.textContent = s > 0 ? `${s}s` : "Time's up";
+      e.classList.toggle('low', s <= 10);
+    });
+    const note = root.querySelector<HTMLElement>('.timeout-note');
+    if (note) note.hidden = s > 10;
+  };
+  tick();
+  timerHandle = window.setInterval(tick, 250);
+}
+
+function lobbyScreen(body: HTMLElement) {
+  body.innerHTML = `
+    <div class="center-msg">
+      <h2>You're in!</h2>
+      <p class="muted">Waiting for the host to start the game.</p>
+    </div>
+    <h3>Players</h3>
+    <ul class="player-names chips"></ul>
+    <section class="how-to"></section>
+    <button class="leave link">Leave game</button>`;
+  body.querySelector<HTMLButtonElement>('.leave')!.onclick = leave;
+}
+
+function leave() {
+  if (!confirm('Leave this game?')) return;
+  socket.send({ t: 'leave' });
+  localStorage.removeItem(tokenKey(code));
+  me = null;
+  view = null;
+  showJoin();
+}
+
+function waitScreen(body: HTMLElement) {
+  const maker = view!.players.find((p) => p.id === view!.makerId);
+  body.innerHTML = `
+    <div class="center-msg">
+      <div class="spinner"></div>
+      <h2>${esc(maker?.name ?? 'Someone')} is making a flag…</h2>
+      <p class="muted">Get ready to guess the base, colours and emblem.</p>
+    </div>
+    <h3>Scores</h3>
+    <ol class="scoreboard"></ol>`;
+}
+
+// ---------------------------------------------------------------- making (your turn)
+
+function makeScreen(body: HTMLElement) {
+  const hand = view!.hand!;
+  const countOf = (r: Role, code: string) => hand[r].find((f) => f.code === code)?.colors ?? 0;
+  const matching = (base: string) => hand.colors.filter((f) => f.colors === countOf('base', base));
+  const choice: Record<Role, string> = {
+    base: hand.base[0].code,
+    colors: (matching(hand.base[0].code)[0] ?? hand.colors[0]).code,
+    emblem: hand.emblem[0].code,
+  };
+  const flags = new Map<string, FlagData>();
+  let places: Placement[] | null = null; // one per emblem of the emblem flag
+  let sel = 0; // which emblem the resize handle is on
+
+  const sub: Record<Role, string> = { base: 'the pattern', colors: 'paints the base', emblem: 'goes on top' };
+  body.innerHTML = `
+    <h2 class="turn-title">Your turn! Make a flag</h2>
+    <p class="muted small">Pick one flag for each part. Drag an emblem to move it, drag its corner to resize.</p>
+    <div class="preview"><div class="loading">Loading flags…</div></div>
+    <div class="preview-tools"><span class="multi-hint muted small"></span><button class="reset-emblem">Reset emblems</button></div>
+    ${ROLES.map(
+      (r) => `
+      <section class="role-pick" data-role="${r}">
+        <h3>${ROLE_NAME[r]} <small>${sub[r]}</small></h3>
+        <p class="match-hint muted small"></p>
+        <div class="pair">${hand[r]
+          .map(
+            (f) => `<button class="flag-card" data-code="${f.code}"><img src="flags/${f.code}.svg" alt=""><span>${esc(f.name)}</span>${
+              f.colors ? `<em class="count">${f.colors} colours</em>` : ''
+            }</button>`,
+          )
+          .join('')}</div>
+      </section>`,
+    ).join('')}
+    <button class="big send">Send it</button>`;
+
+  const preview = body.querySelector<HTMLElement>('.preview')!;
+  const sendBtn = body.querySelector<HTMLButtonElement>('.send')!;
+  sendBtn.disabled = true;
+
+  /** Highlight the picks; colours that don't match the base's number of colours can't be picked. */
+  const marks = () => {
+    const need = countOf('base', choice.base);
+    body.querySelectorAll<HTMLElement>('.role-pick').forEach((sec) => {
+      const r = sec.dataset.role as Role;
+      sec.querySelectorAll<HTMLButtonElement>('.flag-card').forEach((c) => {
+        c.classList.toggle('chosen', c.dataset.code === choice[r]);
+        if (r === 'colors') c.disabled = countOf('colors', c.dataset.code!) !== need;
+      });
+      if (r === 'colors') sec.querySelector('.match-hint')!.textContent = `The base has ${need} colours, so pick a flag with ${need} colours.`;
+    });
+  };
+
+  const emblemFlag = () => flags.get(choice.emblem)!;
+  const groupsOf = () => emblemGroups(emblemFlag());
+
+  const draw = () => {
+    const [b, c, e] = ROLES.map((r) => flags.get(choice[r]));
+    if (!b || !c || !e) return;
+    places ??= defaultPlacements(b, e);
+    sel = Math.min(sel, places.length - 1);
+    preview.innerHTML = composeParty(b, c, e, places);
+    const svg = preview.querySelector('svg')!;
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.insertAdjacentHTML('beforeend', '<g class="handles"></g>');
+    drawHandles();
+    const n = places.length;
+    body.querySelector('.multi-hint')!.textContent = n > 1 ? `This emblem has ${n} parts. Tap one to move or resize it.` : '';
+    sendBtn.disabled = false;
+  };
+
+  const boxOf = (k: number) => {
+    const b = emblemFlag().groups[groupsOf()[k]].b;
+    const p = places![k];
+    return { x: p.x, y: p.y, w: b[2] * p.s, h: b[3] * p.s, from: b };
+  };
+
+  /** Dashed outline on every emblem; the selected one is bright and has the resize handle. */
+  const drawHandles = () => {
+    const h = preview.querySelector('.handles');
+    if (!h || !places) return;
+    let out = '';
+    places.forEach((_, k) => {
+      const { x, y, w, h: ht } = boxOf(k);
+      out +=
+        k === sel
+          ? `<rect x="${x}" y="${y}" width="${w}" height="${ht}" fill="none" stroke="#fff" stroke-width="4" pointer-events="none"/>` +
+            `<rect x="${x}" y="${y}" width="${w}" height="${ht}" fill="none" stroke="#f5b83d" stroke-width="2" stroke-dasharray="8 5" pointer-events="none"/>`
+          : `<rect x="${x}" y="${y}" width="${w}" height="${ht}" fill="none" stroke="#ffffffaa" stroke-width="1.5" stroke-dasharray="5 5" pointer-events="none"/>`;
+    });
+    const s = boxOf(sel);
+    out += `<circle data-handle="1" cx="${s.x + s.w}" cy="${s.y + s.h}" r="22" fill="#f5b83d" stroke="#1a1405" stroke-width="3"/>`;
+    h.innerHTML = out;
+  };
+
+  const moveEmblem = (k: number) => {
+    preview.querySelector(`[data-emblem="${k}"]`)?.setAttribute('transform', emblemTransform(emblemFlag(), groupsOf()[k], places![k]));
+    drawHandles();
+  };
+
+  // Drag an emblem to move it, drag the corner of the selected one to resize.
+  let drag: { mode: 'move' | 'size'; k: number; sx: number; sy: number; p: Placement } | null = null;
+  const pt = (e: PointerEvent) => {
+    const svg = preview.querySelector('svg')!;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
+    return [p.x, p.y];
+  };
+  preview.addEventListener('pointerdown', (e) => {
+    if (!places) return;
+    const t = e.target as Element;
+    let mode: 'move' | 'size' | null = null;
+    if (t.closest('[data-handle]')) mode = 'size';
+    else {
+      const g = t.closest('[data-emblem]');
+      if (g) {
+        sel = Number(g.getAttribute('data-emblem'));
+        mode = 'move';
+      }
+    }
+    if (!mode) return;
+    const [x, y] = pt(e);
+    drag = { mode, k: sel, sx: x, sy: y, p: { ...places[sel] } };
+    drawHandles();
+    preview.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  preview.addEventListener('pointermove', (e) => {
+    if (!drag || !places) return;
+    const [x, y] = pt(e);
+    const p = places[drag.k];
+    if (drag.mode === 'move') {
+      p.x = drag.p.x + x - drag.sx;
+      p.y = drag.p.y + y - drag.sy;
+    } else {
+      const { from } = boxOf(drag.k);
+      p.s = Math.max(20 / from[2], drag.p.s + (x - drag.sx) / from[2]);
+    }
+    moveEmblem(drag.k);
+  });
+  const end = () => (drag = null);
+  preview.addEventListener('pointerup', end);
+  preview.addEventListener('pointercancel', end);
+
+  body.querySelector<HTMLButtonElement>('.reset-emblem')!.onclick = () => {
+    places = null;
+    draw();
+  };
+
+  body.querySelectorAll<HTMLElement>('.role-pick').forEach((sec) => {
+    const r = sec.dataset.role as Role;
+    sec.querySelectorAll<HTMLButtonElement>('.flag-card').forEach((btn) => {
+      btn.onclick = () => {
+        if (choice[r] === btn.dataset.code) return;
+        choice[r] = btn.dataset.code!;
+        if (r === 'base' && countOf('colors', choice.colors) !== countOf('base', choice.base)) {
+          // keep the colours valid: switch to one with the same number of colours
+          choice.colors = (matching(choice.base)[0] ?? hand.colors[0]).code;
+        }
+        if (r !== 'colors') {
+          places = null; // new base or emblem: start from the default spots
+          sel = 0;
+        }
+        marks();
+        draw();
+      };
+    });
+  });
+
+  sendBtn.onclick = () => {
+    if (!places) return;
+    sendBtn.disabled = true;
+    sendBtn.dataset.busy = '1';
+    socket.send({ t: 'make', ...choice, places });
+  };
+
+  marks();
+  Promise.all(ROLES.flatMap((r) => hand[r].map((f) => loadFlag(f.code).then((d) => flags.set(f.code, d)))))
+    .then(draw)
+    .catch(() => (preview.innerHTML = '<p class="error">Could not load the flags. Check your connection.</p>'));
+}
+
+// ---------------------------------------------------------------- guessing
+
+function flagBox(svg: string) {
+  return `<div class="fused">${svg.replace(/ width="\d+" height="\d+"/, '')}</div>`;
+}
+
+function guessScreen(body: HTMLElement) {
+  const v = view!;
+  const maker = v.players.find((p) => p.id === v.makerId);
+  body.innerHTML = `
+    <div class="guess-head"><h2>${esc(maker?.name ?? 'Someone')}'s flag</h2><span class="timer" hidden></span></div>
+    ${flagBox(v.svg!)}
+    <p class="timeout-note" hidden>Not finished? When time runs out, whatever you've picked so far counts.</p>
+    <div class="guess-area"></div>`;
+  const area = body.querySelector<HTMLElement>('.guess-area')!;
+  if (v.settings.typing) typingGuess(area);
+  else choiceGuess(area, v.options!);
+}
+
+function choiceGuess(area: HTMLElement, options: string[]) {
+  const picks: Partial<Picks> = {};
+  let active: Role = 'base';
+  area.innerHTML = `
+    <div class="role-tabs">${ROLES.map((r) => `<button data-role="${r}"><small>${ROLE_NAME[r]}${myStreak(r)}</small><span>?</span></button>`).join('')}</div>
+    <p class="muted small pick-hint"></p>
+    <div class="options">${options.map((o, i) => `<button class="option" data-i="${i}"><span class="tag"></span>${esc(o)}</button>`).join('')}</div>
+    <button class="big lock" disabled>Lock in</button>`;
+  const lock = area.querySelector<HTMLButtonElement>('.lock')!;
+
+  const refresh = () => {
+    area.querySelectorAll<HTMLButtonElement>('.role-tabs button').forEach((b) => {
+      const r = b.dataset.role as Role;
+      b.classList.toggle('active', r === active);
+      b.classList.toggle('filled', picks[r] !== undefined);
+      b.querySelector('span')!.textContent = picks[r] !== undefined ? options[picks[r]!] : '?';
+    });
+    area.querySelectorAll<HTMLButtonElement>('.option').forEach((b) => {
+      const i = Number(b.dataset.i);
+      const role = ROLES.find((r) => picks[r] === i);
+      b.classList.toggle('picked', !!role);
+      b.querySelector('.tag')!.textContent = role ? ROLE_NAME[role] : '';
+    });
+    area.querySelector('.pick-hint')!.textContent = `Tap the country that gave the ${ROLE_NAME[active].toLowerCase()}.`;
+    lock.disabled = !ROLES.every((r) => picks[r] !== undefined);
+  };
+
+  area.querySelectorAll<HTMLButtonElement>('.role-tabs button').forEach((b) => {
+    b.onclick = () => {
+      active = b.dataset.role as Role;
+      refresh();
+    };
+  });
+  area.querySelectorAll<HTMLButtonElement>('.option').forEach((b) => {
+    b.onclick = () => {
+      const i = Number(b.dataset.i);
+      // a country can only play one role: take it off any other role
+      for (const r of ROLES) if (picks[r] === i) delete picks[r];
+      picks[active] = i;
+      active = ROLES.find((r) => picks[r] === undefined) ?? active;
+      refresh();
+      socket.send({ t: 'draft', picks: { ...picks } }); // counts if time runs out
+    };
+  });
+  lock.onclick = () => {
+    lock.disabled = true;
+    lock.dataset.busy = '1';
+    socket.send({ t: 'guess', picks: picks as Picks });
+  };
+  refresh();
+}
+
+function typingGuess(area: HTMLElement) {
+  area.innerHTML = `
+    <form class="typing">
+      ${ROLES.map(
+        (r) => `<label><span>${ROLE_NAME[r]}${myStreak(r)}</span><input name="${r}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Country name"></label>`,
+      ).join('')}
+      <p class="muted small">Spelling doesn't have to be perfect. Short names like USA or UK are fine.</p>
+      <button class="big lock" type="submit">Lock in</button>
+    </form>`;
+  const form = area.querySelector<HTMLFormElement>('form')!;
+  const typedNow = () => {
+    const fd = new FormData(form);
+    return Object.fromEntries(ROLES.map((r) => [r, String(fd.get(r) ?? '')])) as Typed;
+  };
+  let draftTimer = 0;
+  const sendDraft = () => socket.send({ t: 'draft', typed: typedNow() }); // counts if time runs out
+  form.addEventListener('input', () => {
+    clearTimeout(draftTimer);
+    draftTimer = window.setTimeout(sendDraft, 300);
+  });
+  form.addEventListener('focusout', sendDraft);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const typed = Object.fromEntries(ROLES.map((r) => [r, String(fd.get(r) ?? '')])) as Typed;
+    if (ROLES.every((r) => !typed[r].trim())) {
+      toast('Type at least one country.');
+      return;
+    }
+    if (ROLES.some((r) => !typed[r].trim()) && !confirm('Lock in with some left blank?')) return;
+    const btn = form.querySelector<HTMLButtonElement>('.lock')!;
+    btn.disabled = true;
+    btn.dataset.busy = '1';
+    socket.send({ t: 'guess', typed });
+  };
+}
+
+function lockedScreen(body: HTMLElement) {
+  const v = view!;
+  const isMaker = v.makerId === me!.id;
+  body.innerHTML = `
+    <div class="guess-head"><h2>${isMaker ? 'Your flag' : 'Locked in!'}</h2><span class="timer" hidden></span></div>
+    ${flagBox(v.svg!)}
+    <p class="center muted locked-count"></p>
+    <ul class="locked-list"></ul>`;
+}
+
+// ---------------------------------------------------------------- reveal and end
+
+function revealScreen(body: HTMLElement) {
+  const v = view!;
+  const rv = v.reveal!;
+  const isMaker = v.makerId === me!.id;
+  const maker = v.players.find((p) => p.id === v.makerId);
+  const mine = rv.rows.find((r) => r.id === me!.id);
+  const mark = (ok: boolean) => (ok ? '<span class="ok">✓</span>' : '<span class="no">✗</span>');
+
+  const headline = isMaker
+    ? `You scored ${rv.makerPoints} for your flag`
+    : mine?.picks
+      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
+      : 'No guess this time';
+
+  body.innerHTML = `
+    <h2 class="center">${headline}</h2>
+    ${flagBox(v.svg!)}
+    <div class="answer-rows">${ROLES.map((r) => {
+      const guessed = !!mine?.picks;
+      const right = !!mine?.correct[r];
+      const yourCode = mine?.pickCodes?.[r] ?? null;
+      const yourFlag = yourCode
+        ? `<img src="flags/${yourCode}.svg" alt="">`
+        : `<div class="no-flag">${mine?.picks?.[r] ? '?' : '–'}</div>`;
+      const extras = [
+        mine?.first.includes(r) ? '<span class="first-tag">⚡ first +1</span>' : '',
+        mine?.streakBonus.includes(r)
+          ? `<span class="fire big-fire">🔥 ${mine.streaks[r]} in a row +${STREAK_POINTS}</span>`
+          : mine && mine.streaks[r] >= 2
+            ? `<span class="fire">🔥${mine.streaks[r]}</span>`
+            : '',
+      ].join('');
+      return `
+      <div class="answer-row ${guessed ? (right ? 'right' : 'wrong') : ''}">
+        <div class="part-name">${ROLE_NAME[r]} ${guessed ? mark(right) : ''}${extras}</div>
+        <div class="pair-flags">
+          <figure class="right-flag">
+            <img src="flags/${rv.answers[r].code}.svg" alt="">
+            <figcaption>${guessed && !right ? '<small>Answer</small>' : ''}${esc(rv.answers[r].name)}</figcaption>
+          </figure>
+          ${
+            guessed && !right
+              ? `<figure class="your-flag">${yourFlag}<figcaption><small>You said</small>${esc(mine!.picks![r] || 'nothing')}</figcaption></figure>`
+              : ''
+          }
+        </div>
+      </div>`;
+    }).join('')}</div>
+    <h3>Guesses</h3>
+    <table class="guess-table">
+      <thead><tr><th></th>${ROLES.map((r) => `<th>${ROLE_NAME[r]}</th>`).join('')}<th>+</th></tr></thead>
+      <tbody>${rv.rows
+        .map(
+          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
+            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(row.picks[r] || '–')}` : '<span class="muted">–</span>'}${row.first.includes(r) ? ' <span class="first-tag" title="First to get it right: +1">⚡</span>' : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${STREAK_POINTS}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
+          ).join('')}<td><b>${row.points}</b></td></tr>`,
+        )
+        .join('')}
+        <tr class="maker-row"><td>${esc(maker?.name ?? 'Maker')} <small>(maker)</small></td><td colspan="3" class="muted small">${
+          v.settings.sweetSpot && rv.rows.filter((r) => r.picks).length >= 2 ? 'sweet spot: 2 per part some but not all got' : 'makers score 0'
+        }</td><td><b>${rv.makerPoints}</b></td></tr>
+      </tbody>
+    </table>
+    <h3>Scores</h3>
+    <ol class="scoreboard"></ol>
+    <button class="big next">Next</button>`;
+
+  const next = body.querySelector<HTMLButtonElement>('.next')!;
+  next.disabled = true;
+  setTimeout(() => (next.disabled = false), (v.millisUntilNext ?? 0) + 300);
+  next.onclick = () => {
+    next.disabled = true;
+    socket.send({ t: 'next' });
+  };
+}
+
+function endScreen(body: HTMLElement) {
+  const st = standings(view!.players);
+  const top = st.filter((p) => p.place === 1);
+  const mine = st.find((p) => p.id === me!.id);
+  body.innerHTML = `
+    <div class="center-msg">
+      <h2>${top.length > 1 ? `It's a tie! ${top.map((p) => esc(p.name)).join(' & ')}` : `🏆 ${esc(top[0]?.name ?? '')} wins!`}</h2>
+      <p class="muted">${mine ? `You came ${ordinal(mine.place)} with ${mine.score} points.` : ''}</p>
+    </div>
+    <ol class="scoreboard"></ol>
+    <button class="big again">Play again</button>`;
+  body.querySelector<HTMLButtonElement>('.again')!.onclick = () => socket.send({ t: 'again' });
+}
+
+/** My current streak for a part, as a small 🔥 badge (2+ in a row). */
+function myStreak(r: Role): string {
+  const n = view?.players.find((p) => p.id === me?.id)?.streaks[r] ?? 0;
+  return n >= 2 ? ` <span class="fire">🔥${n}</span>` : '';
+}
+
+function ordinal(n: number) {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+// Show the form straight away unless we're about to rejoin with a saved seat.
+if (!code || !localStorage.getItem(tokenKey(code))) showJoin();

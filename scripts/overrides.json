@@ -1,0 +1,184 @@
+{
+  "xx": {
+    "exclude": true,
+    "note": "placeholder 'unknown' flag"
+  },
+  "by": {
+    "allField": true,
+    "note": "ornament strip is part of the field"
+  },
+  "ir": {
+    "emblemBox": [
+      240,
+      162,
+      160,
+      150
+    ],
+    "note": "only the centre emblem; the script bands are field"
+  },
+  "lk": {
+    "emblemBox": [
+      220,
+      20,
+      410,
+      445
+    ],
+    "note": "green/orange bands are field, lion panel is the emblem",
+    "wikimediaEmblem": true
+  },
+  "ai": {
+    "cantonBox": [
+      0,
+      0,
+      320,
+      240
+    ],
+    "note": "Union Jack is drawn oversized and masked; clip it to the real canton"
+  },
+  "tm": {
+    "emblemBox": [
+      240,
+      35,
+      180,
+      150
+    ],
+    "note": "carpet strip is field, crescent+stars are the emblem"
+  },
+  "aq": {
+    "emblem": [
+      1
+    ],
+    "note": "the continent is the emblem (its box is big enough to look like field)"
+  },
+  "ag": {
+    "field": [
+      2
+    ],
+    "note": "blue band is part of the field, only the sun is the emblem"
+  },
+  "gb-wls": {
+    "emblem": [
+      2
+    ],
+    "note": "the red dragon body is the emblem (its box is big enough to look like field)"
+  },
+  "mw": {
+    "field": [
+      36
+    ],
+    "mergeEmblems": true,
+    "note": "the black bar under the sun belongs to the black stripe; the sun (rays don't touch its middle) is one emblem"
+  },
+  "ba": {
+    "mergeEmblems": true,
+    "note": "the row of stars is one emblem (edge stars are clipped so they do not match)"
+  },
+  "hk": {
+    "mergeEmblems": true,
+    "note": "the flower is one emblem"
+  },
+  "iq": {
+    "mergeEmblems": true,
+    "note": "the writing is one emblem"
+  },
+  "mo": {
+    "mergeEmblems": true,
+    "note": "lotus, bridge, water and stars are one emblem"
+  },
+  "mn": {
+    "mergeEmblems": true,
+    "note": "the Soyombo symbol is one emblem"
+  },
+  "pc": {
+    "mergeEmblems": true,
+    "note": "canoe, waves and star ring are one emblem"
+  },
+  "un": {
+    "mergeEmblems": true,
+    "note": "globe and wreath are one emblem"
+  },
+  "vc": {
+    "mergeEmblems": true,
+    "note": "the three diamonds are one emblem"
+  },
+  "kz": {
+    "mergeBoxes": [
+      [
+        190,
+        95,
+        310,
+        280
+      ]
+    ],
+    "note": "sun and eagle are one part; the ornament strip is another"
+  },
+  "mh": {
+    "recolor": {
+      "#3b5aa3": "#003893",
+      "#e2ae57": "#dd7500"
+    },
+    "note": "flag-icons uses a washed-out blue and tan; the real flag is ultramarine #003893 with orange #dd7500"
+  },
+  "va": {
+    "name": "Vatican",
+    "note": "flag-icons calls it Holy See",
+    "wikimediaEmblem": true
+  },
+  "md": {
+    "wikimediaEmblem": true
+  },
+  "bo": {
+    "wikimediaEmblem": true
+  },
+  "ec": {
+    "wikimediaEmblem": true
+  },
+  "mx": {
+    "wikimediaEmblem": true
+  },
+  "gt": {
+    "wikimediaEmblem": true
+  },
+  "ht": {
+    "wikimediaEmblem": true
+  },
+  "sv": {
+    "wikimediaEmblem": true
+  },
+  "ni": {
+    "wikimediaEmblem": true
+  },
+  "sm": {
+    "wikimediaEmblem": true
+  },
+  "mp": {
+    "wikimediaEmblem": true
+  },
+  "sh-ta": {
+    "wikimediaEmblem": true
+  },
+  "sh-ac": {
+    "wikimediaEmblem": true
+  },
+  "gs": {
+    "wikimediaEmblem": true
+  },
+  "es": {
+    "wikimediaEmblem": true
+  },
+  "me": {
+    "wikimediaEmblem": true
+  },
+  "af": {
+    "wikimediaEmblem": true
+  },
+  "vg": {
+    "wikimediaEmblem": true
+  },
+  "om": {
+    "wikimediaEmblem": true
+  },
+  "sx": {
+    "wikimediaEmblem": true
+  }
+}
