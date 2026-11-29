@@ -4,6 +4,13 @@ Last updated: 2026-11-29
 
 ## Current task: none in progress
 
+### Last done (2026-11-29): party end-of-game features
+- Funny flag names (`src/party/titles.ts`). The maker can tap 🎲 for a new one or type their own. Names show from the reveal on.
+- Coolest flag vote after the last round. There is a host setting `bestFlagVote`, which is on by default. Each player gets 1 vote per 4 flags (up to 3) and can't vote for their own flag. Makers get +1 per vote; the winner gets +3, split evenly between tied flags (so scores can have decimals, like 1.5). The vote ends when everyone presses Done, when the timer runs out (30 s + 3 s per flag, up to 120 s), or when the host ends it.
+- The gallery of every flag is always shown at the end. The server serves the images at `/g/ROOM/ID.svg`. The host can download one flag or all of them as a PNG (`src/party/gallery.ts`).
+- Emoji reactions like the trivia quiz (`src/party/reactions.ts`), during reveals, the vote and the end.
+- `npm test` (39 pass) and `scripts/partytest.ts` (choice and typing modes) both pass. Not yet checked by eye in a real phone or laptop browser.
+
 ### Last done: real, detailed emblems from Wikimedia
 - `scripts/wikimedia.ts` downloads detailed flag SVGs from Wikimedia Commons into `sources/wikimedia/<code>.svg`.
 - `hybridSvg()` in `scripts/extract.ts` keeps the flag-icons field and swaps in the Wikimedia emblem, switched on per flag with `"wikimediaEmblem": true` in `scripts/overrides.json`. On for:
@@ -18,7 +25,7 @@ Last updated: 2026-11-29
 
 ### Not yet done
 - The 21 swapped emblems have not been checked by eye in the game.
-- Fixed but not yet committed (found in review):
+- Fixed and pushed (found in review):
   - A malformed URL crashed the server. It now gets a 400.
   - "Play again" was accepted mid-game. `playAgain()` now only works once the game has ended (with a test).
   - After a server restart, players were left on a dead screen. "No game with that code" is now a fatal error, so they get the join form back.

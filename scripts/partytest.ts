@@ -68,8 +68,8 @@ async function main() {
 
   let turns = 0;
   for (;;) {
-    await until('making or end', () => host.view?.stage === 'making' || host.view?.stage === 'end');
-    if (host.view!.stage === 'end') break;
+    await until('making or vote', () => host.view?.stage === 'making' || host.view?.stage === 'vote');
+    if (host.view!.stage === 'vote') break;
     turns++;
     const makerId = host.view!.makerId!;
     const maker = phones.find((p) => p.view?.you === makerId)!;
@@ -87,7 +87,7 @@ async function main() {
       maker.send({ t: 'make', ...choice, colors: wrong.code, places: defaultPlacements(flag(base.code), flag(emblem.code)) });
       await until('mismatch refused', () => maker.errors.some((e) => e.includes('colours')));
     }
-    maker.send({ t: 'make', ...choice, places: defaultPlacements(flag(base.code), flag(emblem.code)) });
+    maker.send({ t: 'make', ...choice, places: defaultPlacements(flag(base.code), flag(emblem.code)), title: turns === 1 ? 'Test Land' : undefined });
     await until('guessing', () => others.every((o) => o.view?.stage === 'guessing'));
     const v = others[0].view!;
     if (/id="(us|fr|gb)-/.test(v.svg!)) throw new Error('svg leaks a flag code');
@@ -105,8 +105,9 @@ async function main() {
     }
     await until('reveal', () => host.view?.stage === 'reveal');
     const rv = others[0].view!.reveal!;
+    if (turns === 1 && rv.title !== 'Test Land') throw new Error('typed flag name not used');
     console.log(
-      `turn ${turns} (${host.view!.difficulty}) maker ${maker.label}: ` +
+      `turn ${turns} (${host.view!.difficulty}) maker ${maker.label} "${rv.title}": ` +
         ROLES.map((r) => `${r}=${rv.answers[r].name}`).join(', ') +
         ` | ${rv.rows.map((r) => `${r.name}+${r.points}`).join(' ')} maker+${rv.makerPoints}`,
     );
@@ -114,6 +115,25 @@ async function main() {
     others[1].send({ t: 'next' });
     await until('next turn', () => host.view?.stage !== 'reveal');
   }
+  // reactions: everyone sees them
+  phones[0].send({ t: 'react', emoji: '🔥' });
+  await until('reaction', () => phones[2].msgs.some((m) => m.t === 'reaction' && m.emoji === '🔥' && m.name === 'Ana'));
+
+  // coolest-flag vote: everyone votes for flags that aren't theirs, then Done
+  const gallery = host.view!.gallery!;
+  if (gallery.length !== turns) throw new Error(`gallery has ${gallery.length} flags, expected ${turns}`);
+  if (gallery.some((g) => g.maker)) throw new Error('makers shown during the vote');
+  const img = await fetch(`http://localhost:${port}${gallery[0].img}`);
+  if (!img.ok || !(await img.text()).includes('<svg')) throw new Error('gallery image not served');
+  for (const p of phones) {
+    const vv = p.view!;
+    const ids = vv.gallery!.filter((g) => !g.yours).slice(0, vv.vote!.votesEach).map((g) => g.id);
+    p.send({ t: 'vote', ids });
+    p.send({ t: 'vote-done' });
+  }
+  await until('end', () => host.view?.stage === 'end');
+  const res = host.view!.voteResult!;
+  console.log('vote:', host.view!.gallery!.map((g) => `"${g.title}" by ${g.maker} ${g.votes}`).join(', '), '| winners', res.winners.length, '+' + res.winnerPoints);
   console.log(`game over after ${turns} turns:`, host.view!.players.map((p) => `${p.name} ${p.score}`).join(', '));
 
   // reconnect: a phone drops and comes back with its token

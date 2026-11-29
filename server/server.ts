@@ -82,15 +82,16 @@ function send(ws: WebSocket, msg: ServerMsg) {
 function broadcast(room: Room) {
   room.lastSeen = Date.now();
   for (const c of room.conns) send(c.ws, { t: 'state', view: room.game.viewFor(c.host ? null : c.playerId) });
-  // Guess timer: reveal right when it runs out.
+  // Guess and vote timers: move on right when they run out.
   if (room.timer) clearTimeout(room.timer);
   room.timer = null;
   const g = room.game;
-  if (g.stage === 'guessing' && g.guessDeadline !== null) {
+  const deadline = g.deadline;
+  if (deadline !== null) {
     room.timer = setTimeout(() => {
       g.tick();
       broadcast(room);
-    }, Math.max(0, g.guessDeadline - Date.now()) + 50);
+    }, Math.max(0, deadline - Date.now()) + 50);
   }
 }
 
@@ -191,7 +192,7 @@ async function handle(conn: Conn, msg: ClientMsg) {
       g!.playAgain();
       break;
     case 'make':
-      g!.make(needPlayer(), { base: String(msg.base), colors: String(msg.colors), emblem: String(msg.emblem) }, msg.places);
+      g!.make(needPlayer(), { base: String(msg.base), colors: String(msg.colors), emblem: String(msg.emblem) }, msg.places, msg.title);
       break;
     case 'guess':
       g!.guess(needPlayer(), msg.picks, msg.typed);
@@ -203,6 +204,23 @@ async function handle(conn: Conn, msg: ClientMsg) {
       if (!conn.host) needPlayer();
       g!.next(conn.playerId);
       break;
+    case 'vote':
+      g!.vote(needPlayer(), msg.ids);
+      break;
+    case 'vote-done':
+      g!.doneVoting(needPlayer());
+      break;
+    case 'end-vote':
+      needHost();
+      if (g!.stage === 'vote') g!.finish();
+      break;
+    case 'react': {
+      if (!room || (!conn.host && !conn.playerId)) throw new GameError('Join a game first.');
+      const name = room.game.react(conn.host ? null : conn.playerId, msg.emoji);
+      if (name === null) return; // dropped quietly: too fast, or not a time for reactions
+      for (const c of room.conns) send(c.ws, { t: 'reaction', emoji: String(msg.emoji), name, id: conn.host ? null : conn.playerId });
+      return; // nothing in the game changed
+    }
     case 'leave': {
       const id = needPlayer();
       g!.remove(id);
@@ -244,6 +262,19 @@ const server = http.createServer((req, res) => {
   if (join) {
     res.writeHead(302, { Location: `/party.html?room=${join[1].toUpperCase()}` });
     res.end();
+    return;
+  }
+  // A flag from a game's gallery: /g/ROOM/ID.svg
+  const shot = p.match(/^\/g\/([A-Z]{4})\/([a-z0-9]+)\.svg$/);
+  if (shot) {
+    const svg = rooms.get(shot[1])?.game.gallerySvg(shot[2]);
+    if (!svg) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=86400' });
+    res.end(svg);
     return;
   }
   if (p === '/host') p = '/host.html';

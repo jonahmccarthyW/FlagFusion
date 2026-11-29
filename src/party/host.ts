@@ -1,8 +1,11 @@
 // Host screen (the laptop): makes the room, shows the join code/QR, holds the settings, starts the game.
 // During the game it shows progress and the scores, with Skip turn / End game / remove player.
+// At the end: the best-flag vote (if it's on), then every flag made, with buttons to save them.
 
 import './party.css';
-import type { ServerMsg, Settings, View } from './protocol';
+import { galleryCard, galleryOrder, saveFlag, saveGallery, voteSummary } from './gallery';
+import { type ServerMsg, type Settings, type View, WINNER_POINTS } from './protocol';
+import { floatReaction } from './reactions';
 import { esc, fireBadges, PartySocket, standings, toast } from './socket';
 
 const root = document.getElementById('host')!;
@@ -24,6 +27,8 @@ const socket = new PartySocket(
     } else if (msg.t === 'state') {
       view = msg.view;
       render();
+    } else if (msg.t === 'reaction') {
+      floatReaction(msg, false);
     } else if (msg.t === 'error') {
       if (msg.fatal) {
         localStorage.removeItem(STORE);
@@ -38,10 +43,10 @@ const set = (s: Partial<Settings>) => socket.send({ t: 'settings', settings: s }
 
 function render() {
   if (!view || !hosting) return;
-  const key = view.stage === 'lobby' ? 'lobby' : view.stage === 'end' ? 'end' : 'game';
+  const key = view.stage === 'lobby' || view.stage === 'end' || view.stage === 'vote' ? view.stage : 'game';
   if (key !== screen) {
     screen = key;
-    root.innerHTML = key === 'lobby' ? lobbyHtml() : key === 'end' ? endHtml() : gameHtml();
+    root.innerHTML = key === 'lobby' ? lobbyHtml() : key === 'end' ? endHtml() : key === 'vote' ? voteHtml() : gameHtml();
     wire();
   }
   update();
@@ -95,6 +100,8 @@ function lobbyHtml() {
         <p class="muted small">Guessers: 1 point per part right. ⚡ +1 for the first to lock in the right base, colours or emblem (each part separately). 🔥 The same part right 3+ times in a row earns +1 extra each time. Makers score 0.</p>
         <label class="toggle"><input type="checkbox" data-setting="sweetSpot"><span><b>Sweet-spot mode for the maker</b>
           <small>Off (normal): the maker scores 0. On: the maker gets 2 points for each part that some, but not all, guessers got right (needs 3+ players).</small></span></label>
+        <label class="toggle"><input type="checkbox" data-setting="bestFlagVote"><span><b>Coolest flag vote at the end</b>
+          <small>Everyone votes for the best-looking flags. +1 per vote to its maker, +${WINNER_POINTS} for the winner (split if flags tie). All the flags are shown at the end either way.</small></span></label>
 
         <button class="big start">Start game</button>
         <p class="start-hint muted"></p>
@@ -129,14 +136,40 @@ function gameHtml() {
     </div>`;
 }
 
+function voteHtml() {
+  const v = view!;
+  return `
+    <div class="host-vote">
+      <header class="host-bar">
+        <div>Vote for the coolest flag! <span class="muted">(on your phones)</span></div>
+        <div class="room-small">Room <b>${hosting!.code}</b></div>
+      </header>
+      <p class="vote-status"><span class="vote-count"></span> <span class="timer"></span></p>
+      <div class="gallery">${v.gallery!.map((g, i) => galleryCard(g, i)).join('')}</div>
+      <div class="host-actions"><button class="end-vote">Finish voting now</button></div>
+    </div>`;
+}
+
 function endHtml() {
+  const v = view!;
+  const items = galleryOrder(v.gallery ?? []);
   return `
     <div class="host-end">
       <h1>Final scores</h1>
       <div class="winner"></div>
       <ol class="scores-list big-scores"></ol>
       <button class="big again">Play again</button>
-    </div>`;
+    </div>
+    ${
+      items.length
+        ? `<section class="host-gallery">
+      <h2>The flags</h2>
+      <p class="vote-summary">${voteSummary(items, v.voteResult)}</p>
+      <div class="host-actions center-actions"><button class="save-all">💾 Download all flags (one picture)</button></div>
+      <div class="gallery revealed">${items.map((g, i) => galleryCard(g, i, { save: true })).join('')}</div>
+    </section>`
+        : ''
+    }`;
 }
 
 // ---------------------------------------------------------------- wiring and updates
@@ -171,6 +204,43 @@ function wire() {
     if (confirm('End the game now and show the final scores?')) socket.send({ t: 'end' });
   });
   root.querySelector<HTMLButtonElement>('.again')?.addEventListener('click', () => socket.send({ t: 'again' }));
+  root.querySelector<HTMLButtonElement>('.end-vote')?.addEventListener('click', () => {
+    if (confirm('Finish voting now? Votes picked so far count.')) socket.send({ t: 'end-vote' });
+  });
+  const items = view?.gallery ?? [];
+  const saveAll = root.querySelector<HTMLButtonElement>('.save-all');
+  saveAll?.addEventListener('click', async () => {
+    saveAll.disabled = true;
+    try {
+      await saveGallery(items);
+    } catch {
+      toast('Could not save the flags.');
+    }
+    saveAll.disabled = false;
+  });
+  root.querySelectorAll<HTMLElement>('.g-save').forEach((b) => {
+    const save = () => {
+      const item = items.find((g) => g.id === b.closest<HTMLElement>('.g-card')!.dataset.id);
+      if (item) saveFlag(item).catch(() => toast('Could not save that flag.'));
+    };
+    b.onclick = save;
+    b.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && save();
+  });
+}
+
+let voteTimer = 0;
+function voteClock(millis: number) {
+  clearInterval(voteTimer);
+  const el = root.querySelector<HTMLElement>('.host-vote .timer');
+  if (!el) return;
+  const end = Date.now() + millis;
+  const tick = () => {
+    const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    el.textContent = `${s}s`;
+    el.classList.toggle('low', s <= 10);
+  };
+  tick();
+  voteTimer = window.setInterval(tick, 250);
 }
 
 function update() {
@@ -224,9 +294,20 @@ function update() {
     line.textContent =
       v.stage === 'making' ? `${maker?.name ?? 'Someone'} is making a flag` : v.stage === 'guessing' ? 'Everyone is guessing' : 'Reveal';
     root.querySelector('.stage-sub')!.textContent =
-      v.stage === 'guessing' ? `${locked} of ${guessers.length} locked in` : v.stage === 'reveal' ? 'Anyone can tap Next on their phone.' : 'Watch your phones!';
+      v.stage === 'guessing'
+        ? `${locked} of ${guessers.length} locked in`
+        : v.stage === 'reveal'
+          ? `“${v.reveal?.title ?? ''}”. Anyone can tap Next on their phone.`
+          : 'Watch your phones!';
     root.querySelector<HTMLButtonElement>('.skip')!.disabled = v.stage === 'reveal';
   }
+
+  // vote
+  if (v.vote) {
+    const c = root.querySelector('.vote-count');
+    if (c) c.textContent = `${v.vote.doneCount} of ${v.vote.voters} done voting`;
+    voteClock(v.vote.millisLeft);
+  } else clearInterval(voteTimer);
 
   // scores (game + end)
   const scores = root.querySelector('.scores-list');

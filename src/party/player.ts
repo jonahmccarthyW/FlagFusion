@@ -1,4 +1,5 @@
-// Phone screen: join, make a flag on your turn, guess on everyone else's, see the reveal.
+// Phone screen: join, make a flag on your turn, guess on everyone else's, see the reveal,
+// vote for the coolest flag at the end, and send emoji reactions.
 //
 // The screen is only rebuilt when it really changes (new stage/turn, or you locked in). Other
 // updates (scores, who's locked in, timer) are patched in place so taps aren't lost.
@@ -7,8 +8,11 @@ import './party.css';
 import { loadFlag } from '../data';
 import { composeParty, defaultPlacements, emblemGroups, emblemTransform, type Placement } from '../fusion';
 import type { FlagData } from '../types';
-import { type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View } from './protocol';
+import { galleryCard, galleryOrder, voteSummary } from './gallery';
+import { MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { floatReaction, reactionTray } from './reactions';
 import { esc, fireBadges, PartySocket, standings, toast } from './socket';
+import { cleanTitle, funnyTitle } from './titles';
 
 const root = document.getElementById('player')!;
 const params = new URLSearchParams(location.search);
@@ -42,6 +46,7 @@ const socket = new PartySocket(
     if (status) status.textContent = ok ? '' : 'Connecting to the game…';
   },
 );
+const showTray = reactionTray(socket);
 
 function onMessage(msg: ServerMsg) {
   if (msg.t === 'joined') {
@@ -53,6 +58,8 @@ function onMessage(msg: ServerMsg) {
   } else if (msg.t === 'state') {
     view = msg.view;
     render();
+  } else if (msg.t === 'reaction') {
+    if (me) floatReaction(msg, msg.id === me.id);
   } else if (msg.t === 'error') {
     stopJoining();
     if (msg.fatal) {
@@ -81,6 +88,7 @@ function onMessage(msg: ServerMsg) {
 
 function showJoin(error = '') {
   screenKey = 'join';
+  showTray(false);
   root.innerHTML = `
     <div class="join">
       <h1>Flag <span>Fusion</span> Party</h1>
@@ -134,7 +142,7 @@ function render() {
   const v = view;
   const isMaker = v.makerId === me.id;
   const locked = !!(v.yourPicks || v.yourTyped);
-  const key = `${v.stage}:${v.turn}:${isMaker}:${v.stage === 'guessing' ? locked : ''}`;
+  const key = `${v.stage}:${v.turn}:${isMaker}:${v.stage === 'guessing' ? locked : ''}:${v.vote?.done ?? ''}`;
   if (key !== screenKey) {
     screenKey = key;
     root.innerHTML = '';
@@ -146,9 +154,11 @@ function render() {
     else if (v.stage === 'making') isMaker ? makeScreen(body) : waitScreen(body);
     else if (v.stage === 'guessing') !isMaker && !locked ? guessScreen(body) : lockedScreen(body);
     else if (v.stage === 'reveal') revealScreen(body);
+    else if (v.stage === 'vote') !v.vote!.done && v.vote!.votesEach > 0 ? voteScreen(body) : voteWaitScreen(body);
     else endScreen(body);
     window.scrollTo(0, 0);
   }
+  showTray(v.stage === 'reveal' || v.stage === 'vote' || v.stage === 'end');
   patch();
 }
 
@@ -177,6 +187,7 @@ function patch() {
       .map((p) => `<li class="${p.id === me!.id ? 'me' : ''}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${fireBadges(p.streaks)}</span><b>${p.score}</b></li>`)
       .join(''),
   );
+  if (v.vote) set('.vote-progress', `${v.vote.doneCount} of ${v.vote.voters} done voting`);
   const how = root.querySelector('.how-to');
   if (how) how.innerHTML = howToPlay(v);
   startTimer();
@@ -210,6 +221,11 @@ function howToPlay(v: View) {
       <div><span class="who-tag">⚡ First</span><p><b>+1</b> for being the <b>first</b> to lock in the right base, <b>+1</b> for the first right colours, <b>+1</b> for the first right emblem.</p></div>
       <div><span class="who-tag">🔥 Streaks</span><p>Get the same part right <b>${STREAK_LENGTH}+ times in a row</b> (say, the emblem) and each one earns <b>+${STREAK_POINTS} extra</b>, even if you miss the other parts. Getting that part wrong resets it.</p></div>
       <div><span class="who-tag">Making</span><p>${maker}</p></div>
+      ${
+        s.bestFlagVote
+          ? `<div><span class="who-tag">👑 Coolest flag</span><p>At the end, everyone votes for the best-looking flags. <b>+${VOTE_POINT}</b> for each vote your flags get, and <b>+${WINNER_POINTS}</b> for the winner (split if flags tie).</p></div>`
+          : ''
+      }
     </div>`;
 }
 
@@ -219,11 +235,12 @@ function startTimer() {
   const v = view!;
   const els = root.querySelectorAll<HTMLElement>('.timer');
   if (!els.length) return;
-  if (v.millisLeft == null) {
+  const left = v.stage === 'vote' ? v.vote?.millisLeft : v.millisLeft;
+  if (left == null) {
     els.forEach((e) => (e.hidden = true));
     return;
   }
-  const end = Date.now() + v.millisLeft;
+  const end = Date.now() + left;
   const tick = () => {
     const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
     els.forEach((e) => {
@@ -307,11 +324,27 @@ function makeScreen(body: HTMLElement) {
           .join('')}</div>
       </section>`,
     ).join('')}
+    <section class="name-pick">
+      <h3>Name your flag <small>shown after everyone has guessed</small></h3>
+      <div class="name-row"><input class="title-input" maxlength="${MAX_TITLE}" autocomplete="off" placeholder="Type a name, or tap the dice"><button class="reroll" title="Another funny name" aria-label="Another funny name">🎲</button></div>
+    </section>
     <button class="big send">Send it</button>`;
 
   const preview = body.querySelector<HTMLElement>('.preview')!;
   const sendBtn = body.querySelector<HTMLButtonElement>('.send')!;
   sendBtn.disabled = true;
+
+  // The flag's name: a funny one made from the picked countries, until the maker types their own.
+  const titleInput = body.querySelector<HTMLInputElement>('.title-input')!;
+  let customTitle = false;
+  const countryNames = () => ROLES.map((r) => hand[r].find((f) => f.code === choice[r])?.name ?? '');
+  const newTitle = () => {
+    titleInput.value = funnyTitle(countryNames());
+    customTitle = false;
+  };
+  titleInput.oninput = () => (customTitle = titleInput.value.trim() !== '');
+  body.querySelector<HTMLButtonElement>('.reroll')!.onclick = newTitle;
+  newTitle();
 
   /** Highlight the picks; colours that don't match the base's number of colours can't be picked. */
   const marks = () => {
@@ -436,6 +469,7 @@ function makeScreen(body: HTMLElement) {
           places = null; // new base or emblem: start from the default spots
           sel = 0;
         }
+        if (!customTitle) newTitle();
         marks();
         draw();
       };
@@ -446,7 +480,7 @@ function makeScreen(body: HTMLElement) {
     if (!places) return;
     sendBtn.disabled = true;
     sendBtn.dataset.busy = '1';
-    socket.send({ t: 'make', ...choice, places });
+    socket.send({ t: 'make', ...choice, places, title: cleanTitle(titleInput.value) });
   };
 
   marks();
@@ -591,6 +625,7 @@ function revealScreen(body: HTMLElement) {
 
   body.innerHTML = `
     <h2 class="center">${headline}</h2>
+    <p class="flag-title">“${esc(rv.title)}” <small>by ${esc(maker?.name ?? 'the maker')}</small></p>
     ${flagBox(v.svg!)}
     <div class="answer-rows">${ROLES.map((r) => {
       const guessed = !!mine?.picks;
@@ -651,6 +686,61 @@ function revealScreen(body: HTMLElement) {
   };
 }
 
+// ---------------------------------------------------------------- coolest-flag vote
+
+function voteScreen(body: HTMLElement) {
+  const v = view!;
+  const max = v.vote!.votesEach;
+  let mine = [...v.vote!.yourVotes];
+  body.innerHTML = `
+    <div class="guess-head"><h2>Vote for the coolest flag!</h2><span class="timer" hidden></span></div>
+    <p class="muted small votes-left"></p>
+    <div class="gallery vote-grid">${v.gallery!.map((g, i) => galleryCard(g, i, { button: true })).join('')}</div>
+    <button class="big vote-done">Done</button>`;
+  const left = body.querySelector('.votes-left')!;
+  const refresh = () => {
+    body.querySelectorAll<HTMLButtonElement>('.g-card').forEach((c) => {
+      c.classList.toggle('voted', mine.includes(c.dataset.id!));
+      c.disabled = c.classList.contains('yours');
+    });
+    const n = max - mine.length;
+    left.textContent = `Tap the best-looking flags (not your own). ${n ? `${n} vote${n === 1 ? '' : 's'} left.` : 'All votes used: tap one to take it back.'}`;
+  };
+  body.querySelectorAll<HTMLButtonElement>('.g-card').forEach((c) => {
+    c.onclick = () => {
+      const id = c.dataset.id!;
+      if (mine.includes(id)) mine = mine.filter((x) => x !== id);
+      else if (mine.length >= max) {
+        toast(`You only have ${max} vote${max === 1 ? '' : 's'}. Tap a flag you picked to take it back.`, 'info');
+        return;
+      } else mine.push(id);
+      socket.send({ t: 'vote', ids: mine });
+      refresh();
+    };
+  });
+  const done = body.querySelector<HTMLButtonElement>('.vote-done')!;
+  done.onclick = () => {
+    if (!mine.length && !confirm('Finish without voting for any flag?')) return;
+    done.disabled = true;
+    done.dataset.busy = '1';
+    socket.send({ t: 'vote-done' });
+  };
+  refresh();
+}
+
+function voteWaitScreen(body: HTMLElement) {
+  const v = view!;
+  body.innerHTML = `
+    <div class="center-msg">
+      <h2>${v.vote!.votesEach > 0 ? 'Thanks for voting!' : 'Everyone is voting for the coolest flag'}</h2>
+      <p class="muted">${v.vote!.votesEach > 0 ? 'Waiting for the others…' : "All the flags are yours, so there's nothing for you to vote on."}</p>
+      <p class="locked-count vote-progress"></p>
+      <span class="timer" hidden></span>
+    </div>`;
+}
+
+// ---------------------------------------------------------------- end
+
 function endScreen(body: HTMLElement) {
   const st = standings(view!.players);
   const top = st.filter((p) => p.place === 1);
@@ -661,7 +751,14 @@ function endScreen(body: HTMLElement) {
       <p class="muted">${mine ? `You came ${ordinal(mine.place)} with ${mine.score} points.` : ''}</p>
     </div>
     <ol class="scoreboard"></ol>
-    <button class="big again">Play again</button>`;
+    <button class="big again">Play again</button>
+    ${
+      view!.gallery?.length
+        ? `<h3>The flags</h3>
+    <p class="vote-summary">${voteSummary(view!.gallery, view!.voteResult)}</p>
+    <div class="gallery revealed">${galleryOrder(view!.gallery).map((g, i) => galleryCard(g, i)).join('')}</div>`
+        : ''
+    }`;
   body.querySelector<HTMLButtonElement>('.again')!.onclick = () => socket.send({ t: 'again' });
 }
 

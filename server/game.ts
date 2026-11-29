@@ -7,7 +7,8 @@
 
 import { composeParty, emblemGroups, confusable, majorColors, type Placement, samePalette, W, H } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { DEFAULT_SETTINGS, STREAK_LENGTH, STREAK_POINTS, type Difficulty, type FlagRef, type Picks, type PlayerView, type RevealRow, ROLES, type Role, type Settings, type Stage, type Typed, type View } from '../src/party/protocol';
+import { DEFAULT_SETTINGS, type Difficulty, type FlagRef, type GalleryItem, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { setAllowed } from '../src/sets';
 import type { FlagData, FlagMeta } from '../src/types';
@@ -18,6 +19,18 @@ export const SWEET_SPOT_POINTS = 2; // maker, only in sweet-spot mode
 export const HAND_SIZE = 3; // flags the maker is dealt for each part
 export const OPTION_COUNT = 8;
 export const MAX_NAME = 20;
+export const REACT_GAP_MS = 300; // one emoji per player this often, so taps can't flood everyone
+const REACT_STAGES: Stage[] = ['reveal', 'vote', 'end'];
+
+/** Best-flag vote: how many flags each player can vote for (more flags, more votes). */
+export function votesFor(flagCount: number): number {
+  return Math.min(3, Math.max(1, Math.ceil(flagCount / 4)));
+}
+
+/** Seconds to vote: longer with more flags to look at. */
+export function voteSeconds(flagCount: number): number {
+  return Math.min(120, 30 + 3 * flagCount);
+}
 
 export interface Player {
   id: string;
@@ -33,8 +46,21 @@ export interface Player {
 interface Made {
   answer: Record<Role, string>; // codes
   svg: string;
+  title: string; // funny name, only shown from the reveal on
   options: string[]; // codes, shuffled; guessers only ever see names. Empty in typing mode.
   accept: Record<Role, Set<string>>; // codes counted as right (typing mode: look-alikes too)
+}
+
+/** A flag that was played (made and revealed), kept for the gallery at the end of the game. */
+interface Shot {
+  id: string;
+  makerId: string;
+  maker: string; // name, kept if they leave
+  round: number;
+  svg: string;
+  title: string;
+  answer: Record<Role, string>;
+  votes: number;
 }
 
 interface Guess {
@@ -71,6 +97,12 @@ export class PartyGame {
   guessDeadline: number | null = null;
   revealedAt = 0;
   reveal: { rows: RevealRow[]; makerPoints: number } | null = null;
+  gallery: Shot[] = [];
+  votes = new Map<string, string[]>(); // player id -> gallery ids
+  voteDone = new Set<string>();
+  voteDeadline: number | null = null;
+  voteResult: VoteResult | null = null;
+  private lastReact = new Map<string, number>();
   private madeThisRound = new Set<string>();
   private matcher: NameMatcher;
   private thumbs = new Map<string, Buffer>();
@@ -128,7 +160,10 @@ export class PartyGame {
     if (!p || p.connected === connected) return;
     p.connected = connected;
     this.bump();
-    if (!connected) this.checkAllGuessed();
+    if (!connected) {
+      this.checkAllGuessed();
+      this.checkAllVoted();
+    }
   }
 
   /** Host removes a player, or a player leaves. */
@@ -140,8 +175,15 @@ export class PartyGame {
     this.madeThisRound.delete(id);
     this.bump();
     if (this.stage === 'lobby' || this.stage === 'end') return;
+    this.votes.delete(id);
+    this.voteDone.delete(id);
     if (this.players.length < 2) {
-      this.finish();
+      if (this.stage === 'vote') this.closeVote();
+      else this.endGame(false);
+      return;
+    }
+    if (this.stage === 'vote') {
+      this.checkAllVoted();
       return;
     }
     if (this.makerId === id && (this.stage === 'making' || this.stage === 'guessing')) {
@@ -171,6 +213,7 @@ export class PartyGame {
       orgs: b(s.orgs, c.orgs),
       sweetSpot: b(s.sweetSpot, c.sweetSpot),
       guessSeconds: n(s.guessSeconds, 0, 300, c.guessSeconds),
+      bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
     };
     if (next.easyRounds + next.hardRounds === 0) next.easyRounds = 1;
     this.settings = next;
@@ -190,6 +233,7 @@ export class PartyGame {
     if (this.stage !== 'lobby') throw new GameError('The game has already started.');
     if (this.players.filter((p) => p.connected).length < 2) throw new GameError('You need at least 2 players.');
     this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
+    this.clearGallery();
     this.round = 1;
     this.turn = 0;
     this.madeThisRound.clear();
@@ -204,17 +248,41 @@ export class PartyGame {
     this.stage = 'lobby';
     this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
     this.clearTurn();
+    this.clearGallery();
     this.makerId = null;
     this.round = 0;
     this.bump();
   }
 
-  /** Host ends the game early. */
+  /** Host ends the game early (or ends the vote early). */
   finish() {
+    if (this.stage === 'vote') this.closeVote();
+    else if (this.stage !== 'end' && this.stage !== 'lobby') this.endGame(this.players.length >= 2);
+  }
+
+  /** After the last turn: the best-flag vote if it's on and there's something to vote on, else the end. */
+  private endGame(allowVote = true) {
     this.clearTurn();
     this.makerId = null;
-    this.stage = 'end';
+    const voters = this.players.filter((p) => p.connected && this.votesEach(p.id) > 0);
+    if (allowVote && this.settings.bestFlagVote && this.gallery.length >= 2 && voters.length >= 1) {
+      this.stage = 'vote';
+      this.votes.clear();
+      this.voteDone.clear();
+      this.voteDeadline = this.now() + voteSeconds(this.gallery.length) * 1000;
+    } else {
+      this.stage = 'end';
+      this.voteResult = null;
+    }
     this.bump();
+  }
+
+  private clearGallery() {
+    this.gallery = [];
+    this.votes.clear();
+    this.voteDone.clear();
+    this.voteDeadline = null;
+    this.voteResult = null;
   }
 
   private clearTurn() {
@@ -243,15 +311,13 @@ export class PartyGame {
       this.round++;
       this.madeThisRound.clear();
       if (this.round > this.totalRounds) {
-        this.makerId = null;
-        this.stage = 'end';
-        this.bump();
+        this.endGame();
         return;
       }
       maker = pickMaker();
     }
     if (!maker) {
-      this.finish();
+      this.endGame(false);
       return;
     }
     this.turn++;
@@ -338,7 +404,7 @@ export class PartyGame {
   }
 
   /** The maker sends their flag. */
-  make(id: string, choice: Record<Role, string>, places: Placement[]) {
+  make(id: string, choice: Record<Role, string>, places: Placement[], title?: string) {
     if (this.stage !== 'making' || id !== this.makerId || !this.hand) throw new GameError("It isn't your turn to make a flag.");
     for (const r of ROLES) if (!this.hand[r].includes(choice[r])) throw new GameError('Pick one flag for each role from your hand.');
     const baseMeta = this.byCode.get(choice.base)!, colorsMeta = this.byCode.get(choice.colors)!;
@@ -353,7 +419,8 @@ export class PartyGame {
       if (!ok(p?.x, -W, 2 * W) || !ok(p?.y, -H, 2 * H) || !ok(p?.s, 0.02, 20)) throw new GameError('That emblem position is off the flag.');
     const svg = scrubIds(composeParty(base, colors, emblem, places.map((p) => ({ x: p.x, y: p.y, s: p.s }))));
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
-    this.made = { answer: { ...choice }, svg, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept };
+    const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
+    this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept };
     this.guesses.clear();
     this.stage = 'guessing';
     this.guessDeadline = this.settings.guessSeconds > 0 ? this.now() + this.settings.guessSeconds * 1000 : null;
@@ -477,9 +544,15 @@ export class PartyGame {
     if (waiting.length === 0 && this.guesses.size > 0) this.doReveal();
   }
 
-  /** Call regularly; reveals when the guess timer runs out. */
+  /** Call regularly; reveals when the guess timer runs out, and ends the vote when its timer does. */
   tick() {
     if (this.stage === 'guessing' && this.guessDeadline !== null && this.now() >= this.guessDeadline) this.doReveal();
+    if (this.stage === 'vote' && this.voteDeadline !== null && this.now() >= this.voteDeadline) this.closeVote();
+  }
+
+  /** The next time something happens by itself (guess or vote timer), or null. */
+  get deadline(): number | null {
+    return this.stage === 'guessing' ? this.guessDeadline : this.stage === 'vote' ? this.voteDeadline : null;
   }
 
   private doReveal() {
@@ -544,6 +617,8 @@ export class PartyGame {
     }
     const maker = this.player(this.makerId);
     if (maker) maker.score += makerPoints;
+    if (maker)
+      this.gallery.push({ id: this.makeId(), makerId: maker.id, maker: maker.name, round: this.round, svg: made.svg, title: made.title, answer: { ...made.answer }, votes: 0 });
     this.reveal = { rows, makerPoints };
     this.stage = 'reveal';
     this.guessDeadline = null;
@@ -557,6 +632,96 @@ export class PartyGame {
     if (id !== null && !this.player(id)) throw new GameError("You're not in this game.");
     if (this.now() - this.revealedAt < this.revealHold) return;
     this.nextTurn();
+  }
+
+  // ------------------------------------------------------------ best-flag vote
+
+  /** How many flags this player can vote for (not their own). */
+  votesEach(id: string): number {
+    const others = this.gallery.filter((s) => s.makerId !== id).length;
+    return Math.min(votesFor(this.gallery.length), others);
+  }
+
+  /** The flags a player is voting for so far (they can change them until they press Done). */
+  vote(id: string, ids: unknown) {
+    if (this.stage !== 'vote') throw new GameError('Voting is closed.');
+    if (!this.player(id)) throw new GameError("You're not in this game.");
+    if (this.voteDone.has(id)) throw new GameError("You've already finished voting.");
+    if (!Array.isArray(ids) || ids.some((x) => typeof x !== 'string')) throw new GameError('Pick some flags.');
+    const list = [...new Set(ids as string[])];
+    for (const g of list) {
+      const shot = this.gallery.find((s) => s.id === g);
+      if (!shot) throw new GameError("That flag isn't in this game.");
+      if (shot.makerId === id) throw new GameError("You can't vote for your own flag.");
+    }
+    const max = this.votesEach(id);
+    if (list.length > max) throw new GameError(`You only have ${max} vote${max === 1 ? '' : 's'}.`);
+    this.votes.set(id, list);
+    this.bump();
+  }
+
+  /** A player has finished voting. */
+  doneVoting(id: string) {
+    if (this.stage !== 'vote' || !this.player(id)) return;
+    this.voteDone.add(id);
+    this.bump();
+    this.checkAllVoted();
+  }
+
+  private checkAllVoted() {
+    if (this.stage !== 'vote') return;
+    const voters = this.players.filter((p) => p.connected && this.votesEach(p.id) > 0);
+    if (voters.every((p) => this.voteDone.has(p.id))) this.closeVote();
+  }
+
+  /**
+   * Counts the votes (including those of players who never pressed Done). Each maker gets VOTE_POINT
+   * per vote; the flag(s) with the most votes win WINNER_POINTS, split evenly between tied flags.
+   */
+  private closeVote() {
+    if (this.stage !== 'vote') return;
+    for (const s of this.gallery) s.votes = 0;
+    for (const [voter, ids] of this.votes) {
+      if (!this.player(voter)) continue;
+      for (const g of ids) {
+        const s = this.gallery.find((x) => x.id === g);
+        if (s && s.makerId !== voter) s.votes++;
+      }
+    }
+    const most = Math.max(0, ...this.gallery.map((s) => s.votes));
+    const winners = most > 0 ? this.gallery.filter((s) => s.votes === most) : [];
+    const share = winners.length ? round2(WINNER_POINTS / winners.length) : 0;
+    for (const s of this.gallery) {
+      const p = this.player(s.makerId);
+      if (!p) continue;
+      p.score = round2(p.score + s.votes * VOTE_POINT + (winners.includes(s) ? share : 0));
+    }
+    this.voteResult = { winners: winners.map((s) => s.id), winnerPoints: share };
+    this.voteDeadline = null;
+    this.stage = 'end';
+    this.bump();
+  }
+
+  /** The SVG of a gallery flag (served to the browsers as an image). */
+  gallerySvg(id: string): string | null {
+    return this.gallery.find((s) => s.id === id)?.svg ?? null;
+  }
+
+  // ------------------------------------------------------------ reactions
+
+  /**
+   * An emoji reaction from a player (or the host, id null). Returns the sender's name to show,
+   * or null if it's dropped (not a reaction emoji, wrong time, or too soon after their last one).
+   */
+  react(id: string | null, emoji: unknown): string | null {
+    if (typeof emoji !== 'string' || !REACTIONS.includes(emoji) || !REACT_STAGES.includes(this.stage)) return null;
+    const p = id === null ? null : this.player(id);
+    if (id !== null && !p) return null;
+    const key = id ?? '#host';
+    const last = this.lastReact.get(key) ?? -Infinity;
+    if (this.now() - last < REACT_GAP_MS) return null;
+    this.lastReact.set(key, this.now());
+    return p ? p.name : 'Host';
   }
 
   // ------------------------------------------------------------ views
@@ -601,14 +766,46 @@ export class PartyGame {
     }
     if (this.stage === 'reveal' && this.made && this.reveal) {
       v.reveal = {
+        title: this.made.title,
         answers: Object.fromEntries(ROLES.map((r) => [r, ref(this.made!.answer[r])])) as Record<Role, FlagRef>,
         rows: this.reveal.rows,
         makerPoints: this.reveal.makerPoints,
       };
       v.millisUntilNext = Math.max(0, this.revealHold - (this.now() - this.revealedAt));
     }
+    if (this.stage === 'vote' || this.stage === 'end') {
+      const voting = this.stage === 'vote';
+      const winners = new Set(this.voteResult?.winners ?? []);
+      v.gallery = this.gallery.map((s): GalleryItem => {
+        const item: GalleryItem = { id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, yours: s.makerId === you };
+        if (!voting) {
+          item.maker = s.maker;
+          item.parts = Object.fromEntries(ROLES.map((r) => [r, ref(s.answer[r])])) as Record<Role, FlagRef>;
+          if (this.voteResult) {
+            item.votes = s.votes;
+            item.winner = winners.has(s.id);
+          }
+        }
+        return item;
+      });
+      if (voting) {
+        const voters = this.players.filter((p) => p.connected && this.votesEach(p.id) > 0);
+        v.vote = {
+          votesEach: you ? this.votesEach(you) : 0,
+          yourVotes: (you && this.votes.get(you)) || [],
+          done: !!you && this.voteDone.has(you),
+          doneCount: voters.filter((p) => this.voteDone.has(p.id)).length,
+          voters: voters.length,
+          millisLeft: Math.max(0, (this.voteDeadline ?? this.now()) - this.now()),
+        };
+      } else v.voteResult = this.voteResult;
+    }
     return v;
   }
+}
+
+function round2(n: number) {
+  return Math.round(n * 100) / 100;
 }
 
 function noStreaks(): Record<Role, number> {

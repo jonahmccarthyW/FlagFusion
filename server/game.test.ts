@@ -101,7 +101,7 @@ describe('turns and rounds', () => {
     g.start();
     const makers: string[] = [];
     const diffs: string[] = [];
-    while (g.stage !== 'end') {
+    while (g.stage !== 'vote') {
       assert.equal(g.stage, 'making');
       makers.push(g.makerId!);
       diffs.push(g.difficulty);
@@ -111,6 +111,7 @@ describe('turns and rounds', () => {
       g.next(null);
     }
     assert.equal(makers.length, 6);
+    assert.equal(g.gallery.length, 6);
     assert.deepEqual(new Set(makers.slice(0, 3)).size, 3);
     assert.deepEqual(diffs, ['easy', 'easy', 'easy', 'hard', 'hard', 'hard']);
   });
@@ -450,5 +451,164 @@ describe('typing mode', () => {
     assert.equal(rows[b.id].picks!.emblem, 'nowhere');
     assert.equal(rows[b.id].pickCodes!.base, choice.base);
     assert.equal(rows[b.id].pickCodes!.emblem, null); // typed name not recognised: no flag to show
+  });
+});
+
+/** Plays every turn (everyone guesses right) until the game reaches the vote or the end. */
+function playAll(g: PartyGame) {
+  while (g.stage === 'making') {
+    makeFirst(g);
+    for (const p of g.players) if (p.id !== g.makerId && p.connected) g.guess(p.id, picksFor(g));
+    g.next(null);
+  }
+}
+
+describe('gallery and coolest-flag vote', () => {
+  const game = (names: string[], rounds = 1) => {
+    const s = setup(names);
+    s.g.updateSettings({ easyRounds: rounds, hardRounds: 0, guessSeconds: 0 });
+    s.g.start();
+    playAll(s.g);
+    return s;
+  };
+  const shotsOf = (g: PartyGame, id: string) => g.gallery.filter((s) => s.makerId === id).map((s) => s.id);
+  const others = (g: PartyGame, id: string) => g.gallery.filter((s) => s.makerId !== id).map((s) => s.id);
+
+  it('keeps every played flag with a funny name, and hides makers until the vote is over', () => {
+    const { g, players } = game(['Ana', 'Ben', 'Cy']);
+    assert.equal(g.stage, 'vote');
+    assert.equal(g.gallery.length, 3);
+    for (const s of g.gallery) assert.ok(s.title.length > 0);
+    const v = g.viewFor(players[0].id);
+    assert.equal(v.gallery!.length, 3);
+    assert.ok(v.gallery!.every((x) => x.maker === undefined && x.parts === undefined && !x.img.includes(x.title)));
+    assert.equal(v.gallery!.filter((x) => x.yours).length, 1);
+    assert.ok(!JSON.stringify(v).includes('<svg'), 'the gallery view has no SVGs in it (they are served as images)');
+  });
+
+  it('uses the name the maker typed, trimmed', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ guessSeconds: 0 });
+    g.start();
+    const base = g.hand!.base[0];
+    const colors = g.hand!.colors.find((c) => colorCount(c) === meta(base).fieldColors)!;
+    const choice = { base, colors, emblem: g.hand!.emblem[0] };
+    g.make(g.makerId!, choice, defaultPlacements(loadFlag(base), loadFlag(choice.emblem)), '   The   Best Land  ');
+    assert.equal(g.made!.title, 'The Best Land');
+    assert.equal(g.viewFor(null).reveal, undefined, 'no name shown while guessing');
+  });
+
+  it('shows the gallery at the end even with the vote switched off', () => {
+    const s = setup(['Ana', 'Ben']);
+    s.g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0, bestFlagVote: false });
+    s.g.start();
+    playAll(s.g);
+    assert.equal(s.g.stage, 'end');
+    const v = s.g.viewFor(null);
+    assert.equal(v.gallery!.length, 2);
+    assert.ok(v.gallery!.every((x) => x.maker && x.parts && x.votes === undefined));
+    assert.equal(v.voteResult, null);
+  });
+
+  it('gives more votes with more flags, never more than the flags you can vote for', () => {
+    assert.equal(game(['Ana', 'Ben']).g.votesEach('id0'), 1); // 2 flags: 1 vote, and only 1 flag isn't yours
+    const { g, players } = game(['Ana', 'Ben', 'Cy'], 2); // 6 flags
+    assert.equal(g.votesEach(players[0].id), 2);
+    const big = game(['A', 'B', 'C', 'D', 'E', 'F'], 2); // 12 flags
+    assert.equal(big.g.votesEach(big.players[0].id), 3);
+  });
+
+  it('refuses votes for your own flag, unknown flags and too many flags', () => {
+    const { g, players } = game(['Ana', 'Ben', 'Cy'], 2);
+    const ana = players[0].id;
+    assert.throws(() => g.vote(ana, [shotsOf(g, ana)[0]]), GameError);
+    assert.throws(() => g.vote(ana, ['nope']), GameError);
+    assert.throws(() => g.vote(ana, others(g, ana).slice(0, 3)), GameError);
+    g.vote(ana, others(g, ana).slice(0, 2));
+    assert.deepEqual(g.viewFor(ana).vote!.yourVotes, others(g, ana).slice(0, 2));
+  });
+
+  it('scores +1 per vote and +3 for the winner, then shows makers and votes', () => {
+    const { g, players } = game(['Ana', 'Ben', 'Cy']);
+    const [ana, ben, cy] = players.map((p) => p.id);
+    const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
+    g.vote(ben, shotsOf(g, ana));
+    g.vote(cy, shotsOf(g, ana));
+    g.vote(ana, shotsOf(g, ben));
+    for (const id of [ana, ben, cy]) g.doneVoting(id);
+    assert.equal(g.stage, 'end');
+    const score = (id: string) => g.players.find((p) => p.id === id)!.score - before[id];
+    assert.equal(score(ana), 2 + 3);
+    assert.equal(score(ben), 1);
+    assert.equal(score(cy), 0);
+    const v = g.viewFor(null);
+    assert.deepEqual(v.voteResult, { winners: shotsOf(g, ana), winnerPoints: 3 });
+    const won = v.gallery!.find((x) => x.winner)!;
+    assert.equal(won.maker, 'Ana');
+    assert.equal(won.votes, 2);
+  });
+
+  it('splits the winner points between tied flags', () => {
+    const { g, players } = game(['Ana', 'Ben', 'Cy']);
+    const [ana, ben, cy] = players.map((p) => p.id);
+    const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
+    g.vote(ana, shotsOf(g, ben));
+    g.vote(ben, shotsOf(g, cy));
+    g.vote(cy, shotsOf(g, ana));
+    g.finish(); // host ends the vote
+    assert.equal(g.stage, 'end');
+    assert.equal(g.voteResult!.winners.length, 3);
+    assert.equal(g.voteResult!.winnerPoints, 1);
+    for (const id of [ana, ben, cy]) assert.equal(g.players.find((p) => p.id === id)!.score - before[id], 2);
+
+    const two = game(['Ana', 'Ben', 'Cy']);
+    const [a2, b2, c2] = two.players.map((p) => p.id);
+    two.g.vote(c2, shotsOf(two.g, a2));
+    two.g.vote(a2, shotsOf(two.g, b2));
+    two.g.finish();
+    assert.equal(two.g.voteResult!.winnerPoints, 1.5);
+  });
+
+  it('counts votes not yet finished when the timer runs out, and no winner if nobody voted', () => {
+    const { g, players, clock } = game(['Ana', 'Ben', 'Cy']);
+    g.vote(players[1].id, shotsOf(g, players[0].id));
+    clock.advance(10 * 60_000);
+    g.tick();
+    assert.equal(g.stage, 'end');
+    assert.deepEqual(g.voteResult!.winners, shotsOf(g, players[0].id));
+
+    const none = game(['Ana', 'Ben']);
+    none.g.finish();
+    assert.deepEqual(none.g.voteResult, { winners: [], winnerPoints: 0 });
+  });
+
+  it("doesn't wait for players who left, and play again clears the gallery", () => {
+    const { g, players } = game(['Ana', 'Ben', 'Cy']);
+    g.doneVoting(players[0].id);
+    g.doneVoting(players[1].id);
+    g.setConnected(players[2].id, false);
+    assert.equal(g.stage, 'end');
+    g.playAgain();
+    assert.equal(g.gallery.length, 0);
+  });
+});
+
+describe('reactions', () => {
+  it('only takes reaction emoji, at the right times, and not too fast', () => {
+    const { g, players, clock } = setup(['Ana', 'Ben']);
+    const ana = players[0].id;
+    assert.equal(g.react(ana, '👍'), null, 'not in the lobby');
+    g.updateSettings({ guessSeconds: 0 });
+    g.start();
+    makeFirst(g);
+    g.guess(players[1].id, picksFor(g));
+    assert.equal(g.stage, 'reveal');
+    assert.equal(g.react(ana, '💩'), null);
+    assert.equal(g.react(ana, '😂'), 'Ana');
+    assert.equal(g.react(ana, '😂'), null, 'too soon');
+    clock.advance(400);
+    assert.equal(g.react(ana, '🔥'), 'Ana');
+    assert.equal(g.react(null, '👏'), 'Host');
+    assert.equal(g.react('stranger', '👏'), null);
   });
 });

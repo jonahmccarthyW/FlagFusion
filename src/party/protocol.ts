@@ -2,7 +2,7 @@
 
 import type { Placement } from '../fusion';
 
-export type Stage = 'lobby' | 'making' | 'guessing' | 'reveal' | 'end';
+export type Stage = 'lobby' | 'making' | 'guessing' | 'reveal' | 'vote' | 'end';
 export type Difficulty = 'easy' | 'hard';
 export type Role = 'base' | 'colors' | 'emblem';
 export const ROLES: Role[] = ['base', 'colors', 'emblem'];
@@ -16,6 +16,17 @@ export const ROLE_NAME: Record<Role, string> = { base: 'Base', colors: 'Colours'
 export const STREAK_LENGTH = 3;
 export const STREAK_POINTS = 1;
 
+/**
+ * Best-flag vote (after the last round): everyone votes for the coolest-looking flags. A flag's
+ * maker gets VOTE_POINT per vote, and the winner WINNER_POINTS (split evenly if flags tie).
+ */
+export const VOTE_POINT = 1;
+export const WINNER_POINTS = 3;
+export const MAX_TITLE = 40; // a flag's funny name
+
+/** Emoji anyone can send during reveals, the vote and the final scores (same as the trivia quiz). */
+export const REACTIONS = ['👍', '😂', '😮', '🔥', '👏', '😢', '❤️', '🤯'];
+
 export interface Settings {
   // Each round = one turn as maker for every player. Easy rounds are played first, then hard.
   // Hard rounds give multiple-choice options that look like the real answers.
@@ -27,6 +38,7 @@ export interface Settings {
   orgs: boolean;
   sweetSpot: boolean; // optional mode: maker scores 2 per part some-but-not-all guessers got right (else 0)
   guessSeconds: number; // 0 = no timer
+  bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -38,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   orgs: false,
   sweetSpot: false,
   guessSeconds: 60,
+  bestFlagVote: true,
 };
 
 export interface FlagRef {
@@ -72,9 +85,37 @@ export interface RevealRow {
 }
 
 export interface RevealView {
+  title: string; // the flag's funny name
   answers: Record<Role, FlagRef>;
   rows: RevealRow[];
   makerPoints: number;
+}
+
+/** A flag made this game, for the gallery at the end. */
+export interface GalleryItem {
+  id: string;
+  title: string;
+  round: number;
+  img: string; // URL of its SVG on the party server
+  yours: boolean; // made by the player viewing it
+  maker?: string; // name; hidden during the vote
+  parts?: Record<Role, FlagRef>; // hidden during the vote
+  votes?: number; // after the vote
+  winner?: boolean;
+}
+
+export interface VoteView {
+  votesEach: number; // how many flags you can vote for
+  yourVotes: string[]; // gallery ids
+  done: boolean; // you pressed Done
+  doneCount: number;
+  voters: number; // connected players who have votes to give
+  millisLeft: number;
+}
+
+export interface VoteResult {
+  winners: string[]; // gallery ids with the most votes (several if tied, none if nobody voted)
+  winnerPoints: number; // each winner's share of WINNER_POINTS
 }
 
 export interface View {
@@ -98,6 +139,9 @@ export interface View {
   reveal?: RevealView;
   millisUntilNext?: number;
   flagCount: number; // flags in play with these settings
+  gallery?: GalleryItem[]; // vote and end
+  vote?: VoteView; // vote
+  voteResult?: VoteResult | null; // end (null: there was no vote)
 }
 
 // ---------------------------------------------------------------- browser -> server
@@ -112,10 +156,14 @@ export type ClientMsg =
   | { t: 'end' }
   | { t: 'again' }
   | { t: 'join'; code: string; name: string; token?: string; device?: string }
-  | { t: 'make'; base: string; colors: string; emblem: string; places: Placement[] } // one per emblem
+  | { t: 'make'; base: string; colors: string; emblem: string; places: Placement[]; title?: string } // one place per emblem
   | { t: 'guess'; picks?: Picks; typed?: Typed }
   | { t: 'draft'; picks?: Partial<Picks>; typed?: Partial<Typed> } // picks so far, used if time runs out
   | { t: 'next' }
+  | { t: 'vote'; ids: string[] } // the flags you're voting for so far
+  | { t: 'vote-done' }
+  | { t: 'end-vote' } // host
+  | { t: 'react'; emoji: string }
   | { t: 'leave' };
 
 // ---------------------------------------------------------------- server -> browser
@@ -124,4 +172,5 @@ export type ServerMsg =
   | { t: 'hosting'; code: string; token: string; joinUrl: string; qrSvg: string }
   | { t: 'joined'; code: string; id: string; token: string }
   | { t: 'state'; view: View }
+  | { t: 'reaction'; emoji: string; name: string; id: string | null } // id: who sent it (null: the host)
   | { t: 'error'; message: string; fatal?: boolean };

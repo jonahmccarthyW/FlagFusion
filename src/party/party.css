@@ -232,3 +232,91 @@ h1 span { color: var(--accent); }
 .guess-table td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
 .guess-table tr.me td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .maker-row td { color: var(--accent); }
+
+/* ------------------------------------------------------------ flag names */
+.flag-title { text-align: center; font-size: 19px; font-weight: 800; color: var(--accent); margin: -6px 0 12px; }
+.flag-title small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.name-pick h3 { color: var(--text); margin-bottom: 8px; }
+.name-pick h3 small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.name-row { display: flex; gap: 8px; }
+.name-row input {
+  flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 11px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--panel); color: inherit;
+}
+.reroll { width: 50px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); font-size: 24px; }
+.reroll:active { transform: rotate(40deg) scale(1.1); }
+
+/* ------------------------------------------------------------ gallery (vote + end) */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+#host .gallery { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+.g-card {
+  position: relative; display: grid; gap: 4px; align-content: start; padding: 8px; border-radius: 12px;
+  border: 2px solid var(--line); background: var(--panel); text-align: left; font: inherit; color: inherit;
+}
+.g-flag { width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; background: #fff; box-shadow: 0 4px 16px #0007; }
+.g-title { font-size: 14px; line-height: 1.25; }
+#host .g-title { font-size: 17px; }
+.g-maker, .g-votes { font-size: 12px; color: var(--muted); }
+.g-votes { color: var(--text); font-weight: 700; }
+.g-parts { display: flex; gap: 4px; }
+.g-parts img { width: 26px; aspect-ratio: 4 / 3; border-radius: 2px; }
+.g-check { display: none; position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #1a1405; font-weight: 900; place-items: center; font-size: 18px; box-shadow: 0 2px 8px #0008; }
+.g-card.voted { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.g-card.voted .g-check { display: grid; }
+.vote-grid .g-card.yours { opacity: 0.45; }
+.g-card.winner { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 30px color-mix(in srgb, var(--accent) 30%, transparent); }
+.g-card.winner .g-title { color: var(--accent); }
+.crown { position: absolute; top: -18px; right: -6px; font-size: 34px; z-index: 1; filter: drop-shadow(0 3px 5px #0009); }
+.g-save { justify-self: start; margin-top: 4px; font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+.g-save:hover { border-color: var(--accent); }
+/* The end: cards flip in one after another. */
+.gallery.revealed .g-card { animation: card-flip 0.6s cubic-bezier(0.2, 0.7, 0.3, 1.2) both; animation-delay: calc(var(--i) * 120ms); }
+@keyframes card-flip {
+  from { opacity: 0; transform: perspective(600px) rotateY(90deg); }
+  to { opacity: 1; transform: none; }
+}
+.vote-summary { font-size: 16px; line-height: 1.45; }
+#host .vote-summary { font-size: 22px; text-align: center; }
+.host-vote .host-bar { font-size: 26px; color: var(--text); font-weight: 800; }
+.vote-status { font-size: 20px; color: var(--muted); display: flex; gap: 16px; align-items: center; }
+.host-gallery { margin-top: 50px; }
+.host-gallery h2 { text-align: center; font-size: 32px; }
+.center-actions { justify-content: center; margin: 10px 0 20px; }
+
+/* ------------------------------------------------------------ emoji reactions (like the trivia quiz) */
+.react-tray {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: center; gap: 4px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(6px); border-top: 1px solid var(--line);
+}
+body.has-tray #player { padding-bottom: 90px; }
+button.reaction-choice { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; font-size: 1.45rem; line-height: 1; padding: 0; transition: transform 0.15s, background 0.15s; }
+button.reaction-choice:hover { background: var(--panel2); transform: scale(1.15); }
+button.reaction-choice.pop { animation: reaction-pop 0.3s ease; }
+@keyframes reaction-pop {
+  50% { transform: scale(1.4); }
+}
+/* Reactions floating up the screen. Never in the way of a tap. */
+.reaction-floats { position: fixed; left: 0; right: 0; bottom: 0; height: 70vh; z-index: 45; overflow: hidden; pointer-events: none; }
+.reaction-float {
+  position: absolute; bottom: -70px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  animation: reaction-rise 2.8s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.reaction-float-emoji { font-size: 2.6rem; line-height: 1; filter: drop-shadow(0 3px 6px #0008); }
+#host ~ .reaction-floats .reaction-float-emoji { font-size: 4rem; }
+.reaction-float-name {
+  max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px;
+  border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); color: #fff; font-size: 0.72rem; font-weight: 700;
+}
+@keyframes reaction-rise {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+  12% { opacity: 1; transform: translate(-50%, -70px) scale(1.15); }
+  30% { transform: translate(-50%, -22vh) scale(1) rotate(-6deg); }
+  60% { transform: translate(-50%, -42vh) rotate(6deg); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -62vh) rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaction-float { animation-duration: 1.6s; }
+  .gallery.revealed .g-card, button.reaction-choice.pop { animation: none; }
+}
