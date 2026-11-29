@@ -20,7 +20,7 @@ import vm from 'node:vm';
 import { normalizeColor } from './colors';
 import { roughBox, splitPath } from './pathdata';
 import type { Box, FlagData, FlagMeta, Group, Leaf } from '../src/types';
-import { emblemGroupsOf } from '../src/fusion';
+import { emblemGroupsOf, majorColors } from '../src/fusion';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SRC = path.join(ROOT, 'node_modules/flag-icons/flags/4x3');
@@ -772,7 +772,7 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   // Field colours with the emblems taken out (Japan -> just white). This is what a new colour scheme repaints.
   const allEmblems = new Set(emblemGroupsOf(groups, leaves, primary));
   const fieldPalette = paletteOf(leaves.filter((l) => !allEmblems.has(l.g)));
-  const fieldColors = fieldPalette.filter((p) => p.a >= 0.03).length;
+  const fieldColors = majorColors(fieldPalette).length; // same rule as a colours flag, on the field alone
 
   // Tiny thumbnails: 32px for spotting look-alike flags here, 16px stored for the game.
   const thumb = renderRGBA(wrap(defs, leaves.map((l) => l.m).join(''), 32), 32);

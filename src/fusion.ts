@@ -71,9 +71,27 @@ export function confusable(kind: FusionKind, role: 'a' | 'b', answer: FlagMeta, 
   return out;
 }
 
-/** Colours that cover a real part of the flag, biggest first. */
-export function majorColors(palette: PaletteEntry[]): PaletteEntry[] {
-  return palette.filter((p) => p.a >= 0.03);
+/** Shades closer than this are one colour (Ecuador's two yellows, a Union Jack red next to another red). */
+const SAME_SHADE = 60;
+/** A colour counts once it covers this much of the flag, in the field or in an emblem (China's stars do, Dominica's parrot doesn't). */
+const MAIN_SHARE = 0.02;
+
+/** A flag's colours: near-identical shades merged (areas added up), those covering a real part of the flag, biggest first. */
+export function majorColors(palette: PaletteEntry[]): (PaletteEntry & { shades: string[] })[] {
+  const merged: (PaletteEntry & { shades: string[] })[] = [];
+  for (const p of [...palette].sort((x, y) => y.a - x.a)) {
+    const same = merged.find((m) => colorDist(m.c, p.c) < SAME_SHADE);
+    if (same) {
+      same.a = Math.round((same.a + p.a) * 1000) / 1000;
+      same.shades.push(p.c);
+    } else merged.push({ c: p.c, a: p.a, shades: [p.c] });
+  }
+  return merged.filter((p) => p.a >= MAIN_SHARE).sort((x, y) => y.a - x.a);
+}
+
+/** Repaint map: every shade of each of `from`'s colours becomes the matching colour of `to` (cycling if `to` is shorter). */
+export function colorMap(from: ReturnType<typeof majorColors>, to: PaletteEntry[]): Map<string, string> {
+  return new Map(from.flatMap((p, i) => p.shades.map((sh): [string, string] => [sh, to[i % to.length].c])));
 }
 
 /** Can flag A (base) be fused with flag B (donor) this way? Uses only the summary data. */
@@ -140,7 +158,7 @@ export function fuseDetail(kind: FusionKind, A: FlagData, B: FlagData, width = W
   switch (kind) {
     case 'colors': {
       const ma = majorColors(A.palette), mb = majorColors(B.palette);
-      const recolor = recolorer(new Map(ma.map((p, i) => [p.c, mb[i].c])));
+      const recolor = recolorer(colorMap(ma, mb));
       const svg = svgDoc(recolor(A.defs), A.leaves.map((l) => recolor(l.m)).join(''), width, height);
       return { svg, base: flagSvg(A, width, height), box: [0, 0, W, H] };
     }
@@ -200,7 +218,7 @@ export function emblemsBox(F: FlagData): Box {
 }
 
 /** Base colours a new colour scheme repaints (falls back to the whole palette for old data). */
-export function baseColors(F: FlagData): PaletteEntry[] {
+export function baseColors(F: FlagData): ReturnType<typeof majorColors> {
   return majorColors(F.fieldPalette ?? F.palette);
 }
 
@@ -289,7 +307,7 @@ export function emblemTransform(F: FlagData, gi: number, p: Placement): string {
  */
 export function composeParty(base: FlagData, colors: FlagData, emblem: FlagData, places: Placement[], width = W, height = H): string {
   const ma = baseColors(base), mb = majorColors(colors.palette);
-  const recolor = mb.length ? recolorer(new Map(ma.map((c, i) => [c.c, mb[i % mb.length].c]))) : (s: string) => s;
+  const recolor = mb.length ? recolorer(colorMap(ma, mb)) : (s: string) => s;
   const gone = new Set(emblemGroups(base));
   const field = base.leaves.filter((l) => !gone.has(l.g)).map((l) => recolor(l.m)).join('');
   const em = emblemGroups(emblem)

@@ -3,7 +3,7 @@
 
 import { flagUrl, loadFlag } from './data';
 import { el, esc } from './dom';
-import { emblemGroups, H, majorColors, recolorer, W } from './fusion';
+import { colorMap as colorMapOf, emblemGroups, H, majorColors, recolorer, W } from './fusion';
 import { flagSet, type SetChoice, setAllowed } from './sets';
 import type { Box, FlagData, FlagMeta } from './types';
 
@@ -146,7 +146,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
     if (!state.base || !state.colors) return null;
     const ma = majorColors(state.base.palette), mb = majorColors(state.colors.palette);
     if (!ma.length || !mb.length) return null;
-    return new Map(ma.map((p, i) => [p.c, mb[i % mb.length].c]));
+    return colorMapOf(ma, mb);
   }
 
   function transformOf(l: Layer) {

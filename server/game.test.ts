@@ -33,6 +33,27 @@ function setup(names: string[], opts: { seed?: number } = {}) {
 const meta = (c: string) => index.find((m) => m.code === c)!;
 const colorCount = (c: string) => majorColors(meta(c).palette).length;
 
+describe('which colours count', () => {
+  const cols = (c: string) => majorColors(meta(c).palette).map((p) => p.c);
+  it('bold emblem colours count, like China and Vietnam stars', () => {
+    assert.equal(colorCount('cn'), 2);
+    assert.equal(colorCount('vn'), 2);
+  });
+  it('near-identical shades are one colour (Ecuador has one yellow)', () => {
+    const yellows = majorColors(meta('ec').palette).filter((p) => p.shades.includes('#ffe800') || p.shades.includes('#ffdd00'));
+    assert.equal(yellows.length, 1);
+    assert.ok(yellows[0].shades.includes('#ffe800') && yellows[0].shades.includes('#ffdd00'));
+  });
+  it('Brazil: blue counts as colours, not on the base', () => {
+    assert.equal(colorCount('br'), 3);
+    assert.equal(meta('br').fieldColors, 2);
+  });
+  it("Dominica: the red disc counts, the parrot's colours don't", () => {
+    assert.equal(colorCount('dm'), 5);
+    assert.ok(!cols('dm').includes('#804bff'));
+  });
+});
+
 /** Maker picks the first base and emblem, the first colours that match the base, default emblem spots. */
 function makeFirst(g: PartyGame) {
   const base = g.hand!.base[0];
