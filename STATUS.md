@@ -4,7 +4,11 @@ Last updated: 2026-11-29
 
 ## Current task: none in progress
 
-### Not committed yet
+### Latest
+- Emblem hint: no longer greys out the rest of the flag; just the black-and-yellow box (still visible on white flags like Nepal's).
+- Open question to the user: they said an emblem can't be dragged off the flag even with "Keep emblems on the flag" off. No limit was found in the code (only clipping at the flag border). Asked what exactly happens; no answer yet.
+
+### Committed (2e2fa92)
 - Continent toggles in the lobby (host and every player): `src/continents.ts` (every flag except the UN has one continent), `settings.continentsOff`, `PartyGame.setContinent`, 'continent' message, chips in `continentchips.ts`. Start now tries 10 deals and refuses with a clear message if the pool is too small. Tests: 52 pass. Party test passes.
 - Host lobby on a phone: the QR/join card no longer sticks over the settings (sticky only on wide screens), is smaller, and settings controls wrap instead of running off the screen (party.css, max-width 860px block).
 

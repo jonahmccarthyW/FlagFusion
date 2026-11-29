@@ -52,14 +52,13 @@ export function describeSpot(b: [number, number, number, number]): string {
 }
 
 /**
- * Marks where the emblem sits on its own flag: everything outside that box is dimmed, and the box
- * gets a black and yellow edge, so it shows up on any flag (white ones like Nepal's too).
+ * Marks where the emblem sits on its own flag with a box. Its black edge under the yellow dashes
+ * keeps it visible on any flag (white ones like Nepal's too); the rest of the flag stays as it is.
  */
 export function withEmblemSpot(svg: string, b: [number, number, number, number]): string {
   const [x, y, w, h] = b;
   const box =
     `<g class="hint-spot" pointer-events="none">` +
-    `<path d="M-50,-50H690V530H-50Z M${x},${y}v${h}h${w}v${-h}Z" fill="#000" fill-opacity="0.45" fill-rule="evenodd"/>` +
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width="8"/>` +
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#ffe14d" stroke-width="4" stroke-dasharray="14 8"/></g>`;
   return svg.replace(/<\/svg>\s*$/, `${box}</svg>`);
