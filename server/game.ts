@@ -199,6 +199,8 @@ export class PartyGame {
 
   /** Back to the lobby with the same players. */
   playAgain() {
+    if (this.stage === 'lobby') return; // someone else already pressed it
+    if (this.stage !== 'end') throw new GameError('The game is still going.');
     this.stage = 'lobby';
     this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
     this.clearTurn();

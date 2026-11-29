@@ -134,6 +134,13 @@ describe('turns and rounds', () => {
     assert.ok(['gb-sct', 'eu', 'pr'].every((c) => g.pool().some((m) => m.code === c)));
   });
 
+  it('only goes back to the lobby once the game has ended', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.start();
+    assert.throws(() => g.playAgain(), GameError);
+    assert.equal(g.stage, 'making');
+  });
+
   it("refuses a flag that isn't in the maker's hand", () => {
     const { g } = setup(['Ana', 'Ben']);
     g.start();

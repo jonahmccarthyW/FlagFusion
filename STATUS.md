@@ -18,10 +18,10 @@ Last updated: 2026-11-29
 
 ### Not yet done
 - The 21 swapped emblems have not been checked by eye in the game.
-- Pre-existing issues found in review, not fixed yet:
-  - `server/server.ts`: `decodeURIComponent(url.pathname)` throws on a malformed URL, which crashes the server.
-  - `server/server.ts`: `again` is accepted mid-game, so any player can reset the game.
-  - `src/party/player.ts`: after a server restart, "No game with that code" leaves the player on a dead screen instead of the join screen.
+- Fixed but not yet committed (found in review):
+  - A malformed URL crashed the server. It now gets a 400.
+  - "Play again" was accepted mid-game. `playAgain()` now only works once the game has ended (with a test).
+  - After a server restart, players were left on a dead screen. "No game with that code" is now a fatal error, so they get the join form back.
 
 ## Earlier in this project (done)
 - Marshall Islands colours corrected through overrides.

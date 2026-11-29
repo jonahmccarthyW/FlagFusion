@@ -145,7 +145,11 @@ async function handle(conn: Conn, msg: ClientMsg) {
     }
     case 'join': {
       const r = rooms.get(String(msg.code ?? '').toUpperCase().trim());
-      if (!r) throw new GameError('No game with that code. Check the code on the host screen.');
+      if (!r) {
+        // fatal, so a player rejoining a game that's gone (e.g. after a server restart) gets the join form back
+        send(conn.ws, { t: 'error', message: 'No game with that code. Check the code on the host screen.', fatal: true });
+        return;
+      }
       const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 100) : undefined);
       const p = r.game.join(String(msg.name ?? ''), str(msg.token), str(msg.device));
       r.conns.add(conn);
@@ -228,7 +232,14 @@ const TYPES: Record<string, string> = {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
-  let p = decodeURIComponent(url.pathname);
+  let p: string;
+  try {
+    p = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Bad request');
+    return;
+  }
   const join = p.match(/^\/j\/([A-Za-z]{4})\/?$/);
   if (join) {
     res.writeHead(302, { Location: `/party.html?room=${join[1].toUpperCase()}` });
