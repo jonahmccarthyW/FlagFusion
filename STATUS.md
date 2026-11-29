@@ -5,6 +5,16 @@ Last updated: 2026-11-29
 ## Current task: none in progress
 
 ### Latest
+- Emblem fixes (not committed yet). New `holes` override in `extract.ts`: pieces painted in the background colour become see-through holes (an SVG mask) in the pieces under them; pieces cut away completely are dropped. The flag itself looks the same. Every other override for that flag counts pieces after the holes are taken out.
+  - Holes: India (white inside the wheel), North Korea (red star is a hole in the white disc), Israel (insides of the Star of David), Norfolk Island (white details in the tree), Taiwan (blue ring: emblem is just the white sun).
+  - Separate parts: Macau stars vs lotus, Pacific Community star ring vs canoe.
+  - Wales: the red dragon body is now the emblem (the old override pointed at the wrong piece), so the base is just white/green.
+  - Second batch: Burundi (white disc is base, stars are the emblem), Turkey (red disc is a hole, star its own part), Mongolia (red bits are holes), Kazakhstan (sun and eagle separate; `mergeBoxes` replaced by `groups`), Saudi Arabia (green bits in the writing and sword are holes).
+  - Rwanda: the blue ring round the sun is split out of the disc (`replace`) and made a hole in the rays.
+  - Full extraction re-run; look-alike changes only involve these flags. Tests: 56 pass.
+- Build mode: emblems also snap to the flag's vertical and horizontal middle lines (each on its own); a "Snapping" checkbox under the flag turns all snapping off (remembered in localStorage `ff-build-snap`). Picking colours/base no longer jumps the page to the top (`refreshTab` keeps the page and list scroll). Not checked in a browser.
+  - Open: CEFTA's emblem carries a blue diamond (it's the cut in the "C", drawn in the background blue). User asked whether it should; not changed yet. A `holes` override `{cut:[3], from:[1,2]}` would fix it.
+- Comoros: crescent and the four stars are now separate emblem parts (override `"km": { "groups": [[5],[6,7,8,9]] }`); full extraction re-run, only `km` changed. Tests: 56 pass. Not committed yet.
 - Player header during the vote stage now says "Voting round" instead of "Round N+1/N" (`patch()` in `src/party/player.ts`).
 - American Samoa: the black outline under the eagle (leaf 3) was in the field, so the base showed a black bird shape. Override `"as": { "emblem": [3] }`; full extraction re-run. Only `as` changed in index.json (emblem box a bit bigger, it no longer counts as an emblem look-alike of io/dg/va/mx/nz/kn/gb-wls). Tests: 56 pass.
 - Half-points handicap. Host taps "½ points" by a player in the lobby list (`'half'` message, host only); `Player.half`, `pointShare()` halves all their points; ½ badge in lists and score bars. Tests: 56 pass.

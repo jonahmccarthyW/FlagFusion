@@ -168,3 +168,4 @@ button { font: inherit; cursor: pointer; }
 .layer-row.selected { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
 .layers h3 small { font-weight: 400; font-size: 12px; margin-left: 6px; }
 @media (max-width: 560px) { .summary { grid-template-columns: 1fr; } }
+.snap-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--text); white-space: nowrap; }

@@ -59,6 +59,7 @@ interface Overrides {
     recolor?: Record<string, string>; // fix wrong colours in the source SVG: { "#3b5aa3": "#003893" }
     replace?: [string, string][]; // exact text swaps in the source SVG, e.g. a cut-out circle -> a real crescent path
     name?: string; // the name players see, when flag-icons' name isn't the usual one
+    holes?: { cut: number[]; from: number[] }[]; // pieces "cut" become see-through holes in pieces "from" (indexes as before; every other override counts pieces after the holes are taken out)
     wikimediaEmblem?: boolean; // use the detailed emblem from sources/wikimedia/<code>.svg (see scripts/wikimedia.ts)
     noCanton?: boolean;
     cantonBox?: number[]; // exact canton box when the drawing spills past it
@@ -524,7 +525,8 @@ function piecesOf(src: string): { defs: string; rawLeaves: { m: string }[] } {
 
 function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   const src = sourceSvg(code, ov);
-  const { defs, rawLeaves } = piecesOf(src);
+  const { defs: srcDefs, rawLeaves } = piecesOf(src);
+  let defs = srcDefs;
 
   // Measure every leaf alone.
   const leaves: (Leaf & { area: number; color: string; mask: Mask | null })[] = [];
@@ -533,6 +535,26 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
     const { area, box, color, mask } = measure(wrap(defs, raw.m));
     if (!box) continue; // draws nothing at all (thin lines are kept: they matter in coats of arms)
     leaves.push({ m: raw.m, k: 'f', g: -1, c: false, b: box, area, color, mask });
+  }
+
+  // Hand fix: pieces painted in the background colour to look like gaps (India's white disc, the
+  // Star of David's insides) become real see-through holes, so they don't carry that colour onto
+  // another flag. The flag itself looks the same.
+  if (ov.holes?.length) {
+    const R = 'x="-640" y="-480" width="1920" height="1440"';
+    const black = (m: string) => m.replace(/\b(fill|stroke)="(?!none")[^"]*"/g, '$1="black"');
+    const cut = new Set(ov.holes.flatMap((h) => h.cut));
+    ov.holes.forEach((h, n) => {
+      const id = `${code}-hole${n}`;
+      defs += `<mask id="${id}" maskUnits="userSpaceOnUse" ${R}><rect ${R} fill="white"/>${h.cut.map((i) => black(leaves[i].m)).join('')}</mask>`;
+      for (const i of h.from) {
+        const m = `<g mask="url(#${id})">${leaves[i].m}</g>`;
+        const { area, box, color, mask } = measure(wrap(defs, m));
+        if (box) Object.assign(leaves[i], { m, b: box, area, color, mask });
+        else cut.add(i); // nothing left of it
+      }
+    });
+    for (let i = leaves.length - 1; i >= 0; i--) if (cut.has(i)) leaves.splice(i, 1);
   }
 
   // Classify field vs emblem.

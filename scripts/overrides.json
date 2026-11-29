@@ -58,7 +58,8 @@
   },
   "gb-wls": {
     "emblem": [
-      2
+      2,
+      3
     ],
     "note": "the red dragon body is the emblem (its box is big enough to look like field)"
   },
@@ -83,15 +84,74 @@
   },
   "mo": {
     "mergeEmblems": true,
-    "note": "lotus, bridge, water and stars are one emblem"
+    "note": "lotus, bridge and water are one emblem; the five stars are another",
+    "groups": [
+      [
+        1,
+        8,
+        9,
+        16,
+        17
+      ]
+    ]
   },
   "mn": {
     "mergeEmblems": true,
-    "note": "the Soyombo symbol is one emblem"
+    "note": "the Soyombo symbol is one emblem; its red bits are see-through",
+    "holes": [
+      {
+        "cut": [
+          3
+        ],
+        "from": [
+          2
+        ]
+      },
+      {
+        "cut": [
+          13,
+          14,
+          15
+        ],
+        "from": [
+          12
+        ]
+      }
+    ]
   },
   "pc": {
     "mergeEmblems": true,
-    "note": "canoe, waves and star ring are one emblem"
+    "note": "canoe and waves are one emblem; the star ring is another",
+    "groups": [
+      [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26
+      ]
+    ]
   },
   "un": {
     "mergeEmblems": true,
@@ -102,15 +162,52 @@
     "note": "the three diamonds are one emblem"
   },
   "kz": {
-    "mergeBoxes": [
+    "note": "the sun and the eagle are separate parts; the ornament strip is another",
+    "groups": [
       [
-        190,
-        95,
-        310,
-        280
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
+      ],
+      [
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
       ]
-    ],
-    "note": "sun and eagle are one part; the ornament strip is another"
+    ]
   },
   "mh": {
     "recolor": {
@@ -313,5 +410,259 @@
       3
     ],
     "note": "black outline under the eagle is part of the emblem, not the field"
+  },
+  "km": {
+    "groups": [
+      [
+        5
+      ],
+      [
+        6,
+        7,
+        8,
+        9
+      ]
+    ],
+    "note": "crescent and the four stars are separate parts"
+  },
+  "nf": {
+    "holes": [
+      {
+        "cut": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "from": [
+          3
+        ]
+      }
+    ],
+    "note": "the white details inside the tree are see-through"
+  },
+  "il": {
+    "holes": [
+      {
+        "cut": [
+          4,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "from": [
+          3,
+          5
+        ]
+      }
+    ],
+    "note": "the insides of the Star of David are see-through"
+  },
+  "tw": {
+    "holes": [
+      {
+        "cut": [
+          51
+        ],
+        "from": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50
+        ]
+      }
+    ],
+    "note": "the blue ring of the sun is see-through: the emblem is just the white sun"
+  },
+  "in": {
+    "holes": [
+      {
+        "cut": [
+          4
+        ],
+        "from": [
+          3
+        ]
+      }
+    ],
+    "note": "the white inside the wheel is see-through"
+  },
+  "kp": {
+    "holes": [
+      {
+        "cut": [
+          5
+        ],
+        "from": [
+          4
+        ]
+      }
+    ],
+    "note": "the red star is a see-through hole in the white disc"
+  },
+  "bi": {
+    "field": [
+      5
+    ],
+    "note": "the white disc is part of the base; only the three stars are the emblem"
+  },
+  "tr": {
+    "holes": [
+      {
+        "cut": [
+          2
+        ],
+        "from": [
+          1
+        ]
+      }
+    ],
+    "groups": [
+      [
+        2
+      ]
+    ],
+    "note": "the red disc is a hole that makes the crescent; the star is its own part (piece 2 once the hole is out)"
+  },
+  "sa": {
+    "holes": [
+      {
+        "cut": [
+          13,
+          25,
+          34,
+          35,
+          36
+        ],
+        "from": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33
+        ]
+      }
+    ],
+    "note": "the green bits in the writing and sword are see-through"
+  },
+  "rw": {
+    "replace": [
+      [
+        "<circle r=\"34.3\" fill=\"#e5be01\" stroke=\"#00a1de\" stroke-width=\"3.4\"/>",
+        "<circle r=\"34.3\" fill=\"none\" stroke=\"#00a1de\" stroke-width=\"3.4\"/><circle r=\"32.6\" fill=\"#e5be01\"/>"
+      ]
+    ],
+    "holes": [
+      {
+        "cut": [
+          7
+        ],
+        "from": [
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    ],
+    "note": "the blue ring round the sun is a see-through gap (split out of the disc, then made a hole in the rays)"
   }
 }

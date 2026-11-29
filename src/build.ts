@@ -57,7 +57,8 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
           <div class="canvas-wrap">
             <svg class="canvas" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"></svg>
           </div>
-          <p class="build-help">Drag emblems to move them. Drag the corner handle to resize. Delete key removes the selected one. Emblems snap back to their original spot when you get close.</p>
+          <p class="build-help">Drag emblems to move them. Drag the corner handle to resize. Delete key removes the selected one. Emblems snap to their original spot, the main emblem spot and the flag's middle lines when you get close.
+            <label class="snap-toggle"><input type="checkbox" class="snap"> Snapping</label></p>
           <div class="layers"></div>
         </div>
         <div class="build-right">
@@ -75,6 +76,15 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   const layersBox = screen.querySelector<HTMLElement>('.layers')!;
   const tabBody = screen.querySelector<HTMLElement>('.tab-body')!;
   const summary = screen.querySelector<HTMLElement>('.summary')!;
+  // Snapping on or off. Remembered between visits.
+  const SNAP_KEY = 'ff-build-snap';
+  let snapping = localStorage.getItem(SNAP_KEY) !== 'off';
+  const snapBox = screen.querySelector<HTMLInputElement>('.snap')!;
+  snapBox.checked = snapping;
+  snapBox.onchange = () => {
+    snapping = snapBox.checked;
+    localStorage.setItem(SNAP_KEY, snapping ? 'on' : 'off');
+  };
 
   const cleanup = () => {
     exitPresent();
@@ -369,7 +379,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
     if (drag.mode === 'move') {
       l.x = drag.x + px - drag.start[0];
       l.y = drag.y + py - drag.start[1];
-      // Snap to its original spot, or to the base flag's main emblem spot.
+      // Snap to its original spot, the base flag's main emblem spot, or the middle lines.
       const w = l.from[2] * l.s, h = l.from[3] * l.s;
       const cx = l.x + w / 2, cy = l.y + h / 2;
       const spots: [number, number][] = [[l.from[0] + l.from[2] / 2, l.from[1] + l.from[3] / 2]];
@@ -378,12 +388,14 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
         const b = base.groups[base.primary].b;
         spots.push([b[0] + b[2] / 2, b[1] + b[3] / 2]);
       }
-      for (const [sx, sy] of spots) {
-        if (Math.hypot(cx - sx, cy - sy) < SNAP) {
-          l.x = sx - w / 2;
-          l.y = sy - h / 2;
-          break;
-        }
+      const spot = snapping ? spots.find(([sx, sy]) => Math.hypot(cx - sx, cy - sy) < SNAP) : undefined;
+      if (spot) {
+        l.x = spot[0] - w / 2;
+        l.y = spot[1] - h / 2;
+      } else if (snapping) {
+        // The flag's vertical and horizontal middle lines, each on its own.
+        if (Math.abs(cx - W / 2) < SNAP) l.x = W / 2 - w / 2;
+        if (Math.abs(cy - H / 2) < SNAP) l.y = H / 2 - h / 2;
       }
     } else {
       const w = Math.max(MIN_W, drag.s * l.from[2] + (px - drag.start[0]));
@@ -468,6 +480,9 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
           : `<p class="muted">Click an emblem to add it at its original spot, or drag it onto the flag.</p>`;
     const counts = { country: 0, territory: 0, region: 0, org: 0 } as Record<string, number>;
     index.forEach((m) => (counts[flagSet(m.code)] = (counts[flagSet(m.code)] ?? 0) + 1));
+    // Rebuilding the panel would jump the page (and the list) back to the top: keep both where they were.
+    const pageY = window.scrollY;
+    const listY = tabBody.querySelector<HTMLElement>('.flag-grid')?.scrollTop ?? 0;
     tabBody.innerHTML = `${info}
       <div class="set-filter">
         <span class="muted">Show:</span>
@@ -491,6 +506,8 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
       fillGrid();
     };
     fillGrid();
+    tabBody.querySelector<HTMLElement>('.flag-grid')!.scrollTop = listY;
+    window.scrollTo({ top: pageY });
   }
 
   function fillGrid() {
