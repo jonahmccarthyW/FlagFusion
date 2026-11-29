@@ -664,5 +664,63 @@
       }
     ],
     "note": "the blue ring round the sun is a see-through gap (split out of the disc, then made a hole in the rays)"
+  },
+  "lb": {
+    "holes": [
+      {
+        "cut": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ],
+        "from": [
+          3
+        ]
+      }
+    ],
+    "note": "the white details in the cedar are see-through"
+  },
+  "ls": {
+    "holes": [
+      {
+        "cut": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+        ],
+        "from": [
+          3
+        ]
+      }
+    ],
+    "note": "the white marks along the bottom of the hat are see-through"
   }
 }

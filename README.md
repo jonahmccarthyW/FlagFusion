@@ -39,7 +39,7 @@ npm run party
 Builds the game and starts the party server on port 8080. On the laptop open http://localhost:8080/host. It shows a QR code and room code. Everyone joins on their phone (same Wi-Fi). If Windows asks, allow Node.js on private networks.
 
 - **Continents** (`src/continents.ts`): switch Africa, Asia, Europe, North America, South America, Oceania or Antarctica on or off. The host and every player can change these in the lobby. South America or Antarctica alone don't have enough flags, and Start says so.
-- **Half points** (handicap): in the lobby the host can tap **½ points** next to a player. Every point that player earns (guessing, first, streaks, sweet spot, votes, winner bonus) is halved, and a ½ shows next to their name for everyone.
+- **Half points** (handicap): the host can tap **½ points** next to a player, in the lobby or during the game (in the host's score list). From then on, every point that player earns (guessing, first, streaks, sweet spot, votes, winner bonus) is halved, and a ½ shows next to their name for everyone.
 - Host setting **Mirror, rotate and stretch emblems** (off by default): the maker gets ↔ Mirror, ⟲ ⟳ (15° steps), Wider, Taller and Straighten buttons for the selected emblem.
 - Host setting **Keep emblems on the flag** (off by default): makers can't drag or resize an emblem past the flag's edges.
 - The host picks easy and hard rounds (easy first), multiple choice or typing, extra flag sets (territories, regions, organisations), the guess timer, and sweet-spot scoring for the maker.
@@ -55,9 +55,13 @@ Builds the game and starts the party server on port 8080. On the laptop open htt
   - **✂️ 50/50**: after 4 misses in a row you also get this. Half the wrong names are crossed out, or in typing mode you see the first letter and the length.
   - Being ⚡ first on a part you had a hint for is worth +1 instead of +2. The waiting screen and the reveal show the hints you'll get next.
 - **Flag names**: each flag gets a funny name made from its countries (France + Japan → "The Grand Duchy of Frapan", `src/party/titles.ts`). The maker can tap 🎲 for another one or type their own. Guessers only see it after the reveal.
+- **Next** (after each reveal): it moves on once more than 20% of the players have tapped it (1 tap up to 4 players, 2 for 5 to 9, 3 for 10 to 12). The button shows the count, and the line above it says who makes the next flag (or that the vote or final scores come next).
+- **Flags made so far**: while someone makes a flag, the others can open a list of every flag made this game, with names, makers and parts.
 - **Coolest flag vote** (host setting, on by default): after the last round everyone votes for the best-looking flags. Voting for your own flag is a host setting, off by default. Makers aren't shown during the vote. With more flags you get more votes: 1 for every 4 flags, up to 3. Makers get +2 per vote and the winner gets +6. If flags tie for the most votes, there's a tie-break round: only the tied flags, 1 vote each, and the winner gets the whole +6 (tie-break votes don't give points). The tie-break lasts at least a minute and waits for everyone, even phones that went to sleep after the first round. If it's still a tie, the 6 points are split (3 each for two, 2 each for three).
 - **Gallery**: the end screen always shows every flag made, with its name, maker and parts, plus votes if there was a vote. The host can save each flag as a PNG, or all of them as one picture.
 - **Score chart** (`src/party/scorebars.ts`): scores as sliding bars, like the trivia quiz. Shown on the phones while a flag is being made and at the end, and on the host screen.
+- **Final scores**: Play again only works 2 seconds after they come up, so a tap meant for the vote doesn't start a new game.
+- **Chat** (`src/party/chat.ts`, like the trivia quiz): a chat button in the corner of every phone and the host screen, any time. The host's messages are marked HOST. The room keeps the last 100 messages for people who join later.
 - **Emoji reactions** (👍 😂 😮 🔥 👏 😢 ❤️ 🤯, as in the trivia quiz): phones get a row of emoji during reveals, the vote and the end. Each one floats up every screen with the sender's name.
 
 Code: `server/game.ts` (rules, tested by `npm test`), `server/server.ts` (rooms, WebSockets, static files), `src/party/` (host and phone pages). `scripts/partytest.ts` plays whole games against a running server.

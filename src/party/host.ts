@@ -3,6 +3,7 @@
 // At the end: the best-flag vote (if it's on), then every flag made, with buttons to save them.
 
 import './party.css';
+import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteSummary } from './gallery';
 import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, type Settings, STREAK_POINTS, SWEET_SPOT_POINTS, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
@@ -31,15 +32,20 @@ const socket = new PartySocket(
       render();
     } else if (msg.t === 'reaction') {
       floatReaction(msg, false);
+    } else if (msg.t === 'chat') {
+      chat.receive(msg);
     } else if (msg.t === 'error') {
       if (msg.fatal) {
         localStorage.removeItem(STORE);
+        chat.reset();
         socket.send({ t: 'host-create' });
       } else toast(msg.message);
     }
   },
   (ok) => document.body.classList.toggle('offline', !ok),
 );
+const chat = startChat(socket, (m) => m.host);
+chat.show(true);
 
 const set = (s: Partial<Settings>) => socket.send({ t: 'settings', settings: s });
 
@@ -218,7 +224,13 @@ function wire() {
   root.querySelector<HTMLButtonElement>('.end')?.addEventListener('click', () => {
     if (confirm('End the game now and show the final scores?')) socket.send({ t: 'end' });
   });
-  root.querySelector<HTMLButtonElement>('.again')?.addEventListener('click', () => socket.send({ t: 'again' }));
+  const again = root.querySelector<HTMLButtonElement>('.again');
+  if (again) {
+    // Not straight away: the final scores have only just come up.
+    again.disabled = true;
+    setTimeout(() => (again.disabled = false), (view?.millisUntilAgain ?? 0) + 300);
+    again.onclick = () => socket.send({ t: 'again' });
+  }
   root.querySelector<HTMLButtonElement>('.end-vote')?.addEventListener('click', () => {
     if (confirm('Finish voting now? Votes picked so far count.')) socket.send({ t: 'end-vote' });
   });
@@ -256,6 +268,14 @@ function voteClock(millis: number) {
   };
   tick();
   voteTimer = window.setInterval(tick, 250);
+}
+
+/** Reveal: who makes the next flag, and how many Next taps it's waiting for. */
+function nextLine(v: View): string {
+  const n = v.next;
+  if (!n) return '';
+  const what = n.then === 'vote' ? 'Next: the coolest flag vote.' : n.then === 'end' ? 'Next: the final scores.' : `Next up: ${n.maker} makes a flag${n.newRound ? ' (new round)' : ''}.`;
+  return `${what} ${n.pressed} of ${n.needed} tapped Next on their phones.`;
 }
 
 function update() {
@@ -325,7 +345,7 @@ function update() {
       v.stage === 'guessing'
         ? `${locked} of ${guessers.length} locked in`
         : v.stage === 'reveal'
-          ? `“${v.reveal?.title ?? ''}”. Anyone can tap Next on their phone.`
+          ? `“${v.reveal?.title ?? ''}”. ${nextLine(v)}`
           : 'Watch your phones!';
     root.querySelector<HTMLButtonElement>('.skip')!.disabled = v.stage === 'reveal';
   }
@@ -345,6 +365,7 @@ function update() {
       makerId: playing ? v.makerId : null,
       streaks: playing,
       onKick: playing ? (p) => confirm(`Remove ${p.name} from the game?`) && socket.send({ t: 'kick', id: p.id }) : undefined,
+      onHalf: playing ? (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) : undefined,
     });
   }
   const winner = root.querySelector('.winner');

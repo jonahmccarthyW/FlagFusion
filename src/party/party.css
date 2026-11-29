@@ -343,7 +343,7 @@ button.reaction-choice.pop { animation: reaction-pop 0.3s ease; }
 .bar-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: 4px; background: #4f8cff; transition: width 0.8s cubic-bezier(0.2, 0.7, 0.3, 1); }
 .bar-row.top .bar-fill { background: var(--accent); }
 .bar-value { flex: 0 0 auto; min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
-.bar-row .kick { flex: 0 0 auto; }
+.bar-row .kick, .bar-row .half-btn { flex: 0 0 auto; }
 .big-chart .bar-row { font-size: 18px; }
 .big-chart .bar-name { font-size: 18px; }
 #host .host-end .score-chart { text-align: left; margin-bottom: 10px; }
@@ -369,3 +369,101 @@ button.reaction-choice.pop { animation: reaction-pop 0.3s ease; }
 .half-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 6px; font-size: 12px; font-weight: 800; background: color-mix(in srgb, var(--bad) 25%, transparent); color: #ff9a9d; }
 .half-btn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 12px; color: var(--muted); }
 .half-btn.on { border-color: var(--bad); color: #ff9a9d; background: color-mix(in srgb, var(--bad) 18%, transparent); font-weight: 700; }
+
+/* ------------------------------------------------------------ waiting: the flags made so far */
+.made-flags { margin: 18px 0 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.made-flags summary { cursor: pointer; padding: 12px 14px; font-weight: 700; }
+.made-flags .gallery { margin: 0; padding: 0 12px 12px; }
+
+/* reveal: who makes the next flag, above the Next button */
+.next-up { margin: 18px 0 0; text-align: center; font-size: 16px; }
+.next-up b { color: var(--accent); }
+
+/* ------------------------------------------------------------ room chat (like the trivia quiz) */
+body.has-chat #player { padding-bottom: 90px; }
+body.has-chat.has-tray #player { padding-bottom: 150px; }
+body.has-chat #host { padding-bottom: 100px; }
+button.chat-toggle {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 48;
+  width: 56px; height: 56px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: var(--accent); color: #1a1405; box-shadow: 0 6px 18px #0009; transition: transform 0.15s ease;
+}
+/* Phones: above the row of reaction emoji when it's showing. */
+body.has-tray button.chat-toggle { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+button.chat-toggle:hover { transform: translateY(-1px); }
+.chat-toggle svg { width: 26px; height: 26px; fill: currentColor; }
+.chat-toggle.nudge { animation: chat-nudge 0.5s ease; }
+.chat-badge {
+  position: absolute; top: -2px; right: -2px; min-width: 22px; height: 22px; padding: 0 6px; border: 2px solid var(--bg);
+  border-radius: 11px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center;
+}
+@keyframes chat-nudge {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.15); }
+}
+/* Phones: the panel takes the whole visible screen, above the keyboard. */
+.chat-panel {
+  position: fixed; left: 0; right: 0; top: var(--chat-viewport-top, 0px); height: var(--chat-viewport-height, 100dvh); z-index: 55;
+  display: flex; flex-direction: column; background: var(--bg);
+}
+body.chat-open { overflow: hidden; }
+body.chat-open .chat-toggle, body.chat-open .react-tray { display: none; }
+.chat-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px 10px 16px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px)); background: var(--panel); border-bottom: 2px solid var(--accent);
+}
+.chat-title { margin: 0; font-size: 18px; }
+button.chat-close { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; }
+button.chat-close:hover { background: var(--panel2); }
+.chat-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.chat-scroller { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px 4px; }
+.chat-empty { margin: 24px 0; text-align: center; color: var(--muted); }
+.chat-messages { list-style: none; margin: 0; padding: 0; }
+.chat-message { display: flex; flex-direction: column; align-items: flex-start; margin: 10px 0 0; }
+.chat-message.grouped { margin-top: 3px; }
+.chat-message.mine { align-items: flex-end; }
+.chat-author { margin: 0 0 2px 10px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.chat-message.host .chat-author { color: var(--accent); }
+.chat-message.host .chat-author::after {
+  content: 'HOST'; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--accent); color: #1a1405; font-size: 10px; letter-spacing: 0.04em;
+}
+.chat-bubble {
+  max-width: 82%; padding: 7px 12px; border-radius: 16px 16px 16px 4px; background: var(--panel); border: 1px solid var(--line);
+  line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.chat-message.host .chat-bubble { border-color: var(--accent); }
+.chat-message.mine .chat-bubble { border-radius: 16px 16px 4px 16px; background: var(--accent); border-color: var(--accent); color: #1a1405; }
+.chat-time { display: inline-block; margin-left: 8px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.chat-message.mine .chat-time { color: #1a1405aa; }
+.chat-form {
+  display: flex; gap: 8px; padding: 8px 10px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--panel); border-top: 1px solid var(--line);
+}
+input.chat-input {
+  flex: 1; min-width: 0; border-radius: 22px; padding: 10px 16px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 16px; /* below 16px, iOS zooms the page when the field is focused */
+}
+button.chat-send { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent); color: #1a1405; }
+.chat-send svg { width: 20px; height: 20px; fill: currentColor; margin-left: 2px; }
+/* Wider screens (the host laptop): a floating window above the button, the game still visible. */
+@media (min-width: 700px) {
+  button.chat-toggle { right: 24px; bottom: 24px; }
+  body.has-tray button.chat-toggle { bottom: 84px; }
+  .chat-panel {
+    left: auto; right: 24px; top: auto; bottom: 92px; width: 370px; height: min(540px, calc(100vh - 120px));
+    border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 12px 40px #000a; animation: chat-rise 0.18s ease-out;
+  }
+  body.has-tray .chat-panel { bottom: 152px; }
+  body.chat-open { overflow: auto; }
+  body.chat-open .chat-toggle { display: grid; }
+  body.chat-open .react-tray { display: flex; }
+  .chat-header { padding-top: 10px; }
+  .chat-form { padding-bottom: 8px; }
+}
+@keyframes chat-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-toggle.nudge, .chat-panel { animation: none; }
+}

@@ -211,6 +211,7 @@ async function handle(conn: Conn, msg: ClientMsg) {
       r.conns.add(conn);
       Object.assign(conn, { room: r, host: true, playerId: null });
       send(conn.ws, await hostingMsg(r));
+      send(conn.ws, { t: 'chat', messages: r.game.chat, history: true });
       broadcast(r);
       return;
     }
@@ -226,6 +227,7 @@ async function handle(conn: Conn, msg: ClientMsg) {
       r.conns.add(conn);
       Object.assign(conn, { room: r, host: false, playerId: p.id });
       send(conn.ws, { t: 'joined', code: r.game.code, id: p.id, token: p.token });
+      send(conn.ws, { t: 'chat', messages: r.game.chat, history: true });
       broadcast(r);
       return;
     }
@@ -298,6 +300,12 @@ async function handle(conn: Conn, msg: ClientMsg) {
       if (name === null) return; // dropped quietly: too fast, or not a time for reactions
       for (const c of room.conns) send(c.ws, { t: 'reaction', emoji: String(msg.emoji), name, id: conn.host ? null : conn.playerId });
       return; // nothing in the game changed
+    }
+    case 'chat': {
+      if (!room || (!conn.host && !conn.playerId)) throw new GameError('Join a game first.');
+      const m = room.game.say(conn.host ? null : conn.playerId, msg.text);
+      for (const c of room.conns) send(c.ws, { t: 'chat', messages: [m] });
+      return; // the game screens don't change
     }
     case 'leave': {
       const id = needPlayer();

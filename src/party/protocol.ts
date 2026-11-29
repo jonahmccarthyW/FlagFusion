@@ -41,6 +41,7 @@ export const HINT_FIRST_POINT = 1;
 export const VOTE_POINT = 2;
 export const WINNER_POINTS = 6;
 export const MAX_TITLE = 40; // a flag's funny name
+export const MAX_CHAT = 200; // a chat message
 
 /** Emoji anyone can send during reveals, the vote and the final scores (same as the trivia quiz). */
 export const REACTIONS = ['👍', '😂', '😮', '🔥', '👏', '😢', '❤️', '🤯'];
@@ -164,6 +165,27 @@ export interface VoteResult {
   tieBreak?: boolean; // decided by a tie-break round
 }
 
+/** The reveal's Next button: it takes more than 20% of the players tapping it to move on. */
+export interface NextView {
+  pressed: number; // players who have tapped Next
+  needed: number; // taps it takes
+  youPressed: boolean;
+  makerId: string | null; // who makes the next flag (null: no more flags)
+  maker: string | null; // their name
+  newRound: boolean; // the next flag starts a new round
+  then: 'make' | 'vote' | 'end'; // what Next leads to
+}
+
+/** A line in the room chat (like the trivia quiz). */
+export interface ChatMessage {
+  id: number; // counts up
+  from: string | null; // player id, null for the host
+  name: string;
+  host: boolean;
+  text: string;
+  at: number; // when it was sent (ms)
+}
+
 export interface View {
   code: string;
   stage: Stage;
@@ -186,9 +208,11 @@ export interface View {
   hintsComing?: HintComing[]; // yours, for the next flag you guess
   reveal?: RevealView;
   millisUntilNext?: number;
+  next?: NextView; // reveal
+  millisUntilAgain?: number; // end: Play again works after this (so a tap meant for the vote doesn't hit it)
   flagCount: number; // flags in play with these settings
   continentCounts?: Record<Continent, number>; // lobby: flags each continent adds (with the other settings)
-  gallery?: GalleryItem[]; // vote and end
+  gallery?: GalleryItem[]; // vote and end; also while someone makes a flag (the flags made so far, for the others)
   vote?: VoteView; // vote
   voteResult?: VoteResult | null; // end (null: there was no vote)
 }
@@ -215,6 +239,7 @@ export type ClientMsg =
   | { t: 'vote-done' }
   | { t: 'end-vote' } // host
   | { t: 'react'; emoji: string }
+  | { t: 'chat'; text: string } // host or any player, any time
   | { t: 'leave' };
 
 // ---------------------------------------------------------------- server -> browser
@@ -224,4 +249,5 @@ export type ServerMsg =
   | { t: 'joined'; code: string; id: string; token: string }
   | { t: 'state'; view: View }
   | { t: 'reaction'; emoji: string; name: string; id: string | null } // id: who sent it (null: the host)
+  | { t: 'chat'; messages: ChatMessage[]; history?: boolean } // history: the log so far, sent on joining (not new)
   | { t: 'error'; message: string; fatal?: boolean };

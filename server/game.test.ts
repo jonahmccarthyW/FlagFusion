@@ -7,7 +7,7 @@ import { composeParty, defaultPlacements, majorColors } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { FIRST_PART_POINT as F, GUESS_POINT as G, HINT_FIRST_POINT as HF, ROLES, type Role, STREAK_POINTS as S, SWEET_SPOT_POINTS as SW, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
-import { GameError, PartyGame, scrubIds } from './game';
+import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, scrubIds } from './game';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const index: FlagMeta[] = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/index.json'), 'utf8'));
@@ -25,7 +25,7 @@ function setup(names: string[], opts: { seed?: number } = {}) {
   let t = 1000;
   const clock = { now: () => t, advance: (ms: number) => (t += ms) };
   let n = 0;
-  const g = new PartyGame('ABCD', { index, loadFlag, rand: seeded(opts.seed ?? 7), now: clock.now, revealHoldMs: 0, makeId: () => `id${n++}` });
+  const g = new PartyGame('ABCD', { index, loadFlag, rand: seeded(opts.seed ?? 7), now: clock.now, revealHoldMs: 0, endHoldMs: 0, makeId: () => `id${n++}` });
   const players = names.map((nm) => g.join(nm));
   return { g, players, clock };
 }
@@ -1002,5 +1002,145 @@ describe('half points handicap (host)', () => {
     g.doneVoting(cy);
     assert.equal(g.stage, 'end');
     assert.equal(g.players.find((p) => p.id === ana)!.score - before, (2 * V + W) / 2);
+  });
+});
+
+describe('Next on the reveal', () => {
+  /** Plays one flag up to its reveal. */
+  const toReveal = (g: PartyGame) => {
+    makeFirst(g);
+    for (const p of g.players) if (p.id !== g.makerId) g.guess(p.id, picksFor(g));
+    assert.equal(g.stage, 'reveal');
+  };
+
+  it('takes more than 20% of the players here', () => {
+    assert.deepEqual([1, 2, 4, 5, 9, 10, 12].map(nextNeeded), [1, 1, 1, 2, 2, 3, 3]);
+  });
+
+  it('waits for 2 taps with 5 players, and says who makes next', () => {
+    const { g, players } = setup(['Ana', 'Ben', 'Cy', 'Dee', 'Eve']);
+    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.start();
+    toReveal(g);
+    const maker = g.makerId;
+    const v = g.viewFor(players[1].id).next!;
+    assert.equal(v.needed, 2);
+    assert.equal(v.pressed, 0);
+    assert.equal(v.then, 'make');
+    const upNext = v.makerId;
+    assert.ok(upNext && upNext !== maker);
+    g.next(players[1].id);
+    g.next(players[1].id); // the same player twice still counts once
+    assert.equal(g.stage, 'reveal');
+    assert.equal(g.viewFor(players[1].id).next!.youPressed, true);
+    assert.equal(g.viewFor(players[2].id).next!.youPressed, false);
+    assert.equal(g.viewFor(null).next!.pressed, 1);
+    g.next(players[2].id);
+    assert.equal(g.stage, 'making');
+    assert.equal(g.makerId, upNext);
+  });
+
+  it('moves on when someone leaves and fewer taps are needed', () => {
+    const { g, players } = setup(['Ana', 'Ben', 'Cy', 'Dee', 'Eve']);
+    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.start();
+    toReveal(g);
+    g.next(players[0].id);
+    assert.equal(g.stage, 'reveal');
+    g.setConnected(players[4].id, false); // 4 here: 1 tap is enough
+    assert.equal(g.stage, 'making');
+  });
+
+  it('lets the host move on at once', () => {
+    const { g } = setup(['Ana', 'Ben', 'Cy', 'Dee', 'Eve']);
+    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.start();
+    toReveal(g);
+    g.next(null);
+    assert.equal(g.stage, 'making');
+  });
+
+  it('says when Next leads to a new round, the vote or the end', () => {
+    const { g, players } = setup(['Ana', 'Ben']);
+    g.updateSettings({ easyRounds: 2, hardRounds: 0, guessSeconds: 0, bestFlagVote: true });
+    g.start();
+    const seen: string[] = [];
+    while (g.stage !== 'vote') {
+      toReveal(g);
+      const n = g.viewFor(players[0].id).next!;
+      seen.push(n.then === 'make' ? `${n.newRound ? 'new ' : ''}${n.makerId === players[0].id ? 'Ana' : 'Ben'}` : n.then);
+      g.next(players[0].id);
+    }
+    assert.deepEqual(seen, ['Ben', 'new Ana', 'Ben', 'vote']);
+  });
+});
+
+describe('play again after the final scores', () => {
+  it("doesn't work for the first 2 seconds", () => {
+    let t = 1000;
+    const g = new PartyGame('ABCD', { index, loadFlag, rand: seeded(7), now: () => t, revealHoldMs: 0 });
+    g.join('Ana');
+    g.join('Ben');
+    g.start();
+    g.finish();
+    assert.equal(g.stage, 'end');
+    assert.equal(g.viewFor(null).millisUntilAgain, 2000);
+    g.playAgain();
+    assert.equal(g.stage, 'end');
+    t += 2000;
+    g.playAgain();
+    assert.equal(g.stage, 'lobby');
+  });
+});
+
+describe('chat', () => {
+  it('keeps messages from players and the host, tidied up', () => {
+    const { g, players, clock } = setup(['Ana', 'Ben']);
+    const m = g.say(players[0].id, '  hello \n  there  ');
+    assert.deepEqual(m, { id: 1, from: players[0].id, name: 'Ana', host: false, text: 'hello there', at: clock.now() });
+    const h = g.say(null, 'hi all');
+    assert.equal(h.host, true);
+    assert.equal(h.name, 'Host');
+    assert.equal(g.chat.length, 2);
+    assert.equal(g.say(players[1].id, 'x'.repeat(500)).text.length, 200);
+  });
+
+  it('refuses empty messages, strangers and messages too close together', () => {
+    const { g, players, clock } = setup(['Ana', 'Ben']);
+    assert.throws(() => g.say(players[0].id, '   '), GameError);
+    assert.throws(() => g.say('nobody', 'hi'), GameError);
+    g.say(players[0].id, 'one');
+    assert.throws(() => g.say(players[0].id, 'two'), GameError);
+    clock.advance(CHAT_GAP_MS);
+    g.say(players[0].id, 'two');
+  });
+
+  it(`keeps the last ${CHAT_KEEP} messages`, () => {
+    const { g, players, clock } = setup(['Ana']);
+    for (let i = 0; i < CHAT_KEEP + 5; i++) {
+      g.say(players[0].id, `m${i}`);
+      clock.advance(CHAT_GAP_MS);
+    }
+    assert.equal(g.chat.length, CHAT_KEEP);
+    assert.equal(g.chat[0].text, 'm5');
+  });
+});
+
+describe('flags made so far (while waiting)', () => {
+  it("shows the others every flag made, with maker and parts, but not the maker's screen", () => {
+    const { g, players } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.start();
+    assert.deepEqual(g.viewFor(players.find((p) => p.id !== g.makerId)!.id).gallery, []);
+    const choice = makeFirst(g);
+    const first = g.makerId!;
+    for (const p of g.players) if (p.id !== g.makerId) g.guess(p.id, picksFor(g));
+    g.next(null);
+    const waiting = g.players.find((p) => p.id !== g.makerId)!.id;
+    const list = g.viewFor(waiting).gallery!;
+    assert.equal(list.length, 1);
+    assert.equal(list[0].maker, players.find((p) => p.id === first)!.name);
+    assert.equal(list[0].parts!.base.code, choice.base);
+    assert.equal(g.viewFor(g.makerId).gallery, undefined);
   });
 });

@@ -15,6 +15,7 @@ interface Row {
   bar: HTMLElement;
   value: HTMLElement;
   kick: HTMLButtonElement | null;
+  half: HTMLButtonElement | null;
 }
 
 export interface BarOptions {
@@ -22,6 +23,7 @@ export interface BarOptions {
   makerId?: string | null; // marked as making
   streaks?: boolean; // show 🔥 badges
   onKick?: (p: PlayerView) => void; // host only: remove button per player
+  onHalf?: (p: PlayerView) => void; // host only: half-points button per player
 }
 
 const charts = new WeakMap<HTMLElement, Map<string, Row>>();
@@ -49,6 +51,12 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
       const node = document.createElement('div');
       node.className = 'bar-row';
       node.innerHTML = `<span class="bar-place"></span><span class="bar-name"></span><span class="bar-track"><span class="bar-fill"></span></span><b class="bar-value"></b>`;
+      const half = opts.onHalf ? document.createElement('button') : null;
+      if (half) {
+        half.className = 'half-btn';
+        half.textContent = '½ points';
+        node.append(half);
+      }
       const kick = opts.onKick ? document.createElement('button') : null;
       if (kick) {
         kick.className = 'kick';
@@ -64,6 +72,7 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
         bar: node.querySelector('.bar-fill')!,
         value: node.querySelector('.bar-value')!,
         kick,
+        half,
       };
       rows!.set(p.id, row);
     }
@@ -80,5 +89,10 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
     // Next frame, so a new bar grows from nothing instead of appearing full.
     requestAnimationFrame(() => (r.bar.style.width = `${(p.score / high) * 100}%`));
     if (r.kick) r.kick.onclick = () => opts.onKick?.(p);
+    if (r.half) {
+      r.half.classList.toggle('on', p.half);
+      r.half.title = p.half ? 'Back to full points' : 'Give half points from now on (handicap)';
+      r.half.onclick = () => opts.onHalf?.(p);
+    }
   });
 }

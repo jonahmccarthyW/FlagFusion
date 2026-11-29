@@ -118,6 +118,10 @@ async function main() {
   // reactions: everyone sees them
   phones[0].send({ t: 'react', emoji: '🔥' });
   await until('reaction', () => phones[2].msgs.some((m) => m.t === 'reaction' && m.emoji === '🔥' && m.name === 'Ana'));
+  // chat: everyone, the host too, gets it
+  phones[0].send({ t: 'chat', text: 'nice flag' });
+  const said = (c: { msgs: ServerMsg[] }) => c.msgs.some((m) => m.t === 'chat' && m.messages.some((x) => x.text === 'nice flag' && x.name === 'Ana'));
+  await until('chat', () => said(phones[2]) && said(host));
 
   // coolest-flag vote: everyone votes for flags that aren't theirs, then Done
   const gallery = host.view!.gallery!;
@@ -159,6 +163,7 @@ async function main() {
   await until('back', () => host.view!.players.find((p) => p.name === 'Ana')!.connected === true);
   console.log('reconnect ok, players still', host.view!.players.length);
 
+  await sleep(2100); // Play again only works 2 s after the final scores come up
   host.send({ t: 'again' });
   await until('lobby', () => host.view?.stage === 'lobby');
   console.log('play again ok; errors seen:', [...host.errors, ...phones.flatMap((p) => p.errors)].filter((e) => !e.includes('colours')));

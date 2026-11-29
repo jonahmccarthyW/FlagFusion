@@ -8,6 +8,7 @@ import './party.css';
 import { loadFlag } from '../data';
 import { composeParty, defaultPlacements, emblemGroups, emblemTransform, keepOnFlag, onFlag, type Placement } from '../fusion';
 import type { FlagData } from '../types';
+import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, voteSummary } from './gallery';
 import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
@@ -50,6 +51,8 @@ const socket = new PartySocket(
   },
 );
 const showTray = reactionTray(socket);
+const chat = startChat(socket, (m) => !!me && m.from === me.id);
+chat.show(false);
 
 function onMessage(msg: ServerMsg) {
   if (msg.t === 'joined') {
@@ -63,6 +66,8 @@ function onMessage(msg: ServerMsg) {
     render();
   } else if (msg.t === 'reaction') {
     if (me) floatReaction(msg, msg.id === me.id);
+  } else if (msg.t === 'chat') {
+    if (me) chat.receive(msg);
   } else if (msg.t === 'error') {
     stopJoining();
     if (msg.fatal) {
@@ -70,12 +75,14 @@ function onMessage(msg: ServerMsg) {
       me = null;
       view = null;
       screenKey = '';
+      chat.reset();
       showJoin(msg.message);
       return;
     }
     // A saved token for a game that's gone: forget it and show the join form.
     if (!me && localStorage.getItem(tokenKey(code))) {
       localStorage.removeItem(tokenKey(code));
+      chat.reset();
       showJoin(msg.message);
       return;
     }
@@ -92,6 +99,7 @@ function onMessage(msg: ServerMsg) {
 function showJoin(error = '') {
   screenKey = 'join';
   showTray(false);
+  chat.show(false);
   root.innerHTML = `
     <div class="join">
       <h1>Flag <span>Fusion</span> Party</h1>
@@ -162,6 +170,7 @@ function render() {
     window.scrollTo(0, 0);
   }
   showTray(v.stage === 'reveal' || v.stage === 'vote' || v.stage === 'end');
+  chat.show(true);
   patch();
 }
 
@@ -199,6 +208,7 @@ function patch() {
     scoreBars(box, v.players, { me: me!.id, makerId: v.stage === 'making' ? v.makerId : null, streaks: v.stage !== 'end' }),
   );
   if (v.vote) set('.vote-progress', `${v.vote.doneCount} of ${v.vote.voters} done voting`);
+  patchNext(v);
   const how = root.querySelector('.how-to');
   if (how) how.innerHTML = howToPlay(v);
   startTimer();
@@ -280,11 +290,13 @@ function leave() {
   localStorage.removeItem(tokenKey(code));
   me = null;
   view = null;
+  chat.reset();
   showJoin();
 }
 
 function waitScreen(body: HTMLElement) {
   const maker = view!.players.find((p) => p.id === view!.makerId);
+  const made = [...(view!.gallery ?? [])].reverse(); // newest first
   body.innerHTML = `
     <div class="center-msg">
       <div class="spinner"></div>
@@ -292,6 +304,14 @@ function waitScreen(body: HTMLElement) {
       <p class="muted">Get ready to guess the base, colours and emblem.</p>
       ${view!.hintsComing ? `<p class="hints-coming">💡 Your hints for this flag: ${comingText(view!.hintsComing)}</p>` : ''}
     </div>
+    ${
+      made.length
+        ? `<details class="made-flags">
+      <summary>🖼️ Browse the flags made so far (${made.length})</summary>
+      <div class="gallery">${made.map((g, i) => galleryCard(g, i)).join('')}</div>
+    </details>`
+        : ''
+    }
     <h3>Scores</h3>
     <div class="score-chart"></div>`;
 }
@@ -755,15 +775,46 @@ function revealScreen(body: HTMLElement) {
     </table>
     <h3>Scores</h3>
     <ol class="scoreboard"></ol>
+    <p class="next-up"></p>
     <button class="big next">Next</button>`;
 
   const next = body.querySelector<HTMLButtonElement>('.next')!;
-  next.disabled = true;
-  setTimeout(() => (next.disabled = false), (v.millisUntilNext ?? 0) + 300);
+  nextHoldOver = false;
+  const turn = v.turn;
+  setTimeout(() => {
+    if (view?.turn !== turn) return;
+    nextHoldOver = true;
+    patch();
+  }, (v.millisUntilNext ?? 0) + 300);
   next.onclick = () => {
     next.disabled = true;
     socket.send({ t: 'next' });
   };
+}
+
+let nextHoldOver = false; // the reveal has been up long enough for Next to work
+
+/** Who makes the next flag (beside the Next button), and how many taps Next still needs. */
+function patchNext(v: View) {
+  const n = v.next;
+  const btn = root.querySelector<HTMLButtonElement>('.next');
+  const info = root.querySelector<HTMLElement>('.next-up');
+  if (!n || !btn || !info) return;
+  info.innerHTML =
+    n.then === 'vote'
+      ? 'Next: vote for the coolest flag'
+      : n.then === 'end'
+        ? 'Next: the final scores'
+        : n.makerId === me!.id
+          ? `Next up: <b>you</b> make the flag!${n.newRound ? ' <small class="muted">(new round)</small>' : ''}`
+          : `Next up: <b>${esc(n.maker ?? '')}</b> makes the flag${n.newRound ? ' <small class="muted">(new round)</small>' : ''}`;
+  const more = Math.max(0, n.needed - n.pressed);
+  btn.disabled = !nextHoldOver || n.youPressed;
+  btn.textContent = n.youPressed
+    ? `Waiting for ${more} more to tap Next…`
+    : n.needed > 1
+      ? `Next (${n.pressed}/${n.needed})`
+      : 'Next';
 }
 
 // ---------------------------------------------------------------- coolest-flag vote
@@ -841,7 +892,11 @@ function endScreen(body: HTMLElement) {
     <div class="gallery revealed">${galleryOrder(view!.gallery).map((g, i) => galleryCard(g, i)).join('')}</div>`
         : ''
     }`;
-  body.querySelector<HTMLButtonElement>('.again')!.onclick = () => socket.send({ t: 'again' });
+  // Not straight away: a tap meant for the vote shouldn't start a new game.
+  const again = body.querySelector<HTMLButtonElement>('.again')!;
+  again.disabled = true;
+  setTimeout(() => (again.disabled = false), (view!.millisUntilAgain ?? 0) + 300);
+  again.onclick = () => socket.send({ t: 'again' });
 }
 
 /** My current streak for a part, as a small 🔥 badge (2+ in a row). */
