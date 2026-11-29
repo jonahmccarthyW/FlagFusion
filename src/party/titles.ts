@@ -85,6 +85,33 @@ export function blend(a: string, b: string, rand: () => number = Math.random): s
   return word[0].toUpperCase() + word.slice(1);
 }
 
+// Words a country name starts with that can go in front of the mix: Saint Lucia -> "Saint Frapan".
+const LEADING = ['Saint', 'New', 'North', 'South', 'East', 'West', 'Central', 'Equatorial', 'United', 'Great', 'Northern', 'Western'];
+
+/**
+ * Uses the third country too: its leading word ("Saint", "New"...), its "and ..." ending
+ * ("Trinidad and Tobago" -> "Frapan and Tobago"), its "Islands", or else a three-way mix
+ * (France + Japan + Peru -> "Frajaru").
+ */
+function withThird(x: string, a: string, b: string, c: string, rand: () => number): string {
+  const clean = c.replace(/\(.*?\)/g, '').trim();
+  const first = clean.split(/\s+/)[0];
+  if (LEADING.includes(first) && clean.split(/\s+/).length > 1) return `${first} ${x}`;
+  const and = clean.match(/ and (.+)$/);
+  if (and) return `${x} and ${and[1]}`;
+  if (/ Islands?$/.test(clean)) return `${x} Islands`;
+  // Three-way: start of the first, first syllable of the second, end of the third.
+  const [ka, kb, kc] = [a, b, c].map(keyWord);
+  if (new Set([ka, kb, kc].map((w) => w.toLowerCase())).size < 3) return x;
+  let mid = head(kb, 1).toLowerCase();
+  let end = tail(kc, rand() < 0.5 ? 2 : 1);
+  let start = head(ka, 1);
+  if (start.slice(-1).toLowerCase() === mid[0]) mid = mid.slice(1);
+  if (mid.slice(-1) === end[0]) end = end.slice(1);
+  const word = start + mid + end;
+  return word[0].toUpperCase() + word.slice(1);
+}
+
 /** A funny name from the country names of the parts (base, colours, emblem). */
 export function funnyTitle(countries: string[], rand: () => number = Math.random): string {
   const names = [...new Set(countries.filter(Boolean))];
@@ -95,6 +122,9 @@ export function funnyTitle(countries: string[], rand: () => number = Math.random
     const a = pick(names);
     const b = pick(names.filter((n) => n !== a));
     x = blend(a, b, rand);
+    // About a third of the time, the third country joins in.
+    const c = names.find((n) => n !== a && n !== b);
+    if (c && rand() < 0.35) return cleanTitle(withThird(x, a, b, c, rand));
   }
   let template = rand() < 0.5 ? '{X}' : pick(PLAIN);
   // "Frapanstan" yes, "Swedenia" no: endings only go on names that end in a consonant.

@@ -223,6 +223,7 @@ export class PartyGame {
       bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
       voteOwnFlag: b(s.voteOwnFlag, c.voteOwnFlag),
       emblemsOnFlag: b(s.emblemsOnFlag, c.emblemsOnFlag),
+      emblemTransforms: b(s.emblemTransforms, c.emblemTransforms),
       continentsOff: Array.isArray(s.continentsOff) ? CONTINENTS.filter((k) => s.continentsOff!.includes(k)) : c.continentsOff,
     };
     if (next.continentsOff.length === CONTINENTS.length) next.continentsOff = c.continentsOff;
@@ -452,9 +453,16 @@ export class PartyGame {
     if (!Array.isArray(places) || places.length !== n) throw new GameError('Place every emblem.');
     for (const p of places)
       if (!ok(p?.x, -W, 2 * W) || !ok(p?.y, -H, 2 * H) || !ok(p?.s, 0.02, 20)) throw new GameError('That emblem position is off the flag.');
-    if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, places[k])))
+    // Mirror / rotate / stretch: only with the host setting on.
+    const turned = places.map((p): Placement => {
+      const r = p.r ?? 0, f = p.f ?? false, a = p.a ?? 1;
+      if (!ok(r, -720, 720) || typeof f !== 'boolean' || !ok(a, 0.2, 5)) throw new GameError('That emblem position is off the flag.');
+      if (!this.settings.emblemTransforms && (r !== 0 || f || a !== 1)) throw new GameError('Mirroring, rotating and stretching emblems is switched off.');
+      return r || f || a !== 1 ? { x: p.x, y: p.y, s: p.s, r, f, a } : { x: p.x, y: p.y, s: p.s };
+    });
+    if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, turned[k])))
       throw new GameError('Keep every emblem on the flag (the host has switched that on).');
-    const svg = scrubIds(composeParty(base, colors, emblem, places.map((p) => ({ x: p.x, y: p.y, s: p.s }))));
+    const svg = scrubIds(composeParty(base, colors, emblem, turned));
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
     const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
     this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept };

@@ -87,6 +87,8 @@ function lobbyHtml() {
           <div><b>Hard rounds</b><small>Look-alike wrong answers. Played after the easy rounds.</small></div>
           <div class="stepper" data-setting="hardRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
         </div>
+        <label class="toggle"><input type="checkbox" data-setting="emblemTransforms"><span><b>Mirror, rotate and stretch emblems</b>
+          <small>Makers get buttons to flip, turn and stretch the emblem.</small></span></label>
         <label class="toggle"><input type="checkbox" data-setting="emblemsOnFlag"><span><b>Keep emblems on the flag</b>
           <small>Makers can't drag or resize an emblem past the edge of the flag.</small></span></label>
         <div class="setting">

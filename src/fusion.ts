@@ -206,11 +206,34 @@ export function baseColors(F: FlagData): PaletteEntry[] {
 
 // ---------------------------------------------------------------- party: three flags, one role each
 
-/** Where the emblem sits: top-left corner and scale, like Build mode. */
+/**
+ * Where the emblem sits: top-left corner and scale, like Build mode. Optional (party setting
+ * "mirror, rotate and stretch"): r = degrees clockwise about its centre, f = mirrored left-right,
+ * a = stretch (width multiplied by a; 1 = its own shape). x, y is the corner before rotating.
+ */
 export interface Placement {
   x: number;
   y: number;
   s: number;
+  r?: number;
+  f?: boolean;
+  a?: number;
+}
+
+/** Size of emblem group `gi` of F at placement p, before rotating: [width, height]. */
+function placedSize(F: FlagData, gi: number, p: Placement): [number, number] {
+  const b = F.groups[gi].b;
+  return [b[2] * p.s * (p.a ?? 1), b[3] * p.s];
+}
+
+/** The box the placed (and possibly rotated) emblem covers: [x, y, w, h]. */
+export function placedBounds(F: FlagData, gi: number, p: Placement): [number, number, number, number] {
+  const [w, h] = placedSize(F, gi, p);
+  const t = ((p.r ?? 0) * Math.PI) / 180;
+  const ex = (Math.abs(w * Math.cos(t)) + Math.abs(h * Math.sin(t))) / 2;
+  const ey = (Math.abs(w * Math.sin(t)) + Math.abs(h * Math.cos(t))) / 2;
+  const cx = p.x + w / 2, cy = p.y + h / 2;
+  return [cx - ex, cy - ey, 2 * ex, 2 * ey];
 }
 
 /**
@@ -231,23 +254,33 @@ export function defaultPlacements(base: FlagData, emblem: FlagData): Placement[]
 
 /** Is emblem group `gi` of flag F, placed at p, inside the flag (within `slack` units)? */
 export function onFlag(F: FlagData, gi: number, p: Placement, slack = 2): boolean {
-  const b = F.groups[gi].b;
-  return p.x >= -slack && p.y >= -slack && p.x + b[2] * p.s <= W + slack && p.y + b[3] * p.s <= H + slack;
+  const [x, y, w, h] = placedBounds(F, gi, p);
+  return x >= -slack && y >= -slack && x + w <= W + slack && y + h <= H + slack;
 }
 
 /** Moves (and if needed shrinks) a placement so emblem group `gi` of flag F stays inside the flag. */
 export function keepOnFlag(F: FlagData, gi: number, p: Placement): Placement {
-  const b = F.groups[gi].b;
-  const s = Math.min(p.s, W / b[2], H / b[3]);
-  const clamp = (v: number, hi: number) => Math.min(Math.max(v, 0), Math.max(0, hi));
-  return { x: clamp(p.x, W - b[2] * s), y: clamp(p.y, H - b[3] * s), s };
+  const [, , bw, bh] = placedBounds(F, gi, p);
+  const k = Math.min(1, W / bw, H / bh); // the covered box grows in step with the scale
+  const q = { ...p, s: p.s * k };
+  const [w, h] = placedSize(F, gi, q);
+  const [, , ew, eh] = placedBounds(F, gi, q);
+  // Keep the centre where the covered box fits, then work back to the corner.
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  const cx = clamp(q.x + w / 2, ew / 2, W - ew / 2), cy = clamp(q.y + h / 2, eh / 2, H - eh / 2);
+  return { ...q, x: cx - w / 2, y: cy - h / 2 };
 }
 
-/** SVG transform that puts emblem group `gi` of flag F at placement p. */
+/** SVG transform that puts emblem group `gi` of flag F at placement p (mirrored/rotated/stretched if set). */
 export function emblemTransform(F: FlagData, gi: number, p: Placement): string {
   const b = F.groups[gi].b;
   const r = (n: number) => Math.round(n * 100) / 100;
-  return `translate(${r(p.x)} ${r(p.y)}) scale(${r(p.s)}) translate(${r(-b[0])} ${r(-b[1])})`;
+  const a = p.a ?? 1;
+  const base = `scale(${r(p.s * a)} ${r(p.s)}) translate(${r(-b[0])} ${r(-b[1])})`;
+  if (!p.r && !p.f) return `translate(${r(p.x)} ${r(p.y)}) ${a === 1 ? `scale(${r(p.s)}) translate(${r(-b[0])} ${r(-b[1])})` : base}`;
+  const [w, h] = placedSize(F, gi, p);
+  const turn = `translate(${r(w / 2)} ${r(h / 2)}) rotate(${r(p.r ?? 0)}) scale(${p.f ? -1 : 1} 1) translate(${r(-w / 2)} ${r(-h / 2)})`;
+  return `translate(${r(p.x)} ${r(p.y)}) ${turn} ${base}`;
 }
 
 /**

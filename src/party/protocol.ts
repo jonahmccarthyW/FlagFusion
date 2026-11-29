@@ -59,6 +59,7 @@ export interface Settings {
   bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
   voteOwnFlag: boolean; // players may vote for their own flags too
   emblemsOnFlag: boolean; // makers can't move or resize an emblem off the edge of the flag
+  emblemTransforms: boolean; // makers can mirror, rotate and stretch emblems
   continentsOff: Continent[]; // flags from these continents are left out (anyone in the lobby can change it)
 }
 
@@ -74,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bestFlagVote: true,
   voteOwnFlag: false,
   emblemsOnFlag: false,
+  emblemTransforms: false,
   continentsOff: [],
 };
 

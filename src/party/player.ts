@@ -6,7 +6,7 @@
 
 import './party.css';
 import { loadFlag } from '../data';
-import { composeParty, defaultPlacements, emblemGroups, emblemTransform, H, keepOnFlag, type Placement, W } from '../fusion';
+import { composeParty, defaultPlacements, emblemGroups, emblemTransform, keepOnFlag, onFlag, type Placement } from '../fusion';
 import type { FlagData } from '../types';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, voteSummary } from './gallery';
@@ -317,6 +317,14 @@ function makeScreen(body: HTMLElement) {
     <p class="muted small">Pick one flag for each part. Drag an emblem to move it, drag its corner to resize.</p>
     <div class="preview"><div class="loading">Loading flags…</div></div>
     <div class="preview-tools"><span class="multi-hint muted small"></span><button class="reset-emblem">Reset emblems</button></div>
+    <div class="turn-tools" hidden>
+      <button data-do="mirror" title="Mirror left-right">↔ Mirror</button>
+      <button data-do="left" title="Rotate left 15°">⟲</button>
+      <button data-do="right" title="Rotate right 15°">⟳</button>
+      <button data-do="wider" title="Stretch wider">Wider</button>
+      <button data-do="taller" title="Stretch taller">Taller</button>
+      <button data-do="straight" title="Undo mirror, rotate and stretch">Straighten</button>
+    </div>
     <section class="name-pick">
       <h3>Name your flag <small>shown after everyone has guessed</small></h3>
       <div class="name-row"><input class="title-input" maxlength="${MAX_TITLE}" autocomplete="off" placeholder="Type a name, or tap the dice"><button class="reroll" title="Another funny name" aria-label="Another funny name">🎲</button></div>
@@ -385,10 +393,11 @@ function makeScreen(body: HTMLElement) {
     sendBtn.disabled = false;
   };
 
+  /** The emblem's box before rotating (x, y, size), its rotation, and its own size on its flag. */
   const boxOf = (k: number) => {
     const b = emblemFlag().groups[groupsOf()[k]].b;
     const p = places![k];
-    return { x: p.x, y: p.y, w: b[2] * p.s, h: b[3] * p.s, from: b };
+    return { x: p.x, y: p.y, w: b[2] * p.s * (p.a ?? 1), h: b[3] * p.s, r: p.r ?? 0, from: b };
   };
 
   /** Dashed outline on every emblem; the selected one is bright and has the resize handle. */
@@ -397,15 +406,20 @@ function makeScreen(body: HTMLElement) {
     if (!h || !places) return;
     let out = '';
     places.forEach((_, k) => {
-      const { x, y, w, h: ht } = boxOf(k);
+      const { x, y, w, h: ht, r } = boxOf(k);
+      const turn = r ? ` transform="rotate(${r} ${x + w / 2} ${y + ht / 2})"` : ''; // outlines turn with the emblem
       out +=
         k === sel
-          ? `<rect x="${x}" y="${y}" width="${w}" height="${ht}" fill="none" stroke="#fff" stroke-width="4" pointer-events="none"/>` +
-            `<rect x="${x}" y="${y}" width="${w}" height="${ht}" fill="none" stroke="#f5b83d" stroke-width="2" stroke-dasharray="8 5" pointer-events="none"/>`
-          : `<rect x="${x}" y="${y}" width="${w}" height="${ht}" fill="none" stroke="#ffffffaa" stroke-width="1.5" stroke-dasharray="5 5" pointer-events="none"/>`;
+          ? `<rect x="${x}" y="${y}" width="${w}" height="${ht}"${turn} fill="none" stroke="#fff" stroke-width="4" pointer-events="none"/>` +
+            `<rect x="${x}" y="${y}" width="${w}" height="${ht}"${turn} fill="none" stroke="#f5b83d" stroke-width="2" stroke-dasharray="8 5" pointer-events="none"/>`
+          : `<rect x="${x}" y="${y}" width="${w}" height="${ht}"${turn} fill="none" stroke="#ffffffaa" stroke-width="1.5" stroke-dasharray="5 5" pointer-events="none"/>`;
     });
+    // Resize handle on the bottom-right corner, turned with the emblem.
     const s = boxOf(sel);
-    out += `<circle data-handle="1" cx="${s.x + s.w}" cy="${s.y + s.h}" r="22" fill="#f5b83d" stroke="#1a1405" stroke-width="3"/>`;
+    const t = (s.r * Math.PI) / 180;
+    const [hx, hy] = [s.w / 2, s.h / 2];
+    const cx = s.x + hx + hx * Math.cos(t) - hy * Math.sin(t), cy = s.y + hy + hx * Math.sin(t) + hy * Math.cos(t);
+    out += `<circle data-handle="1" cx="${cx}" cy="${cy}" r="22" fill="#f5b83d" stroke="#1a1405" stroke-width="3"/>`;
     h.innerHTML = out;
   };
 
@@ -449,24 +463,67 @@ function makeScreen(body: HTMLElement) {
       p.y = drag.p.y + y - drag.sy;
     } else {
       const { from } = boxOf(drag.k);
-      p.s = Math.max(20 / from[2], drag.p.s + (x - drag.sx) / from[2]);
+      const a = p.a ?? 1;
+      const min = 20 / from[2];
+      if (!p.r) {
+        // Corner stays put; the handle follows the finger (a stretched emblem is a wider, so divide by it).
+        p.s = Math.max(min, drag.p.s + (x - drag.sx) / (from[2] * a));
+      } else {
+        // Turned: grow from the centre by how far the finger is from it, so the handle stays under it.
+        const w0 = from[2] * drag.p.s * a, h0 = from[3] * drag.p.s;
+        const [cx, cy] = [drag.p.x + w0 / 2, drag.p.y + h0 / 2];
+        const d0 = Math.hypot(drag.sx - cx, drag.sy - cy) || 1;
+        p.s = Math.max(min, drag.p.s * (Math.hypot(x - cx, y - cy) / d0));
+        const w = from[2] * p.s * a, h = from[3] * p.s;
+        p.x = cx - w / 2;
+        p.y = cy - h / 2;
+      }
     }
     // Host setting: emblems stop at the edges of the flag (resizing stops growing there, it doesn't push the emblem away).
-    if (view!.settings.emblemsOnFlag) {
-      const { from } = boxOf(drag.k);
-      if (drag.mode === 'size') p.s = Math.max(20 / from[2], Math.min(p.s, (W - p.x) / from[2], (H - p.y) / from[3]));
-      Object.assign(p, keepOnFlag(emblemFlag(), groupsOf()[drag.k], p));
-    }
+    if (view!.settings.emblemsOnFlag) fitOnFlag(drag.k, drag.mode === 'size');
     moveEmblem(drag.k);
   });
   const end = () => (drag = null);
   preview.addEventListener('pointerup', end);
   preview.addEventListener('pointercancel', end);
 
+  /** "Keep emblems on the flag": shrink (when resizing) or slide the emblem back inside. */
+  const fitOnFlag = (k: number, resizing: boolean) => {
+    const p = places![k];
+    const F = emblemFlag(), gi = groupsOf()[k];
+    const min = 20 / boxOf(k).from[2];
+    if (resizing) while (p.s > min && !onFlag(F, gi, p)) p.s = Math.max(min, p.s * 0.98);
+    Object.assign(p, keepOnFlag(F, gi, p));
+  };
+
   body.querySelector<HTMLButtonElement>('.reset-emblem')!.onclick = () => {
     places = null;
     draw();
   };
+
+  // Host setting: mirror, rotate and stretch the selected emblem.
+  const turnTools = body.querySelector<HTMLElement>('.turn-tools');
+  if (turnTools) {
+    turnTools.hidden = !view!.settings.emblemTransforms;
+    turnTools.onclick = (e) => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('button[data-do]');
+      if (!b || !places) return;
+      const p = places[sel];
+      const { w, h } = boxOf(sel);
+      const [cx, cy] = [p.x + w / 2, p.y + h / 2]; // changes keep the emblem's centre where it is
+      const d = b.dataset.do;
+      if (d === 'mirror') p.f = !p.f;
+      else if (d === 'left' || d === 'right') p.r = (((p.r ?? 0) + (d === 'left' ? -15 : 15)) % 360 + 360) % 360;
+      else if (d === 'wider') p.a = Math.min(4, (p.a ?? 1) * 1.15);
+      else if (d === 'taller') p.a = Math.max(0.25, (p.a ?? 1) / 1.15);
+      else if (d === 'straight') Object.assign(p, { r: 0, f: false, a: 1 });
+      const n = boxOf(sel);
+      p.x = cx - n.w / 2;
+      p.y = cy - n.h / 2;
+      if (view!.settings.emblemsOnFlag) fitOnFlag(sel, false);
+      moveEmblem(sel);
+    };
+  }
 
   body.querySelectorAll<HTMLElement>('.role-pick').forEach((sec) => {
     const r = sec.dataset.role as Role;

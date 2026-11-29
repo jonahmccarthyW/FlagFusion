@@ -896,3 +896,48 @@ describe('continents', () => {
     assert.throws(() => g.setContinent('africa', true), GameError, 'not once the game has started');
   });
 });
+
+describe('mirror, rotate and stretch emblems (host setting)', () => {
+  const play = (on: boolean, onFlagToo = false) => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ guessSeconds: 0, emblemTransforms: on, emblemsOnFlag: onFlagToo });
+    g.start();
+    const base = g.hand!.base[0];
+    const colors = g.hand!.colors.find((c) => colorCount(c) === meta(base).fieldColors)!;
+    const choice = { base, colors, emblem: g.hand!.emblem[0] };
+    return { g, choice, places: defaultPlacements(loadFlag(base), loadFlag(choice.emblem)) };
+  };
+
+  it('is refused while the setting is off, and drawn when it is on', () => {
+    const off = play(false);
+    off.places[0] = { ...off.places[0], r: 30 };
+    assert.throws(() => off.g.make(off.g.makerId!, off.choice, off.places), /switched off/);
+    off.places[0] = { ...off.places[0], r: 0, f: false, a: 1 };
+    off.g.make(off.g.makerId!, off.choice, off.places); // plain values are fine
+    assert.equal(off.g.stage, 'guessing');
+
+    const on = play(true);
+    on.places[0] = { ...on.places[0], r: 30, f: true, a: 1.5 };
+    on.g.make(on.g.makerId!, on.choice, on.places);
+    assert.match(on.g.made!.svg, /rotate\(30\) scale\(-1 1\)/);
+    const bad = play(true);
+    bad.places[0] = { ...bad.places[0], a: 50 };
+    assert.throws(() => bad.g.make(bad.g.makerId!, bad.choice, bad.places), GameError);
+  });
+
+  it('keeps a turned or stretched emblem on the flag when that is on too', async () => {
+    const { keepOnFlag, onFlag, emblemGroups, placedBounds, emblemTransform } = await import('../src/fusion');
+    const { places, choice } = play(true, true);
+    const em = loadFlag(choice.emblem);
+    const gi = emblemGroups(em)[0];
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 200; i++) {
+      const p = { x: rnd() * 900 - 200, y: rnd() * 700 - 150, s: places[0].s * (0.3 + rnd() * 6), r: rnd() * 360, f: rnd() < 0.5, a: 0.3 + rnd() * 3 };
+      const q = keepOnFlag(em, gi, p);
+      assert.ok(onFlag(em, gi, q), `inside after keepOnFlag: ${JSON.stringify(placedBounds(em, gi, q))}`);
+    }
+    // A plain placement draws exactly as before (no rotate/mirror in the transform).
+    assert.doesNotMatch(emblemTransform(em, gi, places[0]), /rotate|-1 1/);
+  });
+});
