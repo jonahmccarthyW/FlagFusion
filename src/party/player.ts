@@ -6,7 +6,7 @@
 
 import './party.css';
 import { loadFlag } from '../data';
-import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagShape, keepOnFlag, onFlag, type Placement } from '../fusion';
+import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagArea, keepOnFlag, onFlag, type Placement } from '../fusion';
 import type { FlagData } from '../types';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
@@ -508,6 +508,7 @@ function makeScreen(body: HTMLElement) {
     if (drag.mode === 'move') {
       p.x = drag.p.x + x - drag.sx;
       p.y = drag.p.y + y - drag.sy;
+      p.s = drag.p.s; // keeping it on Nepal's pennant may shrink it: only while it needs to
     } else {
       const { from } = boxOf(drag.k);
       const a = p.a ?? 1;
@@ -538,7 +539,7 @@ function makeScreen(body: HTMLElement) {
   const fitOnFlag = (k: number, resizing: boolean) => {
     const p = places![k];
     const F = emblemFlag(), gi = groupsOf()[k];
-    const area = flagShape(flags.get(choice.base)!) ?? undefined; // a shaped base (Nepal): its own area
+    const area = flagArea(flags.get(choice.base)!) ?? undefined; // a base that isn't a rectangle (Nepal): its own outline
     const min = 20 / boxOf(k).from[2];
     if (resizing) while (p.s > min && !onFlag(F, gi, p, area)) p.s = Math.max(min, p.s * 0.98);
     Object.assign(p, keepOnFlag(F, gi, p, area));

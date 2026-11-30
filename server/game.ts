@@ -6,7 +6,7 @@
 // wrong answers, hard rounds: wrong answers that look like the real ones), or by typing the names.
 
 import { randomBytes } from 'node:crypto';
-import { composeParty, defaultPlacements, emblemGroups, flagShape, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H } from '../src/fusion';
+import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
@@ -515,7 +515,7 @@ export class PartyGame {
       if (!this.settings.emblemTransforms && (r !== 0 || f || a !== 1)) throw new GameError('Mirroring, rotating and stretching emblems is switched off.');
       return r || f || a !== 1 ? { x: p.x, y: p.y, s: p.s, r, f, a } : { x: p.x, y: p.y, s: p.s };
     });
-    const area = flagShape(base) ?? undefined; // a shaped base (Nepal): its own area
+    const area = flagArea(base) ?? undefined; // a base that isn't a rectangle (Nepal): its own outline
     if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, turned[k], area)))
       throw new GameError('Keep every emblem on the flag (the host has switched that on).');
     const svg = scrubIds(composeParty(base, colors, emblem, turned));

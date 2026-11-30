@@ -1228,7 +1228,7 @@ describe('make timer', () => {
 
 describe('flags that are not rectangles (Nepal)', () => {
   it('a Nepal base is drawn centred, cut to its outline, with no box behind it', async () => {
-    const { flagShape, keepOnFlag, onFlag, emblemGroups } = await import('../src/fusion');
+    const { flagArea, flagShape, keepOnFlag, onFlag, emblemGroups, placedBounds } = await import('../src/fusion');
     const np = loadFlag('np'), em = loadFlag('ca');
     const shape = flagShape(np)!;
     assert.ok(shape && shape[2] < 640, 'Nepal is narrower than the flag area');
@@ -1238,10 +1238,26 @@ describe('flags that are not rectangles (Nepal)', () => {
     assert.match(svg, /<mask id="flag-shape"/);
     assert.match(svg, /viewBox="-\d+(\.\d+)? 0 640 480"/, 'moved to the middle');
     assert.doesNotMatch(composeParty(loadFlag('fr'), loadFlag('jp'), em, defaultPlacements(loadFlag('fr'), em)), /data-shaped/);
-    // "Keep emblems on the flag" keeps it on the pennant's area
+    // "Keep emblems on the flag" keeps it on the pennant
+    const area = flagArea(np)!;
     const gi = emblemGroups(em)[0];
-    const far = { ...defaultPlacements(np, em)[0], x: 500 };
-    assert.ok(!onFlag(em, gi, far, shape));
-    assert.ok(onFlag(em, gi, keepOnFlag(em, gi, far, shape), shape));
+    const start = defaultPlacements(np, em)[0];
+    assert.ok(onFlag(em, gi, start, area), 'the usual spot is on the pennant');
+    const far = { ...start, x: 500 };
+    assert.ok(!onFlag(em, gi, far, area));
+    assert.ok(onFlag(em, gi, keepOnFlag(em, gi, far, area), area));
+    // a small emblem in the notch right of the upper triangle: inside the box, off the pennant
+    const [, , bw] = placedBounds(em, gi, start);
+    const small = { ...start, s: (start.s * 40) / bw };
+    const [, , sw, sh] = placedBounds(em, gi, small);
+    const notch = { ...small, x: 300 - sw / 2, y: 90 - sh / 2 };
+    assert.ok(onFlag(em, gi, notch, { box: area.box }), 'the box alone would allow it');
+    assert.ok(!onFlag(em, gi, notch, area), 'the outline does not');
+    const fixed = keepOnFlag(em, gi, notch, area);
+    assert.ok(onFlag(em, gi, fixed, area), 'slid back onto the pennant');
+    // and in the cut between the two triangles
+    const cut = { ...small, x: 250 - sw / 2, y: 300 - sh / 2 };
+    assert.ok(onFlag(em, gi, cut, { box: area.box }) && !onFlag(em, gi, cut, area));
+    assert.ok(onFlag(em, gi, keepOnFlag(em, gi, cut, area), area));
   });
 });

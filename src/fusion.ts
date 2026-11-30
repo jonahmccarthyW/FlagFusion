@@ -169,7 +169,44 @@ export function flagShape(F: FlagData): Box | null {
   return x1 - x0 < W - 10 || y1 - y0 < H - 10 ? [x0, y0, x1 - x0, y1 - y0] : null;
 }
 
-const WHOLE_FLAG: Box = [0, 0, W, H];
+/**
+ * Where emblems may go with "Keep emblems on the flag": a box, and for a flag that isn't a
+ * rectangle also its outline, with a point well inside it.
+ */
+export interface FlagArea {
+  box: Box;
+  outline?: [number, number][];
+  inside?: [number, number];
+}
+
+const WHOLE_FLAG: FlagArea = { box: [0, 0, W, H] };
+
+/** Outlines of the flags that aren't rectangles, in flag units (Nepal's from the path of its field). */
+const OUTLINES: Record<string, Required<Omit<FlagArea, 'box'>>> = {
+  np: { outline: [[6.2, 6.1], [370, 238.5], [128.8, 238.2], [361.2, 473.9], [6.1, 473.9]], inside: [100, 360] },
+};
+
+/** The area of a flag that isn't a rectangle (Nepal), or null for a normal flag. */
+export function flagArea(F: FlagData): FlagArea | null {
+  const box = flagShape(F);
+  return box ? { box, ...OUTLINES[F.code] } : null;
+}
+
+/** Is (x, y) inside the polygon, or within `tol` of its edge? */
+function nearPolygon(poly: [number, number][], x: number, y: number, tol: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  if (inside) return true;
+  return poly.some(([x1, y1], i) => {
+    const [x2, y2] = poly[(i + 1) % poly.length];
+    const dx = x2 - x1, dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy)) <= tol;
+  });
+}
 
 /** The plain flag rebuilt from its parts. */
 export function flagSvg(F: FlagData, width = W, height = H): string {
@@ -303,16 +340,20 @@ export function defaultPlacements(base: FlagData, emblem: FlagData): Placement[]
   });
 }
 
-/** Is emblem group `gi` of flag F, placed at p, inside the flag's area (within `slack` units)? A shaped base's area is flagShape(base). */
-export function onFlag(F: FlagData, gi: number, p: Placement, area: Box = WHOLE_FLAG, slack = 2): boolean {
+/** Is emblem group `gi` of flag F, placed at p, inside the flag's area (within `slack` units)? A shaped base's area is flagArea(base). */
+export function onFlag(F: FlagData, gi: number, p: Placement, area: FlagArea = WHOLE_FLAG, slack = 2): boolean {
   const [x, y, w, h] = placedBounds(F, gi, p);
-  const [ax, ay, aw, ah] = area;
-  return x >= ax - slack && y >= ay - slack && x + w <= ax + aw + slack && y + h <= ay + ah + slack;
+  const [ax, ay, aw, ah] = area.box;
+  if (!(x >= ax - slack && y >= ay - slack && x + w <= ax + aw + slack && y + h <= ay + ah + slack)) return false;
+  // Not a rectangle (Nepal): the emblem's centre must be on it too, so it can't hide in the notch.
+  // (Not all of it: Nepal's own emblem spot, sun and moon together, straddles the notch.) Its drawn
+  // border sticks out a few units.
+  return !area.outline || nearPolygon(area.outline, x + w / 2, y + h / 2, slack + 6);
 }
 
 /** Moves (and if needed shrinks) a placement so emblem group `gi` of flag F stays inside the flag. */
-export function keepOnFlag(F: FlagData, gi: number, p: Placement, area: Box = WHOLE_FLAG): Placement {
-  const [ax, ay, aw, ah] = area;
+export function keepOnFlag(F: FlagData, gi: number, p: Placement, area: FlagArea = WHOLE_FLAG): Placement {
+  const [ax, ay, aw, ah] = area.box;
   const [, , bw, bh] = placedBounds(F, gi, p);
   const k = Math.min(1, aw / bw, ah / bh); // the covered box grows in step with the scale
   const q = { ...p, s: p.s * k };
@@ -321,7 +362,22 @@ export function keepOnFlag(F: FlagData, gi: number, p: Placement, area: Box = WH
   // Keep the centre where the covered box fits, then work back to the corner.
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
   const cx = clamp(q.x + w / 2, ax + ew / 2, ax + aw - ew / 2), cy = clamp(q.y + h / 2, ay + eh / 2, ay + ah - eh / 2);
-  return { ...q, x: cx - w / 2, y: cy - h / 2 };
+  const boxed = { ...q, x: cx - w / 2, y: cy - h / 2 };
+  if (!area.outline || !area.inside || onFlag(F, gi, boxed, area)) return boxed;
+  // Off a flag that isn't a rectangle (in Nepal's notch): slide it towards a point well inside,
+  // and shrink it if it doesn't fit even there.
+  const [ix, iy] = area.inside;
+  const at = (s: number, t: number): Placement => {
+    const [w2, h2] = placedSize(F, gi, { ...q, s });
+    return { ...q, s, x: cx + (ix - cx) * t - w2 / 2, y: cy + (iy - cy) * t - h2 / 2 };
+  };
+  let s = q.s;
+  for (; s >= 0.02; s *= 0.9)
+    for (let t = 0.05; t < 1.001; t += 0.05) {
+      const r = at(s, t);
+      if (onFlag(F, gi, r, area)) return r;
+    }
+  return at(Math.max(s, 0.02), 1);
 }
 
 /** SVG transform that puts emblem group `gi` of flag F at placement p (mirrored/rotated/stretched if set). */
