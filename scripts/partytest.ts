@@ -62,7 +62,14 @@ async function main() {
   }
   await until('3 players', () => host.view?.players.length === 3);
 
-  host.send({ t: 'settings', settings: { easyRounds: 1, hardRounds: 1, guessSeconds: 0, typing, territories: true } });
+  // Players can change some settings (rounds, extra flags...), not the host-only ones.
+  phones[1].send({ t: 'settings', settings: { hardRounds: 3, orgs: true } });
+  await until('player settings', () => host.view?.settings.hardRounds === 3 && host.view.settings.orgs);
+  phones[1].send({ t: 'settings', settings: { hardRounds: 2, guessSeconds: 5 } });
+  await until('host-only refused', () => phones[1].errors.includes('Only the host can change that.'));
+  if (host.view!.settings.hardRounds !== 3 || host.view!.settings.guessSeconds === 5) throw new Error('a player changed a host-only setting');
+  phones[1].errors.length = 0;
+  host.send({ t: 'settings', settings: { easyRounds: 1, hardRounds: 1, guessSeconds: 0, typing, territories: true, orgs: false } });
   await until('settings', () => host.view?.settings.hardRounds === 1);
   host.send({ t: 'start' });
 

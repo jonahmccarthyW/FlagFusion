@@ -500,7 +500,7 @@ export class PartyGame {
     if (!Array.isArray(places) || places.length !== n) throw new GameError('Place every emblem.');
     for (const p of places)
       if (!ok(p?.x, -W, 2 * W) || !ok(p?.y, -H, 2 * H) || !ok(p?.s, 0.02, 20)) throw new GameError('That emblem position is off the flag.');
-    // Mirror / rotate / stretch: only with the host setting on.
+    // Mirror / rotate / stretch: only with the lobby setting on.
     const turned = places.map((p): Placement => {
       const r = p.r ?? 0, f = p.f ?? false, a = p.a ?? 1;
       if (!ok(r, -720, 720) || typeof f !== 'boolean' || !ok(a, 0.2, 5)) throw new GameError('That emblem position is off the flag.');
@@ -793,7 +793,7 @@ export class PartyGame {
 
   // ------------------------------------------------------------ best-flag vote
 
-  /** Can this player vote for this flag? (Their own only if the host allows it.) */
+  /** Can this player vote for this flag? (Their own only if the lobby setting allows it.) */
   private canVoteFor(id: string, s: Shot): boolean {
     return this.settings.voteOwnFlag || s.makerId !== id;
   }

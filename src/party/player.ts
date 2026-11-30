@@ -12,6 +12,7 @@ import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, voteSummary } from './gallery';
 import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
+import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
 import { FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
@@ -192,6 +193,8 @@ function patch() {
   if (v.stage === 'lobby') {
     set('.continent-chips', continentChips(v));
     set('.flag-total', `${v.flagCount} flags in play`);
+    const settings = root.querySelector('.lobby-settings');
+    if (settings) refreshSettings(settings, v);
   }
   set('.player-names', v.players.map((p) => `<li class="${p.connected ? '' : 'away'}">${esc(p.name)}${halfBadge(p)}</li>`).join(''));
   const guessers = v.players.filter((p) => p.id !== v.makerId && p.connected);
@@ -214,7 +217,7 @@ function patch() {
   startTimer();
 }
 
-/** Rules and scoring for the current settings (shown in the lobby, updates as the host changes them). */
+/** Rules and scoring for the current settings (shown in the lobby, updates as the settings change). */
 function howToPlay(v: View) {
   const s = v.settings;
   const others = Math.max(1, v.players.length - 1);
@@ -278,10 +281,19 @@ function lobbyScreen(body: HTMLElement) {
     <ul class="player-names chips"></ul>
     <h3>Continents <small class="muted">tap to switch on or off · <span class="flag-total"></span></small></h3>
     <div class="continent-chips"></div>
+    <section class="lobby-settings">
+      <h3>Game <small class="muted">anyone can change these</small></h3>
+      ${roundSteppers()}
+      ${transformsToggle()}
+      ${voteToggles()}
+      <h3>Extra flags</h3>
+      ${extraFlagToggles()}
+    </section>
     <section class="how-to"></section>
     <button class="leave link">Leave game</button>`;
   body.querySelector<HTMLButtonElement>('.leave')!.onclick = leave;
   wireContinentChips(body.querySelector('.continent-chips')!, () => view, (m) => socket.send(m));
+  wireSettings(body.querySelector('.lobby-settings')!, () => view, (m) => socket.send(m));
 }
 
 function leave() {
@@ -521,7 +533,7 @@ function makeScreen(body: HTMLElement) {
     draw();
   };
 
-  // Host setting: mirror, rotate and stretch the selected emblem.
+  // Lobby setting: mirror, rotate and stretch the selected emblem.
   const turnTools = body.querySelector<HTMLElement>('.turn-tools');
   if (turnTools) {
     turnTools.hidden = !view!.settings.emblemTransforms;

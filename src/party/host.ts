@@ -6,7 +6,8 @@ import './party.css';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteSummary } from './gallery';
-import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, type Settings, STREAK_POINTS, SWEET_SPOT_POINTS, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
+import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, SWEET_SPOT_POINTS, type View } from './protocol';
 import { floatReaction } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, halfBadge, PartySocket, standings, toast } from './socket';
@@ -47,8 +48,6 @@ const socket = new PartySocket(
 const chat = startChat(socket, (m) => m.host);
 chat.show(true);
 
-const set = (s: Partial<Settings>) => socket.send({ t: 'settings', settings: s });
-
 function render() {
   if (!view || !hosting) return;
   // The tie-break is a fresh vote screen (only the tied flags).
@@ -73,6 +72,7 @@ function lobbyHtml() {
         <div class="join-url">${esc(hosting!.joinUrl.replace(/^https?:\/\//, ''))}</div>
         ${hosting!.lanUrl ? `<div class="lan-url muted">Online game. Same Wi-Fi also works: ${esc(hosting!.lanUrl.replace(/^https?:\/\//, ''))}</div>` : ''}
         <div class="room-code">${hosting!.code}</div>
+        <p><a class="link" href="/party.html">Join someone else's game instead</a></p>
       </section>
       <section class="setup">
         <h2>Players <span class="count"></span></h2>
@@ -85,16 +85,8 @@ function lobbyHtml() {
             <button data-v="false">Multiple choice</button><button data-v="true">Type the names</button>
           </div>
         </div>
-        <div class="setting">
-          <div><b>Easy rounds</b><small>Everyone makes one flag per round. Random wrong answers.</small></div>
-          <div class="stepper" data-setting="easyRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
-        </div>
-        <div class="setting">
-          <div><b>Hard rounds</b><small>Look-alike wrong answers. Played after the easy rounds.</small></div>
-          <div class="stepper" data-setting="hardRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
-        </div>
-        <label class="toggle"><input type="checkbox" data-setting="emblemTransforms"><span><b>Mirror, rotate and stretch emblems</b>
-          <small>Makers get buttons to flip, turn and stretch the emblem.</small></span></label>
+        ${roundSteppers()}
+        ${transformsToggle()}
         <label class="toggle"><input type="checkbox" data-setting="emblemsOnFlag"><span><b>Keep emblems on the flag</b>
           <small>Makers can't drag or resize an emblem past the edge of the flag.</small></span></label>
         <div class="setting">
@@ -106,9 +98,7 @@ function lobbyHtml() {
         </div>
 
         <h2>Extra flags <small class="muted flag-count"></small></h2>
-        <label class="toggle"><input type="checkbox" data-setting="territories"><span><b>Territories</b><small>Greenland, Puerto Rico, Hong Kong, Bermuda…</small></span></label>
-        <label class="toggle"><input type="checkbox" data-setting="regions"><span><b>Regions</b><small>England, Scotland, Wales, Catalonia, Basque Country…</small></span></label>
-        <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>Organisations</b><small>EU, UN, ASEAN, Arab League…</small></span></label>
+        ${extraFlagToggles()}
 
         <h2>Continents <small class="muted">players can change these too</small></h2>
         <div class="continent-chips"></div>
@@ -117,10 +107,7 @@ function lobbyHtml() {
         <p class="muted small">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (3+ players), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 hint after 2 misses. Makers score 0.</p>
         <label class="toggle"><input type="checkbox" data-setting="sweetSpot"><span><b>Sweet-spot mode</b>
           <small>Maker gets +${SWEET_SPOT_POINTS} per part some, but not all, guessers get. Needs 3+ players.</small></span></label>
-        <label class="toggle"><input type="checkbox" data-setting="bestFlagVote"><span><b>Coolest flag vote</b>
-          <small>At the end: +${VOTE_POINT} per vote, +${WINNER_POINTS} for the winner (split on a tie). All flags are shown either way.</small></span></label>
-        <label class="toggle sub-toggle"><input type="checkbox" data-setting="voteOwnFlag"><span><b>Can vote for your own flag</b>
-          <small>Off: only other people's flags.</small></span></label>
+        ${voteToggles()}
 
         <button class="big start">Start game</button>
         <p class="start-hint muted"></p>
@@ -196,25 +183,7 @@ function endHtml() {
 function wire() {
   const chips = root.querySelector('.continent-chips');
   if (chips) wireContinentChips(chips, () => view, (m) => socket.send(m));
-  root.querySelectorAll<HTMLElement>('.seg[data-setting]').forEach((seg) => {
-    seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-      b.onclick = () => set({ [seg.dataset.setting!]: b.dataset.v === 'true' } as Partial<Settings>);
-    });
-  });
-  root.querySelectorAll<HTMLElement>('.stepper[data-setting]').forEach((st) => {
-    st.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-      b.onclick = () => {
-        const k = st.dataset.setting as 'easyRounds' | 'hardRounds';
-        set({ [k]: view!.settings[k] + Number(b.dataset.d) });
-      };
-    });
-  });
-  root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => {
-    c.onchange = () => set({ [c.dataset.setting!]: c.checked } as Partial<Settings>);
-  });
-  root.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((s) => {
-    s.onchange = () => set({ [s.dataset.setting!]: Number(s.value) } as Partial<Settings>);
-  });
+  wireSettings(root, () => view, (m) => socket.send(m));
   root.querySelector<HTMLButtonElement>('.start')?.addEventListener('click', () => {
     socket.send({ t: 'start' });
   });
@@ -309,19 +278,9 @@ function update() {
       };
     });
     root.querySelector('.count')!.textContent = `(${v.players.length})`;
-    root.querySelectorAll<HTMLElement>('.seg[data-setting]').forEach((seg) => {
-      const val = String(s[seg.dataset.setting as keyof Settings]);
-      seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === val));
-    });
-    root.querySelectorAll<HTMLElement>('.stepper[data-setting]').forEach((st) => {
-      const k = st.dataset.setting as 'easyRounds' | 'hardRounds';
-      st.querySelector('span')!.textContent = String(s[k]);
-    });
-    root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
-    root.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));
+    refreshSettings(root, v);
     root.querySelector('.flag-count')!.textContent = `${v.flagCount} flags in play`;
     root.querySelector('.continent-chips')!.innerHTML = continentChips(v);
-    root.querySelector<HTMLElement>('.sub-toggle')!.hidden = !s.bestFlagVote;
     const start = root.querySelector<HTMLButtonElement>('.start')!;
     start.disabled = connected.length < 2;
     const total = s.easyRounds + s.hardRounds;

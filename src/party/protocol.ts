@@ -64,6 +64,9 @@ export interface Settings {
   continentsOff: Continent[]; // flags from these continents are left out (anyone in the lobby can change it)
 }
 
+/** Settings anyone in the lobby can change, not only the host (continents too, with their own message). */
+export const PLAYER_SETTINGS = ['easyRounds', 'hardRounds', 'emblemTransforms', 'territories', 'regions', 'orgs', 'bestFlagVote', 'voteOwnFlag'] as const satisfies readonly (keyof Settings)[];
+
 export const DEFAULT_SETTINGS: Settings = {
   easyRounds: 1,
   hardRounds: 1,

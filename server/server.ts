@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { ClientMsg, ServerMsg } from '../src/party/protocol';
+import { type ClientMsg, PLAYER_SETTINGS, type ServerMsg, type Settings } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
 import { GameError, PartyGame } from './game';
 
@@ -319,10 +319,18 @@ async function handle(conn: Conn, msg: ClientMsg) {
       broadcast(r);
       return;
     }
-    case 'settings':
-      needHost();
-      g!.updateSettings(msg.settings ?? {});
+    case 'settings': {
+      const asked = msg.settings && typeof msg.settings === 'object' ? msg.settings : {};
+      if (conn.host) g!.updateSettings(asked);
+      else {
+        // Players may change some settings too (PLAYER_SETTINGS), the rest only the host.
+        needPlayer();
+        const allowed = Object.fromEntries(PLAYER_SETTINGS.filter((k) => k in asked).map((k) => [k, asked[k]])) as Partial<Settings>;
+        if (Object.keys(allowed).length < Object.keys(asked).length) throw new GameError('Only the host can change that.');
+        g!.updateSettings(allowed);
+      }
       break;
+    }
     case 'start':
       needHost();
       dealAllowed(conn);
