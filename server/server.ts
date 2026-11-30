@@ -6,6 +6,9 @@
 // The laptop opens /host to make a room; phones on the same Wi-Fi scan the QR code or go to /j/CODE.
 // With a public URL (a Cloudflare tunnel), the QR code and join link use it so players anywhere can
 // join. Anything that comes in through the tunnel can only reach the player pages, never hosting.
+//
+// On Render (see README "Host it on Render") the server is on the internet itself: anyone can host,
+// and the join link is the site's own address.
 
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -74,8 +77,16 @@ const BASE_URL = `http://${lanAddress()}:${PORT}`;
 
 // ---------------------------------------------------------------- online play (Cloudflare tunnel)
 
-/** The tunnel's public address, from --public-url=... or the PUBLIC_URL environment variable. */
-const PUBLIC_URL = (process.argv.find((a) => a.startsWith('--public-url='))?.slice('--public-url='.length) ?? process.env.PUBLIC_URL ?? '')
+/** Running on Render, which sets RENDER_EXTERNAL_URL (e.g. https://flag-fusion.onrender.com). */
+const HOSTED = !!process.env.RENDER_EXTERNAL_URL;
+
+/** The public address: the tunnel's from --public-url=... or PUBLIC_URL, or Render's. */
+const PUBLIC_URL = (
+  process.argv.find((a) => a.startsWith('--public-url='))?.slice('--public-url='.length) ??
+  process.env.PUBLIC_URL ??
+  process.env.RENDER_EXTERNAL_URL ??
+  ''
+)
   .trim()
   .replace(/\/+$/, '');
 if (PUBLIC_URL && !/^https?:\/\/[^/\s]+$/.test(PUBLIC_URL)) {
@@ -170,7 +181,7 @@ async function hostingMsg(room: Room): Promise<ServerMsg> {
   // Online: the QR code and link are the tunnel's, so they work from anywhere (the Wi-Fi too).
   const joinUrl = PUBLIC_URL ? `${PUBLIC_URL}/j/${room.game.code}` : lanUrl;
   const qrSvg = await QRCode.toString(joinUrl, { type: 'svg', margin: 1, color: { dark: '#000000', light: '#ffffff' } });
-  return { t: 'hosting', code: room.game.code, token: room.hostToken, joinUrl, qrSvg, ...(PUBLIC_URL ? { lanUrl } : {}) };
+  return { t: 'hosting', code: room.game.code, token: room.hostToken, joinUrl, qrSvg, ...(PUBLIC_URL && !HOSTED ? { lanUrl } : {}) };
 }
 
 async function handle(conn: Conn, msg: ClientMsg) {
@@ -186,7 +197,7 @@ async function handle(conn: Conn, msg: ClientMsg) {
   };
 
   // Through the tunnel nobody can host: only from the computer running the game (or its Wi-Fi).
-  if (conn.online && (msg.t === 'host-create' || msg.t === 'host-resume')) {
+  if (conn.online && !HOSTED && (msg.t === 'host-create' || msg.t === 'host-resume')) {
     // Not fatal: the host page answers a fatal error by making a new room, which would loop.
     send(conn.ws, { t: 'error', message: 'Hosting only works on the computer running the game.' });
     return;
@@ -351,7 +362,7 @@ const server = http.createServer((req, res) => {
     res.end('Bad request');
     return;
   }
-  if (fromInternet(req) && !isPlayerPath(p)) {
+  if (!HOSTED && fromInternet(req) && !isPlayerPath(p)) {
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end('<!doctype html><meta name="viewport" content="width=device-width"><title>Flag Fusion</title><p>This page isn\'t available online. To play, open the join link the host sent you.</p>');
     return;
@@ -437,6 +448,10 @@ wss.on('connection', (ws, req) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
+  if (HOSTED) {
+    console.log(`Flag Fusion Party is running online. Host a game at ${PUBLIC_URL}/host`);
+    return;
+  }
   console.log('\n  Flag Fusion Party is running.\n');
   console.log(`  On this laptop, open:  http://localhost:${PORT}/host`);
   console.log(`  Phones join at:        ${BASE_URL}/j/<code>  (or scan the QR code on the host screen)`);

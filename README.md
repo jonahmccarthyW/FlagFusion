@@ -102,6 +102,21 @@ Every time you start `cloudflared` this way you get a new random address, so rep
 
 **What people online can do:** only join and play. Anything coming through the tunnel can reach only the phone page, its files and the flag pictures. The host screen, its buttons (start, skip, kick, end), build mode and the review page all answer "This page isn't available online", so always host from the computer running the game.
 
+## Host it on Render (always online)
+
+Render runs the game on its own server, so people can play while your laptop is off. The free plan sleeps after about 15 minutes with nobody on it; the next visit wakes it in under a minute.
+
+**Set up (once):**
+
+1. Sign up at render.com with your GitHub account.
+2. New > Web Service, pick the FlagFusion repo.
+3. Settings: Language **Node**, Branch **main**, Build command `npm ci && npm run build`, Start command `npm start`, Instance type **Free**. Create it.
+4. When the log says "Flag Fusion Party is running online", the address at the top of the page (like `https://flag-fusion.onrender.com`) is live.
+
+**Play:** open `https://<your address>/host` on any computer or phone to make a room. The QR code and join link use the online address. Build mode is at the address itself.
+
+On Render anyone can host, and everything works the same as on the laptop. Every push to `main` redeploys it (games running at that moment are lost, as with a restart). Rooms only live in memory, so a restart or the free plan going to sleep also ends any game in progress.
+
 ## Host from an Android phone (Termux)
 
 No laptop needed: the phone runs the server and friends join its hotspot.
