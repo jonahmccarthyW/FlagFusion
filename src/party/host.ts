@@ -28,6 +28,7 @@ const socket = new PartySocket(
     if (msg.t === 'hosting') {
       hosting = msg;
       localStorage.setItem(STORE, JSON.stringify({ code: msg.code, token: msg.token }));
+      playToggle.disabled = false;
       if (playFrame) pointFrame(); // a new room (the old one had gone): play in that one
     } else if (msg.t === 'state') {
       view = msg.view;
@@ -46,7 +47,8 @@ const socket = new PartySocket(
   },
   (ok) => document.body.classList.toggle('offline', !ok),
 );
-const chat = startChat(socket, (m) => m.host);
+// Mine: the host's messages, and the host's own player's (sent from the Play too screen).
+const chat = startChat(socket, (m) => m.host || (!!m.from && m.from === framePlayerId()));
 chat.show(true);
 
 // ---------------------------------------------------------------- playing too
@@ -57,12 +59,23 @@ chat.show(true);
 const playToggle = document.createElement('button');
 playToggle.className = 'play-toggle';
 playToggle.textContent = '🎮 Play too';
+playToggle.disabled = true; // until the room exists
 const playLayer = document.createElement('div');
 playLayer.className = 'play-layer';
 playLayer.hidden = true;
 playLayer.innerHTML = '<div class="play-bar"><b>Your player screen</b><button class="play-back">Back to the host screen</button></div>';
 document.body.append(playToggle, playLayer);
 let playFrame: HTMLIFrameElement | null = null;
+
+/** The host's player id in this room, if they joined from the Play too screen (the phone page saves it). */
+function framePlayerId(): string | null {
+  if (!hosting) return null; // the key is only there if this browser joined this room as a player
+  try {
+    return JSON.parse(localStorage.getItem(`ff-party-${hosting.code}`) ?? 'null')?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function pointFrame() {
   const src = `/party.html?room=${hosting!.code}`;
@@ -80,6 +93,9 @@ function showPlayer(on: boolean) {
   if (on) pointFrame();
   playLayer.hidden = !on;
   document.body.classList.toggle('playing', on);
+  // Everything behind the player screen can't be reached (Tab would find Skip or End game unseen).
+  for (const el of document.body.children) if (el !== playLayer) (el as HTMLElement).inert = on;
+  (on ? playLayer.querySelector<HTMLButtonElement>('.play-back')! : playToggle).focus(); // keyboard focus follows the switch
 }
 playToggle.onclick = () => showPlayer(true);
 playLayer.querySelector<HTMLButtonElement>('.play-back')!.onclick = () => showPlayer(false);

@@ -474,7 +474,9 @@ button.play-toggle {
   padding: 12px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text);
   font-weight: 700; box-shadow: 0 6px 18px #0009;
 }
-body.chat-open .play-toggle { display: none; }
+button.play-toggle:disabled { opacity: 0.5; }
+/* Phones: the chat fills the screen. On wider screens it's a small window on the right, so the button stays. */
+@media (max-width: 699px) { body.chat-open .play-toggle { display: none; } }
 .play-layer { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--bg); }
 .play-layer[hidden] { display: none; }
 .play-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
