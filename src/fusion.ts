@@ -408,14 +408,26 @@ export function composeParty(base: FlagData, colors: FlagData, emblem: FlagData,
     })
     .join('');
   const defs = recolor(base.defs) + emblem.defs;
+  const frame = shapeFrame(base);
+  if (!frame) return svgDoc(defs, field + em, width, height);
+  return svgDoc(defs + frame.mask, frame.wrap(field + em), width, height, { viewBox: frame.viewBox, shaped: true });
+}
+
+/**
+ * For a base that isn't a rectangle (Nepal): a viewBox that centres it, and a mask that cuts
+ * everything (emblems too) to its outline, which is the base's field painted white. Null for a
+ * normal flag. Used by the party game and build mode.
+ */
+export function shapeFrame(base: FlagData): { viewBox: string; mask: string; wrap: (body: string) => string; middle: [number, number] } | null {
   const shape = flagShape(base);
-  if (!shape) return svgDoc(defs, field + em, width, height);
-  // Not a rectangle (Nepal): centred, and the emblem cut to the flag's outline too. The outline is
-  // the base's field painted white, as a mask.
+  if (!shape) return null;
   const [sx, sy, sw, sh] = shape;
   const r = (n: number) => Math.round(n * 100) / 100;
   const outline = base.leaves.filter((l) => l.k === 'f').map((l) => l.m.replace(/(fill|stroke)="(?!none")[^"]*"/g, '$1="#fff"')).join('');
-  const mask = `<mask id="flag-shape" maskUnits="userSpaceOnUse" x="${-10 * W}" y="${-10 * H}" width="${21 * W}" height="${21 * H}">${outline}</mask>`;
-  const viewBox = `${r(sx - (W - sw) / 2)} ${r(sy - (H - sh) / 2)} ${W} ${H}`;
-  return svgDoc(defs + mask, `<g mask="url(#flag-shape)">${field + em}</g>`, width, height, { viewBox, shaped: true });
+  return {
+    viewBox: `${r(sx - (W - sw) / 2)} ${r(sy - (H - sh) / 2)} ${W} ${H}`,
+    mask: `<mask id="flag-shape" maskUnits="userSpaceOnUse" x="${-10 * W}" y="${-10 * H}" width="${21 * W}" height="${21 * H}">${outline}</mask>`,
+    wrap: (body) => `<g mask="url(#flag-shape)">${body}</g>`,
+    middle: [sx + sw / 2, sy + sh / 2],
+  };
 }

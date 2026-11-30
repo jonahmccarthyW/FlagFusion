@@ -3,7 +3,7 @@
 
 import { flagUrl, loadFlag } from './data';
 import { el, esc } from './dom';
-import { colorMap as colorMapOf, emblemGroups, H, majorColors, recolorer, W } from './fusion';
+import { colorMap as colorMapOf, defaultPlacements, emblemGroups, flagArea, H, keepOnFlag, majorColors, recolorer, shapeFrame, W } from './fusion';
 import { flagSet, type SetChoice, setAllowed } from './sets';
 import type { Box, FlagData, FlagMeta } from './types';
 
@@ -154,8 +154,8 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
     return `translate(${r(l.x)} ${r(l.y)}) scale(${r(l.s)}) translate(${r(-l.from[0])} ${r(-l.from[1])})`;
   }
 
-  /** Everything except the selection outline. */
-  function content(): { defs: string; body: string } {
+  /** Everything except the selection outline. A base that isn't a rectangle (Nepal) is centred and everything is cut to its outline. */
+  function content(): { defs: string; body: string; viewBox: string; shaped: boolean } {
     const base = state.base!;
     const map = colorMap();
     const recolor = map ? recolorer(map) : (s: string) => s;
@@ -170,7 +170,9 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
         return `<g data-layer="${l.id}" transform="${transformOf(l)}">${l.code === base.code ? recolor(markup) : markup}</g>`;
       })
       .join('');
-    return { defs, body: field + layers };
+    const frame = shapeFrame(base);
+    if (!frame) return { defs, body: field + layers, viewBox: `0 0 ${W} ${H}`, shaped: false };
+    return { defs: defs + frame.mask, body: frame.wrap(field + layers), viewBox: frame.viewBox, shaped: true };
   }
 
   function render() {
@@ -178,7 +180,9 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
       svg.innerHTML = '';
       return;
     }
-    const { defs, body } = content();
+    const { defs, body, viewBox, shaped } = content();
+    svg.setAttribute('viewBox', viewBox);
+    svg.toggleAttribute('data-shaped', shaped); // no white box behind it (style.css)
     svg.innerHTML = `<defs>${defs}</defs>${body}<g class="overlay"></g>`;
     drawOverlay();
     renderLayers();
@@ -300,6 +304,10 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
     const base = await get(code);
     state.base = base;
     // Just the base, without its own emblems (add them from the Emblems tab); added emblems stay.
+    // On a base that isn't a rectangle (Nepal) they'd be cut off outside it: move them onto it.
+    const area = flagArea(base);
+    if (area)
+      for (const l of state.layers) Object.assign(l, keepOnFlag(flags.get(l.code)!, l.group, { x: l.x, y: l.y, s: l.s }, area));
     state.selected = -1;
     render();
     refreshTab();
@@ -326,9 +334,13 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
       dy = center[1] - (y0 + y1) / 2;
     }
     const batch = nextId++;
-    const added = groups.map((gi): Layer => {
+    // On a base that isn't a rectangle (Nepal), their own spot is often off it (cut away): fit them
+    // into the base's emblem spot instead, as the party game does.
+    const fitted = !center && state.base && flagArea(state.base) ? defaultPlacements(state.base, f) : null;
+    const added = groups.map((gi, k): Layer => {
       const b = f.groups[gi].b;
-      return { id: nextId++, code, group: gi, from: b, x: b[0] + dx, y: b[1] + dy, s: 1, batch };
+      const p = fitted?.[k];
+      return p ? { id: nextId++, code, group: gi, from: b, x: p.x, y: p.y, s: p.s, batch } : { id: nextId++, code, group: gi, from: b, x: b[0] + dx, y: b[1] + dy, s: 1, batch };
     });
     state.layers.push(...added);
     state.selected = added[0].id;
@@ -393,9 +405,10 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
         l.x = spot[0] - w / 2;
         l.y = spot[1] - h / 2;
       } else if (snapping) {
-        // The flag's vertical and horizontal middle lines, each on its own.
-        if (Math.abs(cx - W / 2) < SNAP) l.x = W / 2 - w / 2;
-        if (Math.abs(cy - H / 2) < SNAP) l.y = H / 2 - h / 2;
+        // The flag's vertical and horizontal middle lines, each on its own (Nepal's own middle).
+        const [mx, my] = shapeFrame(base)?.middle ?? [W / 2, H / 2];
+        if (Math.abs(cx - mx) < SNAP) l.x = mx - w / 2;
+        if (Math.abs(cy - my) < SNAP) l.y = my - h / 2;
       }
     } else {
       const w = Math.max(MIN_W, drag.s * l.from[2] + (px - drag.start[0]));
@@ -548,8 +561,8 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
 
   async function savePng() {
     if (!state.base) return;
-    const { defs, body } = content();
-    const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}"><defs>${defs}</defs>${body}</svg>`;
+    const { defs, body, viewBox } = content();
+    const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${W * 2}" height="${H * 2}"><defs>${defs}</defs>${body}</svg>`;
     const img = new Image();
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc);
     await img.decode();
