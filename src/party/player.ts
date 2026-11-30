@@ -104,7 +104,7 @@ function showJoin(error = '') {
     <div class="join">
       <h1>Flag <span>Fusion</span> Party</h1>
       <form class="join-form">
-        <label>Room code<input name="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(code)}" required></label>
+        <label>Room code<input name="code" maxlength="5" autocomplete="off" autocapitalize="characters" value="${esc(code)}" required></label>
         <label>Your name<input name="name" maxlength="20" autocomplete="nickname" value="${esc(localStorage.getItem('ff-name') ?? '')}" required></label>
         <button class="big join-btn" type="submit">Join</button>
         <p class="conn-status muted center">${socket.connected ? '' : 'Connecting to the game…'}</p>

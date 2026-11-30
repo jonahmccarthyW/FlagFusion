@@ -5,7 +5,8 @@
 // Everyone else guesses which country played each role: from a list of 8 names (easy rounds: random
 // wrong answers, hard rounds: wrong answers that look like the real ones), or by typing the names.
 
-import { composeParty, emblemGroups, confusable, majorColors, onFlag, type Placement, samePalette, W, H } from '../src/fusion';
+import { randomBytes } from 'node:crypto';
+import { composeParty, emblemGroups, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
@@ -143,7 +144,8 @@ export class PartyGame {
     this.now = deps.now ?? Date.now;
     this.revealHold = deps.revealHoldMs ?? 1500;
     this.endHold = deps.endHoldMs ?? 2000;
-    this.makeId = deps.makeId ?? (() => Math.random().toString(36).slice(2, 12));
+    // Unguessable: a player's token is two of these, and ids are seen by everyone in the room.
+    this.makeId = deps.makeId ?? (() => randomBytes(8).toString('hex'));
   }
 
   private bump() {
@@ -434,7 +436,7 @@ export class PartyGame {
     const src = fresh.length >= 30 ? fresh : pool;
     const count = (list: string[]) => list.filter((c) => inPool.has(c)).length;
     const boxArea = (b: number[]) => (b[2] * b[3]) / (W * H);
-    const colorCount = (m: FlagMeta) => majorColors(m.palette).length;
+    const colorCount = (m: FlagMeta) => majorColorCount(m.palette);
     const samePattern = (m: FlagMeta) => this.patternTwins(m).filter((c) => inPool.has(c));
     const hand = { base: [], colors: [], emblem: [] } as Record<Role, string[]>;
 

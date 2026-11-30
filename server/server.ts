@@ -11,6 +11,7 @@
 // and the join link is the site's own address.
 
 import { execSync } from 'node:child_process';
+import { randomBytes, randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -114,37 +115,99 @@ function fromInternet(req: http.IncomingMessage): boolean {
   return !isPrivateIp(req.socket.remoteAddress ?? '');
 }
 
+/**
+ * The address a request came from, for the per-address limits. On Render, Render's proxy puts the
+ * player's address first in X-Forwarded-For. Elsewhere it's the socket's own address.
+ */
+function clientIp(req: http.IncomingMessage): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (HOSTED && typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.socket.remoteAddress ?? '';
+}
+
 /** What players need: the phone page, join links, its scripts and styles, flag data and pictures. */
 const isPlayerPath = (p: string) =>
-  p === '/party.html' || /^\/j\/[A-Za-z]{4}\/?$/.test(p) || p.startsWith('/assets/') || p.startsWith('/data/') || p.startsWith('/flags/') || p.startsWith('/g/') || p === '/favicon.ico';
+  p === '/party.html' || /^\/j\/[A-Za-z]{5}\/?$/.test(p) || p.startsWith('/assets/') || p.startsWith('/data/') || p.startsWith('/flags/') || p.startsWith('/g/') || p === '/favicon.ico';
 
 // ---------------------------------------------------------------- rooms
 
 interface Conn {
   ws: WebSocket;
   online: boolean; // came in through the tunnel: may play, never host
+  ip: string;
   room: Room | null;
   host: boolean;
   playerId: string | null;
+  budget: number; // messages it may still send right now (see MSG_RATE)
+  refilled: number;
 }
 
 interface Room {
   game: PartyGame;
   hostToken: string;
+  ip: string; // who made it, for MAX_ROOMS_PER_IP
   conns: Set<Conn>;
   timer: NodeJS.Timeout | null;
   lastSeen: number;
 }
 
+// ---------------------------------------------------------------- limits
+// On Render anyone on the internet can reach the server, so nobody may use up all its memory or
+// time. Normal games stay far below every one of these.
+
+const MAX_ROOMS = 500; // about 60 KB each
+const MAX_ROOMS_PER_IP = 5; // rooms made from one address that still exist
+const MAX_CONNS = 2000;
+const MAX_CONNS_PER_IP = 60; // a whole party on one Wi-Fi shares an address
+const MAX_CONNS_PER_ROOM = 40; // 12 players and the host, with room for phones that reconnect
+const MSG_RATE = 20; // messages a second per connection, after a burst of MSG_BURST
+const MSG_BURST = 40;
+const DEAL_GAP_MS = 1000; // start and skip deal new flags: one a second per address
+
 const rooms = new Map<string, Room>();
-const token = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+const connsPerIp = new Map<string, number>();
+const lastDeal = new Map<string, number>();
+const token = () => randomBytes(16).toString('base64url');
 
 function newCode(): string {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O
   for (;;) {
-    const c = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+    const c = Array.from({ length: 5 }, () => letters[randomInt(letters.length)]).join('');
     if (!rooms.has(c)) return c;
   }
+}
+
+/** Room for one more? When full, the room nobody has been in for longest makes way, if there is one. */
+function makeRoomSpace(): boolean {
+  if (rooms.size < MAX_ROOMS) return true;
+  let oldest: Room | null = null;
+  for (const r of rooms.values()) if (r.conns.size === 0 && (!oldest || r.lastSeen < oldest.lastSeen)) oldest = r;
+  if (!oldest) return false;
+  dropRoom(oldest);
+  return true;
+}
+
+function dropRoom(room: Room) {
+  if (room.timer) clearTimeout(room.timer);
+  rooms.delete(room.game.code);
+}
+
+/** Takes a connection out of its room: it's hosting or joining another one, or it closed. */
+function leaveRoom(conn: Conn) {
+  const r = conn.room;
+  if (!r) return;
+  const id = conn.playerId;
+  r.conns.delete(conn);
+  Object.assign(conn, { room: null, host: false, playerId: null });
+  if (id && ![...r.conns].some((c) => c.playerId === id)) r.game.setConnected(id, false);
+  broadcast(r);
+}
+
+/** Starting and skipping deal new flags, which takes real work: at most one a second per address. */
+function dealAllowed(conn: Conn) {
+  const now = Date.now();
+  if (now - (lastDeal.get(conn.ip) ?? 0) < DEAL_GAP_MS) throw new GameError('Too fast, try again in a moment.');
+  lastDeal.set(conn.ip, now);
 }
 
 function send(ws: WebSocket, msg: ServerMsg) {
@@ -169,11 +232,8 @@ function broadcast(room: Room) {
 
 // Forget rooms nobody has touched for 6 hours.
 setInterval(() => {
-  for (const [code, room] of rooms)
-    if (room.conns.size === 0 && Date.now() - room.lastSeen > 6 * 3600_000) {
-      if (room.timer) clearTimeout(room.timer);
-      rooms.delete(code);
-    }
+  for (const room of rooms.values()) if (room.conns.size === 0 && Date.now() - room.lastSeen > 6 * 3600_000) dropRoom(room);
+  for (const [ip, t] of lastDeal) if (Date.now() - t > DEAL_GAP_MS) lastDeal.delete(ip);
 }, 600_000).unref();
 
 async function hostingMsg(room: Room): Promise<ServerMsg> {
@@ -205,7 +265,14 @@ async function handle(conn: Conn, msg: ClientMsg) {
 
   switch (msg.t) {
     case 'host-create': {
-      const r: Room = { game: new PartyGame(newCode(), { index, loadFlag }), hostToken: token(), conns: new Set([conn]), timer: null, lastSeen: Date.now() };
+      const old = conn.room;
+      leaveRoom(conn);
+      // A host making a new room leaves the old one empty if nobody joined it: no need to keep it.
+      if (old && old.conns.size === 0 && old.game.players.length === 0) dropRoom(old);
+      if (HOSTED && [...rooms.values()].filter((x) => x.ip === conn.ip).length >= MAX_ROOMS_PER_IP)
+        throw new GameError('Too many games open from here. Try again later.');
+      if (!makeRoomSpace()) throw new GameError('The server is full right now. Try again in a few minutes.');
+      const r: Room = { game: new PartyGame(newCode(), { index, loadFlag }), hostToken: token(), ip: conn.ip, conns: new Set([conn]), timer: null, lastSeen: Date.now() };
       rooms.set(r.game.code, r);
       Object.assign(conn, { room: r, host: true, playerId: null });
       send(conn.ws, await hostingMsg(r));
@@ -218,6 +285,10 @@ async function handle(conn: Conn, msg: ClientMsg) {
       if (!r || r.hostToken !== msg.token) {
         send(conn.ws, { t: 'error', message: 'That room has gone.', fatal: true });
         return;
+      }
+      if (conn.room !== r) {
+        if (r.conns.size >= MAX_CONNS_PER_ROOM) throw new GameError('This game has too many connections.');
+        leaveRoom(conn);
       }
       r.conns.add(conn);
       Object.assign(conn, { room: r, host: true, playerId: null });
@@ -233,8 +304,14 @@ async function handle(conn: Conn, msg: ClientMsg) {
         send(conn.ws, { t: 'error', message: 'No game with that code. Check the code on the host screen.', fatal: true });
         return;
       }
+      if (conn.room !== r) {
+        if (r.conns.size >= MAX_CONNS_PER_ROOM) throw new GameError('This game has too many connections.');
+        leaveRoom(conn);
+      }
       const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 100) : undefined);
+      const before = conn.host ? null : conn.playerId; // set only when joining the same room again
       const p = r.game.join(String(msg.name ?? ''), str(msg.token), str(msg.device));
+      if (before && before !== p.id && ![...r.conns].some((c) => c !== conn && c.playerId === before)) r.game.setConnected(before, false);
       r.conns.add(conn);
       Object.assign(conn, { room: r, host: false, playerId: p.id });
       send(conn.ws, { t: 'joined', code: r.game.code, id: p.id, token: p.token });
@@ -248,6 +325,7 @@ async function handle(conn: Conn, msg: ClientMsg) {
       break;
     case 'start':
       needHost();
+      dealAllowed(conn);
       g!.start();
       break;
     case 'continent':
@@ -272,6 +350,7 @@ async function handle(conn: Conn, msg: ClientMsg) {
       break;
     case 'skip':
       needHost();
+      dealAllowed(conn);
       g!.skip();
       break;
     case 'end':
@@ -367,14 +446,14 @@ const server = http.createServer((req, res) => {
     res.end('<!doctype html><meta name="viewport" content="width=device-width"><title>Flag Fusion</title><p>This page isn\'t available online. To play, open the join link the host sent you.</p>');
     return;
   }
-  const join = p.match(/^\/j\/([A-Za-z]{4})\/?$/);
+  const join = p.match(/^\/j\/([A-Za-z]{5})\/?$/);
   if (join) {
     res.writeHead(302, { Location: `/party.html?room=${join[1].toUpperCase()}` });
     res.end();
     return;
   }
   // A flag from a game's gallery: /g/ROOM/ID.svg
-  const shot = p.match(/^\/g\/([A-Z]{4})\/([a-z0-9]+)\.svg$/);
+  const shot = p.match(/^\/g\/([A-Z]{5})\/([a-z0-9]+)\.svg$/);
   if (shot) {
     const svg = rooms.get(shot[1])?.game.gallerySvg(shot[2]);
     if (!svg) {
@@ -420,10 +499,23 @@ setInterval(() => {
 }, 10_000).unref();
 
 wss.on('connection', (ws, req) => {
+  const ip = clientIp(req);
+  const fromIp = connsPerIp.get(ip) ?? 0;
+  if (wss.clients.size > MAX_CONNS || (HOSTED && fromIp >= MAX_CONNS_PER_IP)) {
+    ws.close(1013, 'Too many connections');
+    return;
+  }
+  connsPerIp.set(ip, fromIp + 1);
   alive.set(ws, true);
   ws.on('pong', () => alive.set(ws, true));
-  const conn: Conn = { ws, online: fromInternet(req), room: null, host: false, playerId: null };
+  const conn: Conn = { ws, online: fromInternet(req), ip, room: null, host: false, playerId: null, budget: MSG_BURST, refilled: Date.now() };
   ws.on('message', async (data) => {
+    // Too many messages too fast: the extra ones are dropped.
+    const now = Date.now();
+    conn.budget = Math.min(MSG_BURST, conn.budget + ((now - conn.refilled) / 1000) * MSG_RATE);
+    conn.refilled = now;
+    if (conn.budget < 1) return;
+    conn.budget--;
     let msg: ClientMsg;
     try {
       msg = JSON.parse(String(data));
@@ -439,11 +531,10 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('close', () => {
-    const r = conn.room;
-    if (!r) return;
-    r.conns.delete(conn);
-    if (conn.playerId && ![...r.conns].some((c) => c.playerId === conn.playerId)) r.game.setConnected(conn.playerId, false);
-    broadcast(r);
+    const left = (connsPerIp.get(ip) ?? 1) - 1;
+    if (left > 0) connsPerIp.set(ip, left);
+    else connsPerIp.delete(ip);
+    leaveRoom(conn);
   });
 });
 

@@ -16,8 +16,12 @@ export const KIND_TEXT: Record<FusionKind, { a: string; b: string; hint: string 
 const boxArea = (b: Box) => (b[2] * b[3]) / (W * H);
 const overlaps = (a: Box, b: Box) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
+// Parsed once per colour: the server compares flag colours many thousands of times per deal.
+const rgbCache = new Map<string, [number, number, number]>();
 function rgb(c: string): [number, number, number] {
-  return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  let v = rgbCache.get(c);
+  if (!v) rgbCache.set(c, (v = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]));
+  return v;
 }
 export function colorDist(a: string, b: string): number {
   const [r1, g1, b1] = rgb(a), [r2, g2, b2] = rgb(b);
@@ -49,7 +53,7 @@ export function recolorer(map: Map<string, string>): (s: string) => string {
 
 /** Same set of main colours (Poland / Indonesia / Monaco)? */
 export function samePalette(a: FlagMeta, b: FlagMeta): boolean {
-  const ma = majorColors(a.palette), mb = majorColors(b.palette);
+  const ma = majorCached(a.palette), mb = majorCached(b.palette);
   const covered = (x: PaletteEntry[], y: PaletteEntry[]) => x.every((p) => y.some((q) => colorDist(p.c, q.c) < 70));
   return covered(ma, mb) && covered(mb, ma);
 }
@@ -88,6 +92,16 @@ export function majorColors(palette: PaletteEntry[]): (PaletteEntry & { shades: 
   }
   return merged.filter((p) => p.a >= MAIN_SHARE).sort((x, y) => y.a - x.a);
 }
+
+// majorColors per palette, worked out once. Callers get the same arrays, so they must not change them.
+const majorCache = new WeakMap<PaletteEntry[], ReturnType<typeof majorColors>>();
+function majorCached(palette: PaletteEntry[]): ReturnType<typeof majorColors> {
+  let m = majorCache.get(palette);
+  if (!m) majorCache.set(palette, (m = majorColors(palette)));
+  return m;
+}
+/** How many main colours a flag has (majorColors(palette).length, worked out once per palette). */
+export const majorColorCount = (palette: PaletteEntry[]): number => majorCached(palette).length;
 
 /** Repaint map: every shade of each of `from`'s colours becomes the matching colour of `to` (cycling if `to` is shorter). */
 export function colorMap(from: ReturnType<typeof majorColors>, to: PaletteEntry[]): Map<string, string> {
