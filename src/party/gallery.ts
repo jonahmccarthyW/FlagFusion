@@ -20,7 +20,7 @@ export function galleryCard(item: GalleryItem, i: number, opts: { button?: boole
   return `
     <${tag} class="g-card${item.winner ? ' winner' : ''}${item.yours ? ' yours' : ''}" data-id="${item.id}" style="--i:${i}">
       ${item.winner ? '<span class="crown">👑</span>' : ''}
-      <img class="g-flag" src="${item.img}" alt="">
+      <img class="g-flag${item.shaped ? ' shaped' : ''}" src="${item.img}" alt="">
       <b class="g-title">${esc(item.title)}</b>
       ${item.maker ? `<span class="g-maker">by ${esc(item.maker)}</span>` : item.yours ? '<span class="g-maker">Your flag</span>' : ''}
       ${parts}

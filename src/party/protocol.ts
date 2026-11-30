@@ -57,6 +57,7 @@ export interface Settings {
   orgs: boolean;
   sweetSpot: boolean; // optional mode: maker scores 2 per part some-but-not-all guessers got right (else 0)
   guessSeconds: number; // 0 = no timer
+  makeSeconds: number; // time to make a flag, 0 = no timer (when it runs out the flag is sent as it is)
   bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
   voteOwnFlag: boolean; // players may vote for their own flags too
   emblemsOnFlag: boolean; // makers can't move or resize an emblem off the edge of the flag
@@ -76,6 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
   orgs: false,
   sweetSpot: false,
   guessSeconds: 60,
+  makeSeconds: 60,
   bestFlagVote: true,
   voteOwnFlag: false,
   emblemsOnFlag: false,
@@ -144,6 +146,7 @@ export interface GalleryItem {
   title: string;
   round: number;
   img: string; // URL of its SVG on the party server
+  shaped?: boolean; // not a rectangle (Nepal base): no white box behind it
   yours: boolean; // made by the player viewing it
   maker?: string; // name; hidden during the vote
   makerHalf?: boolean; // the maker has the half-points handicap (end only)
@@ -206,7 +209,7 @@ export interface View {
   options?: string[]; // country names to pick from (not in typing mode)
   yourPicks?: Picks | null;
   yourTyped?: Typed | null;
-  millisLeft?: number | null; // guess timer
+  millisLeft?: number | null; // make timer while making, guess timer while guessing
   hints?: Hints; // yours, while guessing
   hintsComing?: HintComing[]; // yours, for the next flag you guess
   reveal?: RevealView;
@@ -237,6 +240,7 @@ export type ClientMsg =
   | { t: 'make'; base: string; colors: string; emblem: string; places: Placement[]; title?: string } // one place per emblem
   | { t: 'guess'; picks?: Picks; typed?: Typed }
   | { t: 'draft'; picks?: Partial<Picks>; typed?: Partial<Typed> } // picks so far, used if time runs out
+  | { t: 'make-draft'; base?: string; colors?: string; emblem?: string; places?: Placement[]; title?: string } // the maker's flag so far, sent if time runs out
   | { t: 'next' }
   | { t: 'vote'; ids: string[] } // the flags you're voting for so far
   | { t: 'vote-done' }

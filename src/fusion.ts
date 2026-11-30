@@ -148,9 +148,28 @@ function place(markup: string, from: Box, to: Box, keepAspect: boolean): string 
   return `<g transform="translate(${r(tx)} ${r(ty)}) scale(${r(sx)} ${r(sy)}) translate(${r(-from[0])} ${r(-from[1])})">${markup}</g>`;
 }
 
-export function svgDoc(defs: string, body: string, width = W, height = H): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${width}" height="${height}" preserveAspectRatio="none"><defs>${defs}</defs>${body}</svg>`;
+export function svgDoc(defs: string, body: string, width = W, height = H, opts: { viewBox?: string; shaped?: boolean } = {}): string {
+  const viewBox = opts.viewBox ?? `0 0 ${W} ${H}`;
+  const shaped = opts.shaped ? ' data-shaped="1"' : ''; // not a rectangle: screens draw no white box behind it
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"${shaped} width="${width}" height="${height}" preserveAspectRatio="none"><defs>${defs}</defs>${body}</svg>`;
 }
+
+/**
+ * The part of the W×H area a flag covers, when that isn't all of it (Nepal's pennant), else null.
+ * Such a flag is drawn centred and cut to its own outline, with nothing behind it.
+ */
+export function flagShape(F: FlagData): Box | null {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const { b } of F.leaves) {
+    x0 = Math.min(x0, b[0]);
+    y0 = Math.min(y0, b[1]);
+    x1 = Math.max(x1, b[0] + b[2]);
+    y1 = Math.max(y1, b[1] + b[3]);
+  }
+  return x1 - x0 < W - 10 || y1 - y0 < H - 10 ? [x0, y0, x1 - x0, y1 - y0] : null;
+}
+
+const WHOLE_FLAG: Box = [0, 0, W, H];
 
 /** The plain flag rebuilt from its parts. */
 export function flagSvg(F: FlagData, width = W, height = H): string {
@@ -284,22 +303,24 @@ export function defaultPlacements(base: FlagData, emblem: FlagData): Placement[]
   });
 }
 
-/** Is emblem group `gi` of flag F, placed at p, inside the flag (within `slack` units)? */
-export function onFlag(F: FlagData, gi: number, p: Placement, slack = 2): boolean {
+/** Is emblem group `gi` of flag F, placed at p, inside the flag's area (within `slack` units)? A shaped base's area is flagShape(base). */
+export function onFlag(F: FlagData, gi: number, p: Placement, area: Box = WHOLE_FLAG, slack = 2): boolean {
   const [x, y, w, h] = placedBounds(F, gi, p);
-  return x >= -slack && y >= -slack && x + w <= W + slack && y + h <= H + slack;
+  const [ax, ay, aw, ah] = area;
+  return x >= ax - slack && y >= ay - slack && x + w <= ax + aw + slack && y + h <= ay + ah + slack;
 }
 
 /** Moves (and if needed shrinks) a placement so emblem group `gi` of flag F stays inside the flag. */
-export function keepOnFlag(F: FlagData, gi: number, p: Placement): Placement {
+export function keepOnFlag(F: FlagData, gi: number, p: Placement, area: Box = WHOLE_FLAG): Placement {
+  const [ax, ay, aw, ah] = area;
   const [, , bw, bh] = placedBounds(F, gi, p);
-  const k = Math.min(1, W / bw, H / bh); // the covered box grows in step with the scale
+  const k = Math.min(1, aw / bw, ah / bh); // the covered box grows in step with the scale
   const q = { ...p, s: p.s * k };
   const [w, h] = placedSize(F, gi, q);
   const [, , ew, eh] = placedBounds(F, gi, q);
   // Keep the centre where the covered box fits, then work back to the corner.
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
-  const cx = clamp(q.x + w / 2, ew / 2, W - ew / 2), cy = clamp(q.y + h / 2, eh / 2, H - eh / 2);
+  const cx = clamp(q.x + w / 2, ax + ew / 2, ax + aw - ew / 2), cy = clamp(q.y + h / 2, ay + eh / 2, ay + ah - eh / 2);
   return { ...q, x: cx - w / 2, y: cy - h / 2 };
 }
 
@@ -330,5 +351,15 @@ export function composeParty(base: FlagData, colors: FlagData, emblem: FlagData,
       return `<g data-emblem="${k}" transform="${emblemTransform(emblem, gi, p)}">${emblem.groups[gi].leaves.map((i) => emblem.leaves[i].m).join('')}</g>`;
     })
     .join('');
-  return svgDoc(recolor(base.defs) + emblem.defs, field + em, width, height);
+  const defs = recolor(base.defs) + emblem.defs;
+  const shape = flagShape(base);
+  if (!shape) return svgDoc(defs, field + em, width, height);
+  // Not a rectangle (Nepal): centred, and the emblem cut to the flag's outline too. The outline is
+  // the base's field painted white, as a mask.
+  const [sx, sy, sw, sh] = shape;
+  const r = (n: number) => Math.round(n * 100) / 100;
+  const outline = base.leaves.filter((l) => l.k === 'f').map((l) => l.m.replace(/(fill|stroke)="(?!none")[^"]*"/g, '$1="#fff"')).join('');
+  const mask = `<mask id="flag-shape" maskUnits="userSpaceOnUse" x="${-10 * W}" y="${-10 * H}" width="${21 * W}" height="${21 * H}">${outline}</mask>`;
+  const viewBox = `${r(sx - (W - sw) / 2)} ${r(sy - (H - sh) / 2)} ${W} ${H}`;
+  return svgDoc(defs + mask, `<g mask="url(#flag-shape)">${field + em}</g>`, width, height, { viewBox, shaped: true });
 }

@@ -224,7 +224,11 @@ function broadcast(room: Room) {
   const deadline = g.deadline;
   if (deadline !== null) {
     room.timer = setTimeout(() => {
-      g.tick();
+      try {
+        g.tick();
+      } catch (e) {
+        console.error(e); // a timer must never take the whole server (every room) down
+      }
       broadcast(room);
     }, Math.max(0, deadline - Date.now()) + 50);
   }
@@ -378,6 +382,9 @@ async function handle(conn: Conn, msg: ClientMsg) {
     case 'draft':
       g!.draft(needPlayer(), msg.picks, msg.typed);
       return; // nothing visible changes, no need to send everyone an update
+    case 'make-draft':
+      g!.setMakeDraft(needPlayer(), msg);
+      return; // nothing visible changes
     case 'next':
       if (!conn.host) needPlayer();
       g!.next(conn.playerId);

@@ -6,7 +6,7 @@
 
 import './party.css';
 import { loadFlag } from '../data';
-import { composeParty, defaultPlacements, emblemGroups, emblemTransform, keepOnFlag, onFlag, type Placement } from '../fusion';
+import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagShape, keepOnFlag, onFlag, type Placement } from '../fusion';
 import type { FlagData } from '../types';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
@@ -231,7 +231,7 @@ function howToPlay(v: View) {
     <ol class="rules">
       <li>Take turns making a flag: pick a <b>base</b>, <b>colours</b> and <b>emblem</b>, then place the emblem.</li>
       <li>Everyone else guesses the country behind each part (${s.typing ? 'type the names' : '8 choices'}).</li>
-      <li>${rounds}${s.guessSeconds ? `, ${s.guessSeconds} s to guess` : ''}.${!s.typing && s.hardRounds ? ' Hard rounds have look-alike answers.' : ''}</li>
+      <li>${rounds}${s.makeSeconds ? `, ${s.makeSeconds} s to make a flag` : ''}${s.guessSeconds ? `, ${s.guessSeconds} s to guess` : ''}.${!s.typing && s.hardRounds ? ' Hard rounds have look-alike answers.' : ''}</li>
     </ol>
     <p class="tip">Making: drag the emblem to move it, drag its corner to resize.</p>
     <h3>Points</h3>
@@ -313,6 +313,7 @@ function waitScreen(body: HTMLElement) {
     <div class="center-msg">
       <div class="spinner"></div>
       <h2>${esc(maker?.name ?? 'Someone')} is making a flag…</h2>
+      <p class="timer" hidden></p>
       <p class="muted">Get ready to guess the base, colours and emblem.</p>
       ${view!.hintsComing ? `<p class="hints-coming">💡 Your hints for this flag: ${comingText(view!.hintsComing)}</p>` : ''}
     </div>
@@ -345,7 +346,7 @@ function makeScreen(body: HTMLElement) {
 
   const sub: Record<Role, string> = { base: 'the pattern', colors: 'paints the base', emblem: 'goes on top' };
   body.innerHTML = `
-    <h2 class="turn-title">Your turn! Make a flag</h2>
+    <div class="guess-head"><h2 class="turn-title">Your turn! Make a flag</h2><span class="timer" hidden></span></div>
     <p class="muted small">Pick one flag for each part. Drag an emblem to move it, drag its corner to resize.</p>
     <div class="preview"><div class="loading">Loading flags…</div></div>
     <div class="preview-tools"><span class="multi-hint muted small"></span><button class="reset-emblem">Reset emblems</button></div>
@@ -389,8 +390,20 @@ function makeScreen(body: HTMLElement) {
     titleInput.value = funnyTitle(countryNames());
     customTitle = false;
   };
-  titleInput.oninput = () => (customTitle = titleInput.value.trim() !== '');
-  body.querySelector<HTMLButtonElement>('.reroll')!.onclick = newTitle;
+  // The flag so far goes to the server as it changes: if the make timer runs out, it's sent as it is.
+  let draftTimer = 0;
+  const saveDraft = () => {
+    clearTimeout(draftTimer);
+    draftTimer = window.setTimeout(() => socket.send({ t: 'make-draft', ...choice, places: places ?? undefined, title: cleanTitle(titleInput.value) }), 400);
+  };
+  titleInput.oninput = () => {
+    customTitle = titleInput.value.trim() !== '';
+    saveDraft();
+  };
+  body.querySelector<HTMLButtonElement>('.reroll')!.onclick = () => {
+    newTitle();
+    saveDraft();
+  };
   newTitle();
 
   /** Highlight the picks; colours that don't match the base's number of colours can't be picked. */
@@ -423,6 +436,7 @@ function makeScreen(body: HTMLElement) {
     const n = places.length;
     body.querySelector('.multi-hint')!.textContent = n > 1 ? `This emblem has ${n} parts. Tap one to move or resize it.` : '';
     sendBtn.disabled = false;
+    saveDraft();
   };
 
   /** The emblem's box before rotating (x, y, size), its rotation, and its own size on its flag. */
@@ -458,6 +472,7 @@ function makeScreen(body: HTMLElement) {
   const moveEmblem = (k: number) => {
     preview.querySelector(`[data-emblem="${k}"]`)?.setAttribute('transform', emblemTransform(emblemFlag(), groupsOf()[k], places![k]));
     drawHandles();
+    saveDraft();
   };
 
   // Drag an emblem to move it, drag the corner of the selected one to resize.
@@ -523,9 +538,10 @@ function makeScreen(body: HTMLElement) {
   const fitOnFlag = (k: number, resizing: boolean) => {
     const p = places![k];
     const F = emblemFlag(), gi = groupsOf()[k];
+    const area = flagShape(flags.get(choice.base)!) ?? undefined; // a shaped base (Nepal): its own area
     const min = 20 / boxOf(k).from[2];
-    if (resizing) while (p.s > min && !onFlag(F, gi, p)) p.s = Math.max(min, p.s * 0.98);
-    Object.assign(p, keepOnFlag(F, gi, p));
+    if (resizing) while (p.s > min && !onFlag(F, gi, p, area)) p.s = Math.max(min, p.s * 0.98);
+    Object.assign(p, keepOnFlag(F, gi, p, area));
   };
 
   body.querySelector<HTMLButtonElement>('.reset-emblem')!.onclick = () => {

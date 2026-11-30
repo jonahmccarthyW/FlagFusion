@@ -142,6 +142,13 @@ function lobbyHtml() {
         <label class="toggle"><input type="checkbox" data-setting="emblemsOnFlag"><span><b>Keep emblems on the flag</b>
           <small>Makers can't drag or resize an emblem past the edge of the flag.</small></span></label>
         <div class="setting">
+          <div><b>Make timer</b><small>When time runs out the flag is sent as it is on the maker's phone.</small></div>
+          <select data-setting="makeSeconds">
+            <option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option>
+            <option value="60">60 s</option><option value="90">90 s</option><option value="120">2 min</option><option value="180">3 min</option>
+          </select>
+        </div>
+        <div class="setting">
           <div><b>Guess timer</b><small>Picks so far count when time runs out</small></div>
           <select data-setting="guessSeconds">
             <option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option>

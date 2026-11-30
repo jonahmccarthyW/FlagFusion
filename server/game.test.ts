@@ -1153,3 +1153,95 @@ describe('flags made so far (while waiting)', () => {
     assert.equal(g.viewFor(g.makerId).gallery, undefined);
   });
 });
+
+describe('make timer', () => {
+  const ready = (makeSeconds: number) => {
+    const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ guessSeconds: 0, makeSeconds });
+    g.start();
+    return { g, clock };
+  };
+  const fits = (g: PartyGame) => colorCount(g.made!.answer.colors) === meta(g.made!.answer.base).fieldColors;
+
+  it('shows the time left while making, and sends a flag from the hand when it runs out', () => {
+    const { g, clock } = ready(60);
+    const hand = structuredClone(g.hand!);
+    assert.equal(g.viewFor(null).millisLeft, 60_000);
+    clock.advance(59_000);
+    g.tick();
+    assert.equal(g.stage, 'making');
+    clock.advance(1_000);
+    g.tick();
+    assert.equal(g.stage, 'guessing');
+    for (const r of ROLES) assert.ok(hand[r].includes(g.made!.answer[r]));
+    assert.ok(fits(g), 'colours match the base');
+  });
+
+  it("uses the maker's picks, emblem spots and name so far", () => {
+    const { g, clock } = ready(30);
+    const base = g.hand!.base[1];
+    const colors = g.hand!.colors.find((c) => colorCount(c) === meta(base).fieldColors)!;
+    const emblem = g.hand!.emblem[2];
+    const places = defaultPlacements(loadFlag(base), loadFlag(emblem)).map((p) => ({ ...p, y: p.y - 300 }));
+    g.setMakeDraft(g.makerId!, { base, colors, emblem, places, title: 'Up There' });
+    clock.advance(30_000);
+    g.tick();
+    assert.deepEqual(g.made!.answer, { base, colors, emblem });
+    assert.equal(g.made!.title, 'Up There');
+    assert.ok(g.made!.svg.includes(`translate(${Math.round(places[0].x * 100) / 100} `), 'their emblem spot is used');
+  });
+
+  it('fills in what is missing or unusable', () => {
+    const { g, clock } = ready(30);
+    const base = g.hand!.base[0], emblem = g.hand!.emblem[1];
+    // a colours flag that isn't in the hand, and broken emblem spots (so the usual spots are used)
+    g.setMakeDraft(g.makerId!, { base, emblem, colors: 'zz', places: [{ x: NaN, y: 0, s: 1 }] });
+    clock.advance(30_000);
+    g.tick();
+    assert.equal(g.stage, 'guessing');
+    assert.equal(g.made!.answer.base, base);
+    assert.equal(g.made!.answer.emblem, emblem);
+    assert.ok(fits(g));
+    const spot = defaultPlacements(loadFlag(base), loadFlag(emblem))[0];
+    assert.ok(g.made!.svg.includes(`translate(${Math.round(spot.x * 100) / 100} `), 'the usual emblem spot');
+  });
+
+  it('only the maker can send a draft', () => {
+    const { g, clock } = ready(30);
+    const other = g.players.find((p) => p.id !== g.makerId)!;
+    g.setMakeDraft(other.id, { title: 'Not mine' });
+    clock.advance(30_000);
+    g.tick();
+    assert.equal(g.stage, 'guessing');
+    assert.notEqual(g.made!.title, 'Not mine');
+  });
+
+  it('there is no timer when it is off', () => {
+    const { g, clock } = ready(0);
+    assert.equal(g.viewFor(null).millisLeft, null);
+    clock.advance(3_600_000);
+    g.tick();
+    assert.equal(g.stage, 'making');
+    assert.equal(g.deadline, null);
+  });
+});
+
+describe('flags that are not rectangles (Nepal)', () => {
+  it('a Nepal base is drawn centred, cut to its outline, with no box behind it', async () => {
+    const { flagShape, keepOnFlag, onFlag, emblemGroups } = await import('../src/fusion');
+    const np = loadFlag('np'), em = loadFlag('ca');
+    const shape = flagShape(np)!;
+    assert.ok(shape && shape[2] < 640, 'Nepal is narrower than the flag area');
+    assert.equal(flagShape(loadFlag('fr')), null, 'a rectangle has no shape');
+    const svg = composeParty(np, loadFlag('jp'), em, defaultPlacements(np, em));
+    assert.match(svg, / data-shaped="1"/);
+    assert.match(svg, /<mask id="flag-shape"/);
+    assert.match(svg, /viewBox="-\d+(\.\d+)? 0 640 480"/, 'moved to the middle');
+    assert.doesNotMatch(composeParty(loadFlag('fr'), loadFlag('jp'), em, defaultPlacements(loadFlag('fr'), em)), /data-shaped/);
+    // "Keep emblems on the flag" keeps it on the pennant's area
+    const gi = emblemGroups(em)[0];
+    const far = { ...defaultPlacements(np, em)[0], x: 500 };
+    assert.ok(!onFlag(em, gi, far, shape));
+    assert.ok(onFlag(em, gi, keepOnFlag(em, gi, far, shape), shape));
+  });
+});

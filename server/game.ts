@@ -6,7 +6,7 @@
 // wrong answers, hard rounds: wrong answers that look like the real ones), or by typing the names.
 
 import { randomBytes } from 'node:crypto';
-import { composeParty, emblemGroups, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H } from '../src/fusion';
+import { composeParty, defaultPlacements, emblemGroups, flagShape, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
@@ -110,6 +110,8 @@ export class PartyGame {
   guesses = new Map<string, Guess>();
   drafts = new Map<string, Guess>(); // picks so far, for players who haven't locked in
   guessDeadline: number | null = null;
+  makeDeadline: number | null = null;
+  private makeDraft: { base?: string; colors?: string; emblem?: string; places?: Placement[]; title?: string } | null = null; // the maker's flag so far
   revealedAt = 0;
   nextPresses = new Set<string>(); // players who tapped Next on this reveal
   endedAt = 0;
@@ -241,6 +243,7 @@ export class PartyGame {
       orgs: b(s.orgs, c.orgs),
       sweetSpot: b(s.sweetSpot, c.sweetSpot),
       guessSeconds: n(s.guessSeconds, 0, 300, c.guessSeconds),
+      makeSeconds: n(s.makeSeconds, 0, 600, c.makeSeconds),
       bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
       voteOwnFlag: b(s.voteOwnFlag, c.voteOwnFlag),
       emblemsOnFlag: b(s.emblemsOnFlag, c.emblemsOnFlag),
@@ -361,6 +364,8 @@ export class PartyGame {
     this.guesses.clear();
     this.drafts.clear();
     this.guessDeadline = null;
+    this.makeDeadline = null;
+    this.makeDraft = null;
     this.reveal = null;
     this.turnHints.clear();
     this.nextPresses.clear();
@@ -407,6 +412,7 @@ export class PartyGame {
     this.makerId = maker.id;
     this.hand = this.deal();
     this.stage = 'making';
+    this.makeDeadline = this.settings.makeSeconds > 0 ? this.now() + this.settings.makeSeconds * 1000 : null;
     this.bump();
   }
 
@@ -509,7 +515,8 @@ export class PartyGame {
       if (!this.settings.emblemTransforms && (r !== 0 || f || a !== 1)) throw new GameError('Mirroring, rotating and stretching emblems is switched off.');
       return r || f || a !== 1 ? { x: p.x, y: p.y, s: p.s, r, f, a } : { x: p.x, y: p.y, s: p.s };
     });
-    if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, turned[k])))
+    const area = flagShape(base) ?? undefined; // a shaped base (Nepal): its own area
+    if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, turned[k], area)))
       throw new GameError('Keep every emblem on the flag (the host has switched that on).');
     const svg = scrubIds(composeParty(base, colors, emblem, turned));
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
@@ -677,15 +684,67 @@ export class PartyGame {
     if (waiting.length === 0 && this.guesses.size > 0) this.doReveal();
   }
 
-  /** Call regularly; reveals when the guess timer runs out, and ends the vote when its timer does. */
+  /**
+   * What the maker has so far (sent as they go). If the make timer runs out, this flag is sent,
+   * with anything missing or unusable filled in (see autoMake). Checked properly only then.
+   */
+  setMakeDraft(id: string, d: { base?: unknown; colors?: unknown; emblem?: unknown; places?: unknown; title?: unknown }) {
+    if (this.stage !== 'making' || id !== this.makerId) return;
+    const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 100) : undefined);
+    this.makeDraft = {
+      base: str(d.base),
+      colors: str(d.colors),
+      emblem: str(d.emblem),
+      places: Array.isArray(d.places) ? (d.places.slice(0, 50) as Placement[]) : undefined,
+      title: str(d.title),
+    };
+  }
+
+  /**
+   * The make timer ran out: the maker's flag is sent as it is. Parts not picked yet are picked at
+   * random (colours to match the base), and emblems that can't be used go to their usual spots.
+   */
+  private autoMake() {
+    const hand = this.hand!, d = this.makeDraft ?? {};
+    const mine = (r: Role) => (d[r] && hand[r].includes(d[r]!) ? d[r]! : undefined);
+    const fits = (base: string) => (c: string) => majorColorCount(this.byCode.get(c)!.palette) === this.byCode.get(base)!.fieldColors;
+    // The maker's base if it has matching colours in the hand, else any base that does.
+    const bases = [...new Set([mine('base'), ...this.shuffle(hand.base)].filter((b): b is string => !!b))];
+    const base = bases.find((b) => hand.colors.some(fits(b)));
+    if (!base) {
+      this.nextTurn(); // no flag can be made from this hand (shouldn't happen): skip the turn
+      return;
+    }
+    const colors = mine('colors') && fits(base)(mine('colors')!) ? mine('colors')! : this.shuffle(hand.colors.filter(fits(base)))[0];
+    const emblem = mine('emblem') ?? this.shuffle(hand.emblem)[0];
+    const choice = { base, colors, emblem };
+    const spots = defaultPlacements(this.deps.loadFlag(base), this.deps.loadFlag(emblem));
+    const same = d.base === base && d.emblem === emblem && Array.isArray(d.places);
+    try {
+      this.make(this.makerId!, choice, same ? d.places! : spots, d.title);
+    } catch {
+      this.make(this.makerId!, choice, spots, d.title); // their emblem spots didn't work out
+    }
+  }
+
+  /** Call regularly; sends the flag when the make timer runs out, reveals when the guess timer does, and ends the vote when its timer does. */
   tick() {
+    if (this.stage === 'making' && this.makeDeadline !== null && this.now() >= this.makeDeadline) {
+      try {
+        this.autoMake();
+      } catch (e) {
+        this.makeDeadline = null; // stop trying (the host can still skip the turn)
+        this.bump();
+        throw e;
+      }
+    }
     if (this.stage === 'guessing' && this.guessDeadline !== null && this.now() >= this.guessDeadline) this.doReveal();
     if (this.stage === 'vote' && this.voteDeadline !== null && this.now() >= this.voteDeadline) this.closeVote();
   }
 
-  /** The next time something happens by itself (guess or vote timer), or null. */
+  /** The next time something happens by itself (make, guess or vote timer), or null. */
   get deadline(): number | null {
-    return this.stage === 'guessing' ? this.guessDeadline : this.stage === 'vote' ? this.voteDeadline : null;
+    return this.stage === 'making' ? this.makeDeadline : this.stage === 'guessing' ? this.guessDeadline : this.stage === 'vote' ? this.voteDeadline : null;
   }
 
   private doReveal() {
@@ -1002,6 +1061,7 @@ export class PartyGame {
         if (Object.keys(h).length) v.hints = h;
       }
     }
+    if (this.stage === 'making') v.millisLeft = this.makeDeadline !== null ? Math.max(0, this.makeDeadline - this.now()) : null;
     if (you && (this.stage === 'making' || this.stage === 'guessing' || this.stage === 'reveal')) {
       const coming = this.hintsComing(you);
       if (coming.length) v.hintsComing = coming;
@@ -1029,14 +1089,14 @@ export class PartyGame {
     // Waiting while someone makes a flag: the flags made so far, to look through.
     if (this.stage === 'making' && you && !isMaker)
       v.gallery = this.gallery.map((s): GalleryItem => ({
-        id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, yours: s.makerId === you, maker: s.maker,
+        id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, ...shaped(s.svg), yours: s.makerId === you, maker: s.maker,
         parts: Object.fromEntries(ROLES.map((r) => [r, ref(s.answer[r])])) as Record<Role, FlagRef>,
       }));
     if (this.stage === 'vote' || this.stage === 'end') {
       const voting = this.stage === 'vote';
       const winners = new Set(this.voteResult?.winners ?? []);
       v.gallery = (voting ? this.ballot() : this.gallery).map((s): GalleryItem => {
-        const item: GalleryItem = { id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, yours: s.makerId === you };
+        const item: GalleryItem = { id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, ...shaped(s.svg), yours: s.makerId === you };
         if (!voting) {
           item.maker = s.maker;
           if (this.player(s.makerId)?.half) item.makerHalf = true;
@@ -1095,6 +1155,9 @@ function round2(n: number) {
 function noStreaks(): Record<Role, number> {
   return { base: 0, colors: 0, emblem: 0 };
 }
+
+/** A flag that isn't a rectangle (Nepal base): screens show it without a white box behind. */
+const shaped = (svg: string) => (svg.includes(' data-shaped="1"') ? { shaped: true } : {});
 
 /** Renames every id in the SVG so the flag codes inside them ("us-a") don't give the answer away. */
 export function scrubIds(svg: string): string {
