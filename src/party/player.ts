@@ -319,7 +319,7 @@ function waitScreen(body: HTMLElement) {
     ${
       made.length
         ? `<details class="made-flags">
-      <summary>🖼️ Browse the flags made so far (${made.length})</summary>
+      <summary>Browse the flags made so far (${made.length})</summary>
       <div class="gallery">${made.map((g, i) => galleryCard(g, i)).join('')}</div>
     </details>`
         : ''

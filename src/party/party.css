@@ -467,3 +467,17 @@ button.chat-send { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; displa
 @media (prefers-reduced-motion: reduce) {
   .chat-toggle.nudge, .chat-panel { animation: none; }
 }
+
+/* Host playing too (host.ts): their phone screen in a frame over the host screen, and a button to switch. */
+button.play-toggle {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 48;
+  padding: 12px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text);
+  font-weight: 700; box-shadow: 0 6px 18px #0009;
+}
+body.chat-open .play-toggle { display: none; }
+.play-layer { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--bg); }
+.play-layer[hidden] { display: none; }
+.play-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.play-bar button { padding: 8px 12px; border: 0; border-radius: 8px; background: var(--accent); color: #1a1405; font-weight: 700; }
+.play-layer iframe { flex: 1; width: 100%; border: 0; }
+body.playing { overflow: hidden; }

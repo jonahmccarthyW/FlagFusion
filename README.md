@@ -39,6 +39,7 @@ npm run party
 Builds the game and starts the party server on port 8080. On the laptop open http://localhost:8080/host. It shows a QR code and room code. Everyone joins on their phone (same Wi-Fi). If Windows asks, allow Node.js on private networks.
 
 - **Continents** (`src/continents.ts`): switch Africa, Asia, Europe, North America, South America, Oceania or Antarctica on or off. The host and every player can change these in the lobby. South America or Antarctica alone don't have enough flags, and Start says so.
+- **Host plays too**: the host screen has a **🎮 Play too** button. It opens your own player screen on top of the host screen (join with your name as usual), and **Back to the host screen** switches back. Both stay connected, so there's no need for a second tab or device.
 - **Lobby settings for everyone**: besides continents, any player can change the number of easy and hard rounds, mirror/rotate/stretch emblems, the extra flags (territories, regions, organisations), the coolest flag vote and voting for your own flag. The other settings stay with the host.
 - **Half points** (handicap): the host can tap **½ points** next to a player, in the lobby or during the game (in the host's score list). From then on, every point that player earns (guessing, first, streaks, sweet spot, votes, winner bonus) is halved, and a ½ shows next to their name for everyone.
 - Lobby setting **Mirror, rotate and stretch emblems** (off by default, anyone in the lobby can change it): the maker gets ↔ Mirror, ⟲ ⟳ (15° steps), Wider, Taller and Straighten buttons for the selected emblem.
@@ -134,7 +135,7 @@ No laptop needed: the phone runs the server and friends join its hotspot.
    ```
 3. Turn on the phone's hotspot and have friends connect to it.
 4. In Termux: `termux-wake-lock` (keeps Termux running when the screen is off), then `npm run party`.
-5. In Chrome, open `localhost:8080/host` and show the QR code. To play too, open the join link in a second tab.
+5. In Chrome, open `localhost:8080/host` and show the QR code. To play too, tap **🎮 Play too** on the host screen.
 
 If it says it couldn't find the phone's address: with the hotspot on, run `ifconfig` in Termux and look for an `inet` address starting with `192.168.` or `10.` (not `127.0.0.1`), then start with `npm run party -- --lan-ip=<that address>`. Later: `cd FlagFusion && git pull` to update.
 

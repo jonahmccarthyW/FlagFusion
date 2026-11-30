@@ -498,12 +498,14 @@ export class PartyGame {
     const n = emblemGroups(emblem).length;
     const ok = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
     if (!Array.isArray(places) || places.length !== n) throw new GameError('Place every emblem.');
+    // Anywhere and any size the phone allows is fine, partly or all off the flag too (unless "Keep
+    // emblems on the flag" is on, below). Only broken or absurd numbers are refused.
     for (const p of places)
-      if (!ok(p?.x, -W, 2 * W) || !ok(p?.y, -H, 2 * H) || !ok(p?.s, 0.02, 20)) throw new GameError('That emblem position is off the flag.');
+      if (!ok(p?.x, -100 * W, 100 * W) || !ok(p?.y, -100 * H, 100 * H) || !ok(p?.s, 0.02, 1000)) throw new GameError("That emblem position isn't valid.");
     // Mirror / rotate / stretch: only with the lobby setting on.
     const turned = places.map((p): Placement => {
       const r = p.r ?? 0, f = p.f ?? false, a = p.a ?? 1;
-      if (!ok(r, -720, 720) || typeof f !== 'boolean' || !ok(a, 0.2, 5)) throw new GameError('That emblem position is off the flag.');
+      if (!ok(r, -720, 720) || typeof f !== 'boolean' || !ok(a, 0.2, 5)) throw new GameError("That emblem position isn't valid.");
       if (!this.settings.emblemTransforms && (r !== 0 || f || a !== 1)) throw new GameError('Mirroring, rotating and stretching emblems is switched off.');
       return r || f || a !== 1 ? { x: p.x, y: p.y, s: p.s, r, f, a } : { x: p.x, y: p.y, s: p.s };
     });

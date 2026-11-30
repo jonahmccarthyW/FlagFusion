@@ -28,6 +28,7 @@ const socket = new PartySocket(
     if (msg.t === 'hosting') {
       hosting = msg;
       localStorage.setItem(STORE, JSON.stringify({ code: msg.code, token: msg.token }));
+      if (playFrame) pointFrame(); // a new room (the old one had gone): play in that one
     } else if (msg.t === 'state') {
       view = msg.view;
       render();
@@ -47,6 +48,41 @@ const socket = new PartySocket(
 );
 const chat = startChat(socket, (m) => m.host);
 chat.show(true);
+
+// ---------------------------------------------------------------- playing too
+// The host can play in their own game without another tab: the phone page runs in a frame over the
+// host screen, and a button switches between the two. The frame stays loaded (and connected) while
+// the host screen shows.
+
+const playToggle = document.createElement('button');
+playToggle.className = 'play-toggle';
+playToggle.textContent = '🎮 Play too';
+const playLayer = document.createElement('div');
+playLayer.className = 'play-layer';
+playLayer.hidden = true;
+playLayer.innerHTML = '<div class="play-bar"><b>Your player screen</b><button class="play-back">Back to the host screen</button></div>';
+document.body.append(playToggle, playLayer);
+let playFrame: HTMLIFrameElement | null = null;
+
+function pointFrame() {
+  const src = `/party.html?room=${hosting!.code}`;
+  if (playFrame!.getAttribute('src') !== src) playFrame!.src = src;
+}
+
+function showPlayer(on: boolean) {
+  if (on && !hosting) return;
+  if (on && !playFrame) {
+    playFrame = document.createElement('iframe');
+    playFrame.title = 'Your player screen';
+    playLayer.append(playFrame);
+    playToggle.textContent = '🎮 Your player screen';
+  }
+  if (on) pointFrame();
+  playLayer.hidden = !on;
+  document.body.classList.toggle('playing', on);
+}
+playToggle.onclick = () => showPlayer(true);
+playLayer.querySelector<HTMLButtonElement>('.play-back')!.onclick = () => showPlayer(false);
 
 function render() {
   if (!view || !hosting) return;

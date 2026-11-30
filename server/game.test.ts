@@ -874,6 +874,15 @@ describe('keep emblems on the flag (host setting)', () => {
     off.g.make(off.g.makerId!, off.choice, off.places);
     assert.equal(off.g.stage, 'guessing');
 
+    // Off: a big emblem pushed far up, mostly hidden above the flag, is fine too; broken numbers aren't.
+    const up = play(false);
+    up.places[0] = { ...up.places[0], s: up.places[0].s * 30, y: -3 * FH };
+    up.g.make(up.g.makerId!, up.choice, up.places);
+    assert.equal(up.g.stage, 'guessing');
+    const bad = play(false);
+    bad.places[0] = { ...bad.places[0], y: NaN };
+    assert.throws(() => bad.g.make(bad.g.makerId!, bad.choice, bad.places), /isn't valid/);
+
     const on = play(true);
     on.places[0].x = FW - 10;
     assert.throws(() => on.g.make(on.g.makerId!, on.choice, on.places), GameError);
