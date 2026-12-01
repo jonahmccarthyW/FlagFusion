@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { composeParty, defaultPlacements, majorColors } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, SWEET_SPOT_POINTS as SW, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
+import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
 import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, scrubIds } from './game';
 
@@ -287,7 +287,7 @@ describe('scoring', () => {
     assert.equal(rows[d.id].pickCodes!.emblem, g.made!.answer.emblem);
   });
 
-  it('maker scores 0 normally', () => {
+  it('maker scores 0 for the flag', () => {
     const { g } = setup(['Ana', 'Ben', 'Cy']);
     g.updateSettings({ guessSeconds: 0 });
     g.start();
@@ -295,30 +295,7 @@ describe('scoring', () => {
     const [b, c] = g.players.filter((p) => p.id !== g.makerId);
     g.guess(b.id, picksFor(g));
     g.guess(c.id, picksFor(g, ['colors']));
-    assert.equal(g.reveal!.makerPoints, 0);
     assert.equal(g.players.find((p) => p.id === g.makerId)!.score, 0);
-  });
-
-  it('sweet-spot mode: points per part some but not all got; 0 with only one guesser', () => {
-    const { g, clock } = setup(['Ana', 'Ben', 'Cy', 'Dee']);
-    g.updateSettings({ guessSeconds: 0, sweetSpot: true });
-    g.start();
-    makeFirst(g);
-    const [b, c, d] = g.players.filter((p) => p.id !== g.makerId);
-    g.guess(b.id, picksFor(g));
-    clock.advance(10);
-    g.guess(c.id, picksFor(g));
-    clock.advance(10);
-    g.guess(d.id, picksFor(g, ['base', 'colors']));
-    // base and colours: some but not all -> sweet spot each; emblem: everyone -> 0
-    assert.equal(g.reveal!.makerPoints, 2 * SW);
-
-    const two = setup(['Ana', 'Ben']).g;
-    two.updateSettings({ guessSeconds: 0, sweetSpot: true });
-    two.start();
-    makeFirst(two);
-    two.guess(two.players.find((p) => p.id !== two.makerId)!.id, picksFor(two, ['colors']));
-    assert.equal(two.reveal!.makerPoints, 0);
   });
 
   it('nobody can guess twice or guess their own flag', () => {
@@ -994,7 +971,7 @@ describe('mirror, rotate and stretch emblems (host setting)', () => {
 describe('half points handicap (host)', () => {
   it('halves every point a marked player earns, and only theirs', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0, sweetSpot: true, bestFlagVote: true });
+    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0, bestFlagVote: true });
     g.start();
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
     g.setHalf(x.id, true);
@@ -1007,8 +984,6 @@ describe('half points handicap (host)', () => {
     assert.equal(rows[x.id].points, (3 * G + 3 * F) / 2);
     assert.equal(rows[y.id].points, 2 * G);
     assert.equal(x.score, (3 * G + 3 * F) / 2);
-    // the maker isn't halved: sweet spot on the base only
-    assert.equal(g.reveal!.makerPoints, SW);
     g.setHalf(x.id, false);
     assert.equal(g.viewFor(null).players.find((p) => p.id === x.id)!.half, false);
     assert.throws(() => g.setHalf('nobody', true), GameError);
@@ -1036,7 +1011,7 @@ describe('half points handicap (host)', () => {
 describe('extra hard mode', () => {
   it('doubles the guessing points of a player who had it on when the flag went out', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 2, hardRounds: 0, guessSeconds: 0, sweetSpot: true });
+    g.updateSettings({ easyRounds: 2, hardRounds: 0, guessSeconds: 0 });
     g.start();
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
     g.setHard(x.id, true, x.id); // a player for themselves
@@ -1050,7 +1025,7 @@ describe('extra hard mode', () => {
     assert.equal(rows[x.id].hard, true);
     assert.equal(rows[y.id].points, 2 * G);
     assert.equal(rows[y.id].hard, false);
-    assert.equal(g.reveal!.makerPoints, SW, 'the maker is not doubled');
+    assert.equal(g.players.find((p) => p.id === g.makerId)!.score, 0, 'the maker scores nothing');
   });
 
   it('counts a switch made mid-flag from the next flag, with half points too', () => {

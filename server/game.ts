@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_FACTOR, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_FACTOR, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { type Continent, CONTINENTS, continentOf } from '../src/continents';
@@ -119,7 +119,7 @@ export class PartyGame {
   chat: ChatMessage[] = [];
   private chatId = 0;
   private lastChat = new Map<string, number>();
-  reveal: { rows: RevealRow[]; makerPoints: number } | null = null;
+  reveal: { rows: RevealRow[] } | null = null;
   gallery: Shot[] = [];
   votes = new Map<string, string[]>(); // player id -> gallery ids
   voteDone = new Set<string>();
@@ -242,7 +242,6 @@ export class PartyGame {
       territories: b(s.territories, c.territories),
       regions: b(s.regions, c.regions),
       orgs: b(s.orgs, c.orgs),
-      sweetSpot: b(s.sweetSpot, c.sweetSpot),
       guessSeconds: n(s.guessSeconds, 0, 300, c.guessSeconds),
       makeSeconds: n(s.makeSeconds, 0, 600, c.makeSeconds),
       bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
@@ -834,26 +833,15 @@ export class PartyGame {
       };
     });
 
-    // Maker: nothing, unless sweet-spot mode is on: then 2 for each part some, but not all, got right.
-    const answered = rows.filter((r) => r.picks);
-    let makerPoints = 0;
-    if (this.settings.sweetSpot && answered.length >= 2) {
-      for (const role of ROLES) {
-        const k = answered.filter((r) => r.correct[role]).length;
-        if (k > 0 && k < answered.length) makerPoints += SWEET_SPOT_POINTS;
-      }
-    }
-
+    // The maker scores nothing for the flag itself (only votes at the end).
     for (const row of rows) {
       const p = this.player(row.id);
       if (p) p.score = round2(p.score + row.points);
     }
     const maker = this.player(this.makerId);
-    if (maker) makerPoints = round2(makerPoints * pointShare(maker));
-    if (maker) maker.score = round2(maker.score + makerPoints);
     if (maker)
       this.gallery.push({ id: this.makeId(), makerId: maker.id, maker: maker.name, round: this.round, svg: made.svg, title: made.title, answer: { ...made.answer }, votes: 0 });
-    this.reveal = { rows, makerPoints };
+    this.reveal = { rows };
     this.stage = 'reveal';
     this.guessDeadline = null;
     this.revealedAt = this.now();
@@ -1111,7 +1099,6 @@ export class PartyGame {
         title: this.made.title,
         answers: Object.fromEntries(ROLES.map((r) => [r, ref(this.made!.answer[r])])) as Record<Role, FlagRef>,
         rows: this.reveal.rows,
-        makerPoints: this.reveal.makerPoints,
       };
       v.millisUntilNext = Math.max(0, this.revealHold - (this.now() - this.revealedAt));
       const { maker, newRound } = this.upNext();

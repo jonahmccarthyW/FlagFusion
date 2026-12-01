@@ -58,7 +58,8 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
             <svg class="canvas" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"></svg>
           </div>
           <p class="build-help">Drag emblems to move them. Drag the corner handle to resize. Delete key removes the selected one. Emblems snap to their original spot, the main emblem spot, the flag's corners and its middle lines when you get close.
-            <label class="snap-toggle"><input type="checkbox" class="snap"> Snapping</label></p>
+            <label class="snap-toggle"><input type="checkbox" class="snap"> Snapping</label>
+            <label class="snap-toggle" title="Country names written on emblems (REPÚBLICA DEL PARAGUAY, MAYOTTE...) are left out, like the party game's host setting"><input type="checkbox" class="hide-names"> Hide names on emblems</label></p>
           <div class="layers"></div>
         </div>
         <div class="build-right">
@@ -84,6 +85,17 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   snapBox.onchange = () => {
     snapping = snapBox.checked;
     localStorage.setItem(SNAP_KEY, snapping ? 'on' : 'off');
+  };
+
+  // Hide the country names written on emblems (as the party host setting does). Remembered too.
+  const NAMES_KEY = 'ff-build-hide-names';
+  let hideNames = localStorage.getItem(NAMES_KEY) === 'on';
+  const namesBox = screen.querySelector<HTMLInputElement>('.hide-names')!;
+  namesBox.checked = hideNames;
+  namesBox.onchange = () => {
+    hideNames = namesBox.checked;
+    localStorage.setItem(NAMES_KEY, hideNames ? 'on' : 'off');
+    render();
   };
 
   const cleanup = () => {
@@ -166,7 +178,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
     const layers = state.layers
       .map((l) => {
         const f = flags.get(l.code)!;
-        const markup = f.groups[l.group].leaves.map((i) => f.leaves[i].m).join('');
+        const markup = f.groups[l.group].leaves.filter((i) => !(hideNames && f.leaves[i].t)).map((i) => f.leaves[i].m).join('');
         return `<g data-layer="${l.id}" transform="${transformOf(l)}">${l.code === base.code ? recolor(markup) : markup}</g>`;
       })
       .join('');
@@ -322,7 +334,8 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   /** Adds all of a flag's emblems (Kiribati: bird and sun), each one movable on its own. */
   async function addEmblem(code: string, center?: [number, number]) {
     const f = await get(code);
-    const groups = emblemGroups(f);
+    // With names hidden, a part that is only a name (Mayotte's MAYOTTE) isn't added.
+    const groups = emblemGroups(f).filter((gi) => !hideNames || f.groups[gi].leaves.some((i) => !f.leaves[i].t));
     if (!groups.length) return;
     // Dropped somewhere: keep the emblems' layout, centred on the drop point.
     let dx = 0, dy = 0;

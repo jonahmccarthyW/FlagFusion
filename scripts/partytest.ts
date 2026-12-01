@@ -116,7 +116,7 @@ async function main() {
     console.log(
       `turn ${turns} (${host.view!.difficulty}) maker ${maker.label} "${rv.title}": ` +
         ROLES.map((r) => `${r}=${rv.answers[r].name}`).join(', ') +
-        ` | ${rv.rows.map((r) => `${r.name}+${r.points}`).join(' ')} maker+${rv.makerPoints}`,
+        ` | ${rv.rows.map((r) => `${r.name}+${r.points}`).join(' ')}`,
     );
     await sleep(1600); // reveal hold
     others[1].send({ t: 'next' });

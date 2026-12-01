@@ -13,7 +13,7 @@ import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, voteRules, voteSummary } from './gallery';
 import { HINT_ICON, HINT_WHAT, miniHint } from './hints';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_FACTOR, FIRST_PART_POINT, GUESS_POINT, HINT_SHARE, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_FACTOR, FIRST_PART_POINT, GUESS_POINT, HINT_SHARE, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, fireBadges, halfBadge, hardBadge, PartySocket, standings, toast } from './socket';
@@ -216,7 +216,7 @@ function patch() {
     b.classList.toggle('on', on || showing);
     b.setAttribute('aria-pressed', String(on));
   });
-  set('.hint-when', guessing ? 'tap one to see it now' : 'stay on for every flag');
+  set('.hint-when', guessing ? 'tap one to see it now' : 'stays on until you tap it off');
   root.querySelectorAll<HTMLElement>('.mini-slot').forEach((slot) => (slot.innerHTML = miniHint(v.hints ?? {}, slot.dataset.role as Role)));
   const fused = root.querySelector<HTMLElement>('.fused');
   if (guessing && fused && v.svg && !fused.classList.contains('flag-gone') && fused.dataset.svg !== v.svg) {
@@ -260,11 +260,9 @@ function howToFold() {
 /** Rules and scoring for the current settings (in the How to play dropdown, updates as the settings change). */
 function howToPlay(v: View) {
   const s = v.settings;
-  const others = Math.max(1, v.players.length - 1);
   const rounds =
     [s.easyRounds && `${s.easyRounds} easy`, s.hardRounds && `${s.hardRounds} hard`].filter(Boolean).join(' then ') +
     ` round${s.easyRounds + s.hardRounds === 1 ? '' : 's'}`;
-  const maker = s.sweetSpot && others >= 2 ? `+${SWEET_SPOT_POINTS} per part some (not all) guessers get` : '0';
   const row = (icon: string, what: string, pts: string) => `<li><span>${icon}</span><span>${what}</span><b>${pts}</b></li>`;
   return `
     <ol class="rules">
@@ -278,13 +276,15 @@ function howToPlay(v: View) {
       ${row('✓', 'Right part', `+${GUESS_POINT}`)}
       ${row('⚡', 'First to lock in a right part (3+ players)', `+${FIRST_PART_POINT}`)}
       ${row('🔥', `Same part right ${STREAK_LENGTH}+ in a row`, `+${STREAK_POINTS}`)}
-      ${row('💡', 'A part you had a hint for', `½ its points`)}
-      ${row('🎨', 'Maker', maker)}
+      ${row('💡', 'Used a hint? That part is worth half', `+${GUESS_POINT * HINT_SHARE} instead of +${GUESS_POINT}`)}
+      ${row('🎨', 'Making a flag', s.bestFlagVote ? 'points from votes' : '0')}
       ${s.bestFlagVote ? row('🗳️', 'Coolest flag vote at the end: each vote your flag gets', `+${VOTE_POINT}`) : ''}
       ${s.bestFlagVote ? row('👑', 'The flag with the most votes', `+${WINNER_POINTS}`) : ''}
     </ul>
     <h3>Hints</h3>
-    <p class="tip">Switch a hint on for any part whenever you like: in the lobby, while you wait, or while you guess (it shows straight away). It stays on for every flag until you switch it off. A part you had a hint for scores half: right, ⚡ first and 🔥 streak points.</p>
+    <p class="tip">Stuck on a part? Tap its hint button. You can do it any time, even while you're guessing.</p>
+    <p class="tip"><b>The cost:</b> using a hint halves the points for that part. Get the colours right with the colours hint on and you get +${GUESS_POINT * HINT_SHARE} instead of +${GUESS_POINT}. The other parts aren't affected.</p>
+    <p class="tip">A hint stays on for every flag until you tap it off.</p>
     <ul class="points hint-list">
       ${ROLES.map((r) => row(HINT_ICON[r], `<b>${ROLE_NAME[r]}</b>: ${HINT_WHAT[r]}`, '½')).join('')}
     </ul>`;
@@ -711,7 +711,7 @@ function extraHardFlag(box: HTMLElement, seconds: number) {
  * shows it at once (and that part scores half); switching it off then only counts from the next flag.
  */
 function hintSwitches() {
-  return `<div class="hint-switches"><div class="hint-head"><b>💡 Hints</b><small class="muted">½ points for that part · <span class="hint-when"></span></small></div>
+  return `<div class="hint-switches"><div class="hint-head"><b>💡 Hints</b><small class="muted">Halves the points for that part · <span class="hint-when"></span></small></div>
     <div class="hint-btns">${ROLES.map((r) => `<button class="hint-btn" data-role="${r}" title="${ROLE_NAME[r]} hint: ${HINT_WHAT[r]}">${HINT_ICON[r]} ${ROLE_NAME[r]}</button>`).join('')}</div></div>`;
 }
 
@@ -853,7 +853,7 @@ function revealScreen(body: HTMLElement) {
   const mark = (ok: boolean) => (ok ? '<span class="ok">✓</span>' : '<span class="no">✗</span>');
 
   const headline = isMaker
-    ? `You scored ${rv.makerPoints} for your flag`
+    ? 'Your flag: here is how everyone did'
     : mine?.picks
       ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.hard ? ` <small>×${EXTRA_HARD_FACTOR} extra hard</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
       : 'No guess this time';
@@ -905,9 +905,6 @@ function revealScreen(body: HTMLElement) {
           ).join('')}<td><b>${row.points}</b></td></tr>`,
         )
         .join('')}
-        <tr class="maker-row"><td>${esc(maker?.name ?? 'Maker')} <small>(maker)</small></td><td colspan="3" class="muted small">${
-          v.settings.sweetSpot && rv.rows.filter((r) => r.picks).length >= 2 ? `sweet spot: ${SWEET_SPOT_POINTS} per part some but not all got` : 'makers score 0'
-        }</td><td><b>${rv.makerPoints}</b></td></tr>
       </tbody>
     </table>
     <h3>Scores</h3>

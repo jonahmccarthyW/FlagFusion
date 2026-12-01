@@ -7,7 +7,7 @@ import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, SWEET_SPOT_POINTS, type View } from './protocol';
+import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View } from './protocol';
 import { floatReaction } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, halfBadge, hardBadge, PartySocket, standings, toast } from './socket';
@@ -169,9 +169,7 @@ function lobbyHtml() {
         <div class="continent-chips"></div>
 
         <h2>Scoring</h2>
-        <p class="muted small">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (3+ players), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 hint after 2 misses. Makers score 0.</p>
-        <label class="toggle"><input type="checkbox" data-setting="sweetSpot"><span><b>Sweet-spot mode</b>
-          <small>Maker gets +${SWEET_SPOT_POINTS} per part some, but not all, guessers get. Needs 3+ players.</small></span></label>
+        <p class="muted small">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (3+ players), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 a hint halves that part's points. Makers score from votes only.</p>
         ${voteToggles()}
 
         <button class="big start">Start game</button>

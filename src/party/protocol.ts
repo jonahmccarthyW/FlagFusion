@@ -13,7 +13,6 @@ export const ROLE_NAME: Record<Role, string> = { base: 'Base', colors: 'Colours'
 // hint, and the winner bonus split between 2, 3 or 6 tied flags, come out as whole numbers.
 export const GUESS_POINT = 2; // per part right
 export const FIRST_PART_POINT = 2; // first to lock in a right answer for that part (3+ players)
-export const SWEET_SPOT_POINTS = 4; // maker, per part some but not all got (sweet-spot mode only)
 
 /**
  * Streaks, like the trivia game but per part: once you've got the same part (say, the emblem)
@@ -58,7 +57,6 @@ export interface Settings {
   territories: boolean;
   regions: boolean;
   orgs: boolean;
-  sweetSpot: boolean; // optional mode: maker scores 2 per part some-but-not-all guessers got right (else 0)
   guessSeconds: number; // 0 = no timer
   makeSeconds: number; // time to make a flag, 0 = no timer (when it runs out the flag is sent as it is)
   bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
@@ -80,7 +78,6 @@ export const DEFAULT_SETTINGS: Settings = {
   territories: false,
   regions: false,
   orgs: false,
-  sweetSpot: false,
   guessSeconds: 60,
   makeSeconds: 60,
   bestFlagVote: true,
@@ -138,7 +135,6 @@ export interface RevealView {
   title: string; // the flag's funny name
   answers: Record<Role, FlagRef>;
   rows: RevealRow[];
-  makerPoints: number;
 }
 
 /** A flag made this game, for the gallery at the end. */
