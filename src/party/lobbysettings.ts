@@ -51,6 +51,20 @@ export function wireSettings(box: Element, view: () => View | null, send: (m: Cl
   box.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((s) => {
     s.onchange = () => set({ [s.dataset.setting!]: Number(s.value) } as Partial<Settings>);
   });
+  // Seconds typed in a box (2.5 or 2,5): sent when you leave the box or press Enter; anything that isn't a number goes back.
+  box.querySelectorAll<HTMLInputElement>('input.seconds-input[data-setting]').forEach((inp) => {
+    const send = () => {
+      const k = inp.dataset.setting as keyof Settings;
+      const n = Number(inp.value.trim().replace(',', '.').replace(/\s*s$/i, ''));
+      const v = view();
+      if (inp.value.trim() && Number.isFinite(n)) set({ [k]: n } as Partial<Settings>);
+      else if (v) inp.value = String(v.settings[k]);
+    };
+    inp.onchange = send;
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter') inp.blur();
+    };
+  });
 }
 
 /** Shows the current settings in the controls inside `box` (whoever changed them). */
@@ -65,5 +79,9 @@ export function refreshSettings(box: Element, v: View) {
   });
   box.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
   box.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));
+  // not while it's being typed in
+  box.querySelectorAll<HTMLInputElement>('input.seconds-input[data-setting]').forEach((inp) => {
+    if (document.activeElement !== inp) inp.value = String(s[inp.dataset.setting as keyof Settings]);
+  });
   box.querySelectorAll<HTMLElement>('.sub-toggle').forEach((t) => (t.hidden = !s.bestFlagVote));
 }

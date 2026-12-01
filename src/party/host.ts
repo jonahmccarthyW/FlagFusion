@@ -151,11 +151,8 @@ function lobbyHtml() {
           </select>
         </div>
         <div class="setting">
-          <div><b>Extra hard: flag shows for</b><small>For players in extra hard mode (×2 points), before the flag hides</small></div>
-          <select data-setting="extraHardSeconds">
-            <option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option>
-            <option value="5">5 s</option><option value="7">7 s</option><option value="10">10 s</option><option value="15">15 s</option>
-          </select>
+          <div><b>Extra hard: flag shows for</b><small>Seconds before the flag hides for players in extra hard mode (×2 points). Decimals work: 2.5. From 0.5 to 30.</small></div>
+          <label class="secs-box"><input type="text" inputmode="decimal" class="seconds-input" data-setting="extraHardSeconds" size="4" aria-label="Seconds the flag shows in extra hard mode"> s</label>
         </div>
         <div class="setting">
           <div><b>Guess timer</b><small>Picks so far count when time runs out</small></div>

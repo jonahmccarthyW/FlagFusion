@@ -360,6 +360,9 @@ async function handle(conn: Conn, msg: ClientMsg) {
       needHost();
       g!.setHalf(String(msg.id), msg.on === true);
       break;
+    case 'hint':
+      g!.setHint(needPlayer(), msg.role, msg.on === true);
+      break;
     case 'hard':
       if (!room || (!conn.host && !conn.playerId)) throw new GameError('Join a game first.');
       g!.setHard(String(msg.id), msg.on === true, conn.host ? null : conn.playerId);

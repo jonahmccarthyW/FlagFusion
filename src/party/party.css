@@ -319,9 +319,6 @@ button.reaction-choice.pop { animation: reaction-pop 0.3s ease; }
 .mini-hint .pixel-flag { width: 32px; aspect-ratio: 4 / 3; border-radius: 2px; filter: blur(0.6px); box-shadow: 0 1px 3px #0009; }
 .mini-hint.pin { font-size: 15px; }
 .hint-tag { display: inline-block; font-size: 11px; font-weight: 700; color: #ffe14d; margin-left: 4px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
-.hints-coming { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #ffe14d 10%, var(--panel)); color: #ffe14d; font-size: 14px; text-align: center; }
-.option.crossed { text-decoration: line-through; opacity: 0.3; }
-.letters { font-style: normal; font-family: ui-monospace, monospace; color: #ffe14d; font-size: 15px; white-space: pre; letter-spacing: 1px; }
 
 /* reveal: three parts side by side (small flags, little scrolling) */
 .answer-extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
@@ -507,3 +504,16 @@ body.playing { overflow: hidden; }
 #host .vote-rules { max-width: 760px; margin: 10px auto; font-size: 20px; text-align: center; }
 .votes-left { margin: 6px 0 10px; font-size: 15px; }
 .votes-left b { color: var(--accent); }
+
+/* host: seconds typed in a box (extra hard) */
+.secs-box { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.seconds-input { width: 4.5em; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; text-align: right; }
+
+/* hint switches: one per part, on several screens (yellow when on) */
+.hint-switches { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.hint-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.hint-head small { font-size: 13px; }
+.hint-btns { display: flex; gap: 8px; }
+.hint-btn { flex: 1; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px; }
+.hint-btn.on { border-color: #ffe14d; color: #ffe14d; background: color-mix(in srgb, #ffe14d 14%, var(--bg)); font-weight: 700; }
+.hint-list li span:nth-child(2) { font-size: 14px; }

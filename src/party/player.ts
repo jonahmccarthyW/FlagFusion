@@ -11,9 +11,9 @@ import type { FlagData } from '../types';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, voteRules, voteSummary } from './gallery';
-import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
+import { HINT_ICON, HINT_WHAT, miniHint } from './hints';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_FACTOR, FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_FACTOR, FIRST_PART_POINT, GUESS_POINT, HINT_SHARE, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, fireBadges, halfBadge, hardBadge, PartySocket, standings, toast } from './socket';
@@ -22,6 +22,14 @@ import { cleanTitle, funnyTitle } from './titles';
 const CORNER_SNAP = 20; // flag units: how close to a corner an emblem snaps into it (a bit more than build mode, for fingers)
 
 const root = document.getElementById('player')!;
+// Hint switches (on several screens): tap to switch that part's hint on or off.
+root.addEventListener('click', (e) => {
+  const t = e.target as Element;
+  const b = t instanceof Element ? t.closest<HTMLButtonElement>('.hint-btn') : null;
+  if (!b || !me || !view) return;
+  const r = b.dataset.role as Role;
+  socket.send({ t: 'hint', role: r, on: !view.yourHintsOn?.[r] });
+});
 // Extra hard mode switch (on several screens): your own, from the next flag on.
 root.addEventListener('change', (e) => {
   const box = e.target as HTMLInputElement;
@@ -199,6 +207,22 @@ function patch() {
   // switched while a flag is being guessed: it counts from the next one
   set('.hard-when', v.stage === 'guessing' ? 'Counts from the next flag.' : '');
   set('.hard-secs', String(v.settings.extraHardSeconds));
+  // Hint switches, the hints on the part buttons, and the flag (the emblem hint moves the emblem).
+  const guessing = v.stage === 'guessing' && v.makerId !== me!.id && !v.yourPicks && !v.yourTyped;
+  root.querySelectorAll<HTMLButtonElement>('.hint-btn').forEach((b) => {
+    const r = b.dataset.role as Role;
+    const on = !!v.yourHintsOn?.[r];
+    const showing = guessing && !!v.hints && hintShown(v.hints, r);
+    b.classList.toggle('on', on || showing);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  set('.hint-when', guessing ? 'tap one to see it now' : 'stay on for every flag');
+  root.querySelectorAll<HTMLElement>('.mini-slot').forEach((slot) => (slot.innerHTML = miniHint(v.hints ?? {}, slot.dataset.role as Role)));
+  const fused = root.querySelector<HTMLElement>('.fused');
+  if (guessing && fused && v.svg && !fused.classList.contains('flag-gone') && fused.dataset.svg !== v.svg) {
+    if (fused.dataset.svg !== undefined) fused.innerHTML = v.svg.replace(/ width="\d+" height="\d+"/, '');
+    fused.dataset.svg = v.svg;
+  }
   set('.my-score', `${mine?.score ?? 0} pts`);
   set('.round-info', v.stage === 'lobby' || v.stage === 'end' ? `Room ${v.code}` : v.stage === 'vote' ? 'Voting round' : `Round ${v.round}/${v.rounds} <span class="diff-tag ${v.settings.typing ? 'typing' : v.difficulty}">${v.settings.typing ? 'typing' : v.difficulty}</span>`);
   if (v.stage === 'lobby') {
@@ -252,12 +276,17 @@ function howToPlay(v: View) {
     <h3>Points</h3>
     <ul class="points">
       ${row('✓', 'Right part', `+${GUESS_POINT}`)}
-      ${row('⚡', 'First to lock in a right part (3+ players)', `+${FIRST_PART_POINT} <small>(+${HINT_FIRST_POINT} with a hint)</small>`)}
+      ${row('⚡', 'First to lock in a right part (3+ players)', `+${FIRST_PART_POINT}`)}
       ${row('🔥', `Same part right ${STREAK_LENGTH}+ in a row`, `+${STREAK_POINTS}`)}
-      ${row('💡', `Same part wrong ${HINT_AFTER} in a row`, 'a hint')}
+      ${row('💡', 'A part you had a hint for', `½ its points`)}
       ${row('🎨', 'Maker', maker)}
       ${s.bestFlagVote ? row('🗳️', 'Coolest flag vote at the end: each vote your flag gets', `+${VOTE_POINT}`) : ''}
       ${s.bestFlagVote ? row('👑', 'The flag with the most votes', `+${WINNER_POINTS}`) : ''}
+    </ul>
+    <h3>Hints</h3>
+    <p class="tip">Switch a hint on for any part whenever you like: in the lobby, while you wait, or while you guess (it shows straight away). It stays on for every flag until you switch it off. A part you had a hint for scores half: right, ⚡ first and 🔥 streak points.</p>
+    <ul class="points hint-list">
+      ${ROLES.map((r) => row(HINT_ICON[r], `<b>${ROLE_NAME[r]}</b>: ${HINT_WHAT[r]}`, '½')).join('')}
     </ul>`;
 }
 
@@ -296,6 +325,7 @@ function lobbyScreen(body: HTMLElement) {
     <h3>Players</h3>
     <ul class="player-names chips"></ul>
     ${hardToggle()}
+    ${hintSwitches()}
     ${howToFold()}
     <details class="fold">
       <summary>Game settings <small class="muted">anyone can change these · <span class="flag-total"></span></small></summary>
@@ -337,8 +367,8 @@ function waitScreen(body: HTMLElement) {
       <h2>${esc(maker?.name ?? 'Someone')} is making a flag…</h2>
       <p class="timer" hidden></p>
       <p class="muted">Get ready to guess the base, colours and emblem.</p>
-      ${view!.hintsComing ? `<p class="hints-coming">💡 Your hints for this flag: ${comingText(view!.hintsComing)}</p>` : ''}
     </div>
+    ${hintSwitches()}
     ${hardToggle()}
     ${howToFold()}
     ${
@@ -638,6 +668,11 @@ function makeScreen(body: HTMLElement) {
 
 // ---------------------------------------------------------------- guessing
 
+/** Whether a hint for this part is showing on this flag. */
+function hintShown(h: Hints, r: Role): boolean {
+  return r === 'colors' ? !!h.colors : r === 'base' ? !!h.base : !!h.emblem;
+}
+
 function flagBox(svg: string) {
   return `<div class="fused">${svg.replace(/ width="\d+" height="\d+"/, '')}</div>`;
 }
@@ -671,6 +706,15 @@ function extraHardFlag(box: HTMLElement, seconds: number) {
   if (!box.classList.contains('flag-gone')) tick = window.setInterval(show, 200);
 }
 
+/**
+ * Your hint switches, one per part. They stay on for every flag. While you guess, switching one on
+ * shows it at once (and that part scores half); switching it off then only counts from the next flag.
+ */
+function hintSwitches() {
+  return `<div class="hint-switches"><div class="hint-head"><b>💡 Hints</b><small class="muted">½ points for that part · <span class="hint-when"></span></small></div>
+    <div class="hint-btns">${ROLES.map((r) => `<button class="hint-btn" data-role="${r}" title="${ROLE_NAME[r]} hint: ${HINT_WHAT[r]}">${HINT_ICON[r]} ${ROLE_NAME[r]}</button>`).join('')}</div></div>`;
+}
+
 /** Extra hard mode switch, for the screens where you wait (never while you guess). */
 function hardToggle() {
   return `<label class="toggle hard-toggle"><input type="checkbox" class="hard-box"><span><b>Extra hard ×${EXTRA_HARD_FACTOR}</b>
@@ -682,7 +726,8 @@ function guessScreen(body: HTMLElement) {
   const maker = v.players.find((p) => p.id === v.makerId);
   body.innerHTML = `
     <div class="guess-head"><h2>${esc(maker?.name ?? 'Someone')}'s flag</h2><span class="timer" hidden></span></div>
-    ${flagBox(v.svg ? (v.hints?.emblem ? withEmblemSpot(v.svg, v.hints.emblem) : v.svg) : '')}
+    ${flagBox(v.svg ?? '')}
+    ${hintSwitches()}
     <p class="timeout-note" hidden>Not finished? When time runs out, whatever you've picked so far counts.</p>
     <div class="guess-area"></div>`;
   if (v.extraHard) extraHardFlag(body.querySelector<HTMLElement>('.fused')!, v.extraHard);
@@ -697,7 +742,7 @@ function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
   const picks: Partial<Picks> = {};
   let active: Role = 'base';
   area.innerHTML = `
-    <div class="role-tabs">${ROLES.map((r) => `<button data-role="${r}"><small>${ROLE_NAME[r]}${miniHint(hints, r)}${myStreak(r)}</small><span class="pick-name">?</span></button>`).join('')}</div>
+    <div class="role-tabs">${ROLES.map((r) => `<button data-role="${r}"><small>${ROLE_NAME[r]}<span class="mini-slot" data-role="${r}">${miniHint(hints, r)}</span>${myStreak(r)}</small><span class="pick-name">?</span></button>`).join('')}</div>
     <p class="muted small pick-hint"></p>
     <div class="options">${options.map((o, i) => `<button class="option" data-i="${i}"><span class="tag"></span>${esc(o)}</button>`).join('')}</div>
     <button class="big lock" disabled>Lock in</button>`;
@@ -715,10 +760,6 @@ function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
       const role = ROLES.find((r) => picks[r] === i);
       b.classList.toggle('picked', !!role);
       b.querySelector('.tag')!.textContent = role ? ROLE_NAME[role] : '';
-      // 50/50: names crossed out for the part being picked
-      const crossed = !!hints.crossed?.[active]?.includes(i);
-      b.classList.toggle('crossed', crossed);
-      b.disabled = crossed;
     });
     area.querySelector('.pick-hint')!.textContent = `Tap the country that gave the ${ROLE_NAME[active].toLowerCase()}.`;
     lock.disabled = !ROLES.every((r) => picks[r] !== undefined);
@@ -754,8 +795,8 @@ function typingGuess(area: HTMLElement, hints: Hints) {
     <form class="typing">
       ${ROLES.map(
         (r) =>
-          `<label><span>${ROLE_NAME[r]}${miniHint(hints, r)}${myStreak(r)}</span><input name="${r}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Country name">${
-            hints.letters?.[r] ? `<em class="letters">✂️ ${esc(hints.letters[r]!)}</em>` : ''
+          `<label><span>${ROLE_NAME[r]}<span class="mini-slot" data-role="${r}">${miniHint(hints, r)}</span>${myStreak(r)}</span><input name="${r}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Country name">${
+            ''
           }</label>`,
       ).join('')}
       <p class="muted small">Spelling doesn't have to be perfect. Short names like USA or UK are fine.</p>
@@ -797,6 +838,7 @@ function lockedScreen(body: HTMLElement) {
     ${flagBox(v.svg ?? '')}
     <p class="center muted locked-count"></p>
     <ul class="locked-list"></ul>
+    ${isMaker ? '' : hintSwitches()}
     ${hardToggle()}`;
 }
 
@@ -820,7 +862,7 @@ function revealScreen(body: HTMLElement) {
     <h2 class="center">${headline}</h2>
     <p class="flag-title">“${esc(rv.title)}” <small>by ${esc(maker?.name ?? 'the maker')}</small></p>
     ${hardToggle()}
-    ${!isMaker && v.hintsComing ? `<p class="hints-coming">💡 Hints for your next flag: ${comingText(v.hintsComing)}</p>` : ''}
+    ${hintSwitches()}
     ${flagBox(v.svg!)}
     <div class="answers">${ROLES.map((r) => {
       const guessed = !!mine?.picks;
@@ -831,8 +873,8 @@ function revealScreen(body: HTMLElement) {
         : `<div class="no-flag small-no-flag">${mine?.picks?.[r] ? '?' : '–'}</div>`;
       const hinted = !!mine?.hinted.includes(r);
       const extras = [
-        hinted ? `<span class="hint-tag">${HINT_ICON[r]} hint</span>` : '',
-        mine?.first.includes(r) ? `<span class="first-tag">⚡ first +${hinted ? HINT_FIRST_POINT : FIRST_PART_POINT}</span>` : '',
+        hinted ? `<span class="hint-tag">${HINT_ICON[r]} hint: ½ points</span>` : '',
+        mine?.first.includes(r) ? `<span class="first-tag">⚡ first +${hinted ? FIRST_PART_POINT * HINT_SHARE : FIRST_PART_POINT}</span>` : '',
         mine?.streakBonus.includes(r)
           ? `<span class="fire big-fire">🔥 ${mine.streaks[r]} in a row +${STREAK_POINTS}</span>`
           : mine && mine.streaks[r] >= 2
@@ -859,7 +901,7 @@ function revealScreen(body: HTMLElement) {
       <tbody>${rv.rows
         .map(
           (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? ` <span class="hard-tag" title="Extra hard: points ×${EXTRA_HARD_FACTOR}">×${EXTRA_HARD_FACTOR}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
-            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(row.picks[r] || '–')}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${row.hinted.includes(r) ? HINT_FIRST_POINT : FIRST_PART_POINT}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${STREAK_POINTS}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
+            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(row.picks[r] || '–')}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: half points for this part">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${row.hinted.includes(r) ? FIRST_PART_POINT * HINT_SHARE : FIRST_PART_POINT}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${STREAK_POINTS}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
           ).join('')}<td><b>${row.points}</b></td></tr>`,
         )
         .join('')}

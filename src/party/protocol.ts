@@ -24,15 +24,13 @@ export const STREAK_LENGTH = 3;
 export const STREAK_POINTS = 2;
 
 /**
- * Catch-up hints, per part, switched on by themselves: miss the same part HINT_AFTER times in a row
- * and you get that part's hint (colours: pie chart, base: tiny blurry flag, emblem: where it sits on
- * its own flag) until you get it right again. FIFTY_AFTER misses in a row adds a 50/50 on that part
- * (half the wrong names crossed out; in typing mode the first letter and length). Being first on a
- * part you had a hint for is worth HINT_FIRST_POINT instead of FIRST_PART_POINT.
+ * Hints, per part, whenever a player wants them: switched on in the lobby, while waiting, or while
+ * guessing (then it shows at once). They stay on for every flag until switched off. A part you had a
+ * hint for scores HINT_SHARE of its points (right, first and streak). Colours: a pie chart of the
+ * colours flag's colours. Base: the base flag, tiny and blurry. Emblem: the emblem moved back to where
+ * it sits on its own flag, at its own size and angle.
  */
-export const HINT_AFTER = 2;
-export const FIFTY_AFTER = 4;
-export const HINT_FIRST_POINT = 1;
+export const HINT_SHARE = 0.5;
 
 /**
  * Best-flag vote (after the last round): everyone votes for the coolest-looking flags. A flag's
@@ -104,15 +102,7 @@ export interface FlagRef {
 export interface Hints {
   colors?: { c: string; a: number }[]; // the colours flag's main colours and how much of it each covers (adds up to 1)
   base?: string; // the base flag as a 16x12 RGB picture, base64
-  emblem?: [number, number, number, number]; // where the emblem sits on its own flag (640x480 units)
-  crossed?: Partial<Record<Role, number[]>>; // 50/50, multiple choice: option indexes that are wrong for that part
-  letters?: Partial<Record<Role, string>>; // 50/50, typing: the answer as "F _ _ _ _ _"
-}
-
-/** A hint you'll get on the next flag you guess. */
-export interface HintComing {
-  role: Role;
-  fifty: boolean;
+  emblem?: true; // the flag you see has the emblem on its own flag's spot, size and angle
 }
 
 export interface PlayerView {
@@ -140,7 +130,7 @@ export interface RevealRow {
   auto: boolean; // didn't lock in: what they had picked when time ran out
   streaks: Record<Role, number>; // after this turn
   streakBonus: Role[]; // parts whose streak earned extra points this turn
-  hinted: Role[]; // parts they had a hint for
+  hinted: Role[]; // parts they had a hint for (those parts scored HINT_SHARE)
   hard: boolean; // guessed this flag in extra hard mode (points already doubled)
 }
 
@@ -223,7 +213,7 @@ export interface View {
   millisLeft?: number | null; // make timer while making, guess timer while guessing
   hints?: Hints; // yours, while guessing
   extraHard?: number; // you guess this flag in extra hard mode: it hides after this many seconds (and svg is left out once that's long past)
-  hintsComing?: HintComing[]; // yours, for the next flag you guess
+  yourHintsOn?: Record<Role, boolean>; // your hint switches (they stay on for every flag)
   reveal?: RevealView;
   millisUntilNext?: number;
   next?: NextView; // reveal
@@ -245,6 +235,7 @@ export type ClientMsg =
   | { t: 'continent'; continent: Continent; on: boolean } // host or any player, in the lobby
   | { t: 'kick'; id: string }
   | { t: 'half'; id: string; on: boolean } // host: this player earns half points
+  | { t: 'hint'; role: Role; on: boolean } // a player: their hint for that part on or off (on while guessing: shows at once)
   | { t: 'hard'; id: string; on: boolean } // host for anyone, a player for themselves: extra hard mode from the next flag
   | { t: 'skip' }
   | { t: 'end' }

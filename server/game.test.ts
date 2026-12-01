@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { composeParty, defaultPlacements, majorColors } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { FIRST_PART_POINT as F, GUESS_POINT as G, HINT_FIRST_POINT as HF, ROLES, type Role, STREAK_POINTS as S, SWEET_SPOT_POINTS as SW, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
+import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, SWEET_SPOT_POINTS as SW, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
 import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, scrubIds } from './game';
 
@@ -712,89 +712,96 @@ describe('reactions', () => {
   });
 });
 
-describe('catch-up hints', () => {
-  /** Ana and Ben take turns making; on Ben's turns Ana guesses, getting `wrong` parts wrong. */
-  const twoPlayers = (typing = false) => {
-    const s = setup(['Ana', 'Ben']);
-    s.g.updateSettings({ easyRounds: 8, hardRounds: 0, guessSeconds: 0, typing });
+describe('hints (switched on by each player)', () => {
+  /** A game with Ana guessing the first flag (Ben makes it). */
+  const anaGuessing = (names = ['Ana', 'Ben']) => {
+    const s = setup(names);
+    s.g.updateSettings({ easyRounds: 4, hardRounds: 0, guessSeconds: 0 });
     s.g.start();
-    return s;
-  };
-  /** Plays turns until Ana is guessing again, with Ana missing `wrong` on the flags she guesses. */
-  const anaGuesses = (g: PartyGame, ana: string, ben: string, wrong: Role[]) => {
-    if (g.makerId === ana) {
-      makeFirst(g);
-      g.guess(ben, picksFor(g));
-      g.next(null);
+    const ana = s.players[0].id;
+    if (s.g.makerId === ana) {
+      makeFirst(s.g);
+      for (const p of s.g.players) if (p.id !== ana) s.g.guess(p.id, picksFor(s.g));
+      s.g.next(null);
     }
-    makeFirst(g);
-    assert.equal(g.makerId, ben);
-    g.guess(ana, picksFor(g, wrong));
-    const row = g.reveal!.rows.find((r) => r.id === ana)!;
-    g.next(null);
-    return row;
-  };
-  /** Gets Ana to the point where she's about to guess a flag. */
-  const toAnasGuess = (g: PartyGame, ana: string, ben: string) => {
-    if (g.makerId === ana) {
-      makeFirst(g);
-      g.guess(ben, picksFor(g));
-      g.next(null);
-    }
-    makeFirst(g);
+    return { ...s, ana };
   };
 
-  it('gives a colours pie chart after 2 misses in a row, only to that player, until they get it right', () => {
-    const { g, players } = twoPlayers();
-    const [ana, ben] = players.map((p) => p.id);
-    anaGuesses(g, ana, ben, ['colors']);
-    assert.equal(g.viewFor(ana).hintsComing, undefined, 'one miss is not enough');
-    anaGuesses(g, ana, ben, ['colors']);
-    assert.deepEqual(g.viewFor(ana).hintsComing, [{ role: 'colors', fifty: false }]);
-    toAnasGuess(g, ana, ben);
+  it('shows a hint switched on beforehand, only to that player, and halves that part', () => {
+    const { g, ana } = anaGuessing();
+    g.setHint(ana, 'colors', true); // while someone makes the flag
+    assert.deepEqual(g.viewFor(ana).yourHintsOn, { base: false, colors: true, emblem: false });
+    makeFirst(g);
     const h = g.viewFor(ana).hints!;
     assert.ok(h.colors && h.colors.length >= 2);
     assert.ok(Math.abs(h.colors.reduce((s, c) => s + c.a, 0) - 1) < 0.01);
     assert.equal(h.base, undefined);
     assert.equal(h.emblem, undefined);
+    const ben = g.players.find((p) => p.id !== ana)!.id;
     assert.equal(g.viewFor(ben).hints, undefined);
     assert.equal(g.viewFor(null).hints, undefined);
-    g.guess(ana, picksFor(g)); // right this time
+    g.guess(ana, picksFor(g));
     const row = g.reveal!.rows.find((r) => r.id === ana)!;
     assert.deepEqual(row.hinted, ['colors']);
-    assert.deepEqual(row.first, [], 'no "first" with a single guesser');
-    assert.equal(row.points, 3 * G + row.streakBonus.length * S);
+    assert.equal(row.points, 2 * G + G * HS);
     g.next(null);
-    assert.equal(g.viewFor(ana).hintsComing, undefined, 'got it right: hint gone');
+    assert.equal(g.viewFor(ana).yourHintsOn!.colors, true, 'stays on for the next flags');
   });
 
-  it('first on a hinted part is worth half', () => {
-    const { g, players, clock } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 8, hardRounds: 0, guessSeconds: 0 });
-    g.start();
-    const ana = players[0].id;
-    let anaTurns = 0;
-    for (;;) {
-      makeFirst(g);
-      const anaGuesses = g.makerId !== ana;
-      // Ana locks in first: colours wrong on her first 2 flags, all right on the 3rd
-      if (anaGuesses) g.guess(ana, picksFor(g, anaTurns < 2 ? ['colors'] : []));
-      for (const p of g.players)
-        if (p.id !== ana && p.id !== g.makerId) {
-          clock.advance(10);
-          g.guess(p.id, picksFor(g));
-        }
-      const row = g.reveal!.rows.find((r) => r.id === ana);
-      g.next(null);
-      if (!anaGuesses) continue;
-      if (++anaTurns < 3) continue;
-      assert.deepEqual(row!.hinted, ['colors']);
-      assert.deepEqual([...row!.first].sort(), ['base', 'colors', 'emblem']);
-      // 3 right, first on base and emblem, first on the hinted colours (worth less)
-      assert.equal(row!.points, 3 * G + 2 * F + HF + row!.streakBonus.length * S);
-      assert.ok(HF < F && Number.isInteger(HF));
-      break;
-    }
+  it('shows a hint switched on while guessing at once; switched off, it still counts for that flag', () => {
+    const { g, ana } = anaGuessing();
+    makeFirst(g);
+    assert.equal(g.viewFor(ana).hints, undefined);
+    g.setHint(ana, 'base', true);
+    const h = g.viewFor(ana).hints!;
+    assert.equal(Buffer.from(h.base!, 'base64').length, 16 * 12 * 3);
+    assert.equal(h.base, meta(g.made!.answer.base).thumb);
+    g.setHint(ana, 'base', false); // seen already
+    assert.ok(g.viewFor(ana).hints?.base);
+    g.guess(ana, picksFor(g));
+    assert.deepEqual(g.reveal!.rows.find((r) => r.id === ana)!.hinted, ['base']);
+    assert.equal(g.viewFor(ana).yourHintsOn!.base, false, 'off for the next flag');
+  });
+
+  it('emblem hint: the flag shows the emblem on its own spot, at its own size, unturned', () => {
+    const { g, ana } = anaGuessing();
+    makeFirst(g);
+    const plain = g.viewFor(ana).svg!;
+    g.setHint(ana, 'emblem', true);
+    const v = g.viewFor(ana);
+    assert.equal(v.hints!.emblem, true);
+    assert.notEqual(v.svg, plain);
+    const em = loadFlag(g.made!.answer.emblem);
+    const b = em.groups[em.primary].b;
+    assert.match(v.svg!, new RegExp(`translate\\(${b[0]} ${b[1]}\\) scale\\(1\\) translate\\(${-b[0]} ${-b[1]}\\)`));
+    const other = g.players.find((p) => p.id !== ana)!.id;
+    assert.equal(g.viewFor(other).svg, plain, 'nobody else sees it');
+  });
+
+  it('halves first and streak points on a hinted part too', () => {
+    const { g, ana, clock } = anaGuessing(['Ana', 'Ben', 'Cy']);
+    makeFirst(g);
+    g.setHint(ana, 'colors', true);
+    g.guess(ana, picksFor(g)); // first in, all right
+    for (const p of g.players)
+      if (p.id !== ana && p.id !== g.makerId) {
+        clock.advance(10);
+        g.guess(p.id, picksFor(g));
+      }
+    const row = g.reveal!.rows.find((r) => r.id === ana)!;
+    assert.deepEqual([...row.first].sort(), ['base', 'colors', 'emblem']);
+    assert.equal(row.points, 2 * (G + F) + (G + F) * HS + row.streakBonus.length * S);
+  });
+
+  it("doesn't add a hint after locking in, and refuses unknown parts", () => {
+    const { g, ana } = anaGuessing();
+    makeFirst(g);
+    g.guess(ana, picksFor(g));
+    assert.equal(g.stage, 'reveal');
+    g.setHint(ana, 'colors', true);
+    assert.deepEqual(g.reveal!.rows.find((r) => r.id === ana)!.hinted, []);
+    assert.throws(() => g.setHint(ana, 'flag', true), GameError);
+    assert.throws(() => g.setHint('nobody', 'base', true), GameError);
   });
 
   it('gives nobody "first" in a 2-player game', () => {
@@ -807,38 +814,6 @@ describe('catch-up hints', () => {
     const row = g.reveal!.rows.find((r) => r.id === guesser)!;
     assert.deepEqual(row.first, []);
     assert.equal(row.points, 3 * G);
-  });
-
-  it('gives the base and emblem hints too', () => {
-    const { g, players } = twoPlayers();
-    const [ana, ben] = players.map((p) => p.id);
-    anaGuesses(g, ana, ben, ['base', 'emblem']);
-    anaGuesses(g, ana, ben, ['base', 'emblem']);
-    toAnasGuess(g, ana, ben);
-    const h = g.viewFor(ana).hints!;
-    assert.equal(Buffer.from(h.base!, 'base64').length, 16 * 12 * 3);
-    assert.equal(h.base, meta(g.made!.answer.base).thumb);
-    assert.deepEqual(h.emblem, meta(g.made!.answer.emblem).emblem);
-    assert.equal(h.colors, undefined);
-  });
-
-  it('adds a 50/50 after 4 misses: wrong names crossed out, the same every time', () => {
-    const { g, players } = twoPlayers();
-    const [ana, ben] = players.map((p) => p.id);
-    for (let i = 0; i < 4; i++) anaGuesses(g, ana, ben, ['colors']);
-    assert.deepEqual(g.viewFor(ana).hintsComing, [{ role: 'colors', fifty: true }]);
-    toAnasGuess(g, ana, ben);
-    const crossed = g.viewFor(ana).hints!.crossed!.colors!;
-    assert.deepEqual(g.viewFor(ana).hints!.crossed!.colors, crossed);
-    const answers = ROLES.map((r) => g.made!.answer[r]);
-    assert.ok(crossed.length >= 2);
-    assert.ok(crossed.every((i) => !answers.includes(g.made!.options[i])));
-  });
-
-  it('typing mode: the 50/50 shows the first letter and the length', async () => {
-    const { letterPattern } = await import('./game');
-    assert.equal(letterPattern('France'), 'F _ _ _ _ _');
-    assert.equal(letterPattern('Sri Lanka'), 'S _ _   _ _ _ _ _');
   });
 });
 
@@ -1091,6 +1066,21 @@ describe('extra hard mode', () => {
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
     assert.equal(row.hard, false);
     assert.equal(row.points, (3 * G) / 2);
+  });
+
+  it('takes the seconds from the host, with tenths, within limits', () => {
+    const { g } = setup(['Ana']);
+    assert.equal(g.settings.extraHardSeconds, 3, 'default');
+    g.updateSettings({ extraHardSeconds: 2.5 });
+    assert.equal(g.settings.extraHardSeconds, 2.5);
+    g.updateSettings({ extraHardSeconds: 1.234 });
+    assert.equal(g.settings.extraHardSeconds, 1.2);
+    g.updateSettings({ extraHardSeconds: 0 });
+    assert.equal(g.settings.extraHardSeconds, 0.5);
+    g.updateSettings({ extraHardSeconds: 99 });
+    assert.equal(g.settings.extraHardSeconds, 30);
+    g.updateSettings({ extraHardSeconds: NaN });
+    assert.equal(g.settings.extraHardSeconds, 30, 'not a number: unchanged');
   });
 
   it('only lets players switch it for themselves', () => {

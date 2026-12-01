@@ -1,9 +1,16 @@
-// Drawing the catch-up hints on a guesser's phone: the colours pie chart, the tiny blurry base flag,
-// and the outline of where the emblem sits on its own flag.
+// Drawing the hints a guesser switches on, on their phone: the colours pie chart and the tiny blurry
+// base flag. (The emblem hint is the flag itself, with the emblem moved back to its own spot.)
 
-import { type HintComing, type Hints, ROLE_NAME, type Role } from './protocol';
+import type { Hints, Role } from './protocol';
 
 export const HINT_ICON: Record<Role, string> = { colors: '🥧', base: '🔲', emblem: '📍' };
+
+/** What each hint shows, in plain words (How to play, and the switches' tooltips). */
+export const HINT_WHAT: Record<Role, string> = {
+  colors: "a pie chart of the colours flag's colours and how much of it each covers",
+  base: 'the base flag, tiny and blurry',
+  emblem: 'the emblem moved back to where it sits on its own flag, at its own size and the right way round',
+};
 
 /** A pie chart of colours (shares add up to 1). */
 export function pieSvg(slices: { c: string; a: number }[]): string {
@@ -39,31 +46,6 @@ export function pixelFlagSvg(b64: string): string {
   return `<svg class="pixel-flag" viewBox="0 0 16 12" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
 
-/** "top right, small" for an emblem box on a 640x480 flag. */
-export function describeSpot(b: [number, number, number, number]): string {
-  const [x, y, w, h] = b;
-  const cx = (x + w / 2) / 640, cy = (y + h / 2) / 480;
-  const row = cy < 0.36 ? 'top' : cy > 0.64 ? 'bottom' : 'middle';
-  const col = cx < 0.36 ? 'left' : cx > 0.64 ? 'right' : 'centre';
-  const where = row === 'middle' && col === 'centre' ? 'in the centre' : row === 'middle' ? `on the ${col}` : col === 'centre' ? `at the ${row}` : `${row} ${col}`;
-  const area = (w * h) / (640 * 480);
-  const size = area < 0.04 ? 'small' : area < 0.15 ? 'medium-sized' : 'big';
-  return `${where}, ${size}`;
-}
-
-/**
- * Marks where the emblem sits on its own flag with a box. Its black edge under the yellow dashes
- * keeps it visible on any flag (white ones like Nepal's too); the rest of the flag stays as it is.
- */
-export function withEmblemSpot(svg: string, b: [number, number, number, number]): string {
-  const [x, y, w, h] = b;
-  const box =
-    `<g class="hint-spot" pointer-events="none">` +
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width="8"/>` +
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#ffe14d" stroke-width="4" stroke-dasharray="14 8"/></g>`;
-  return svg.replace(/<\/svg>\s*$/, `${box}</svg>`);
-}
-
 /** Percentages for the pie's tooltip: "red 50%, white 30%...". */
 const pieTitle = (slices: { c: string; a: number }[]) => slices.map((s) => `${Math.round(s.a * 100)}%`).join(' / ');
 
@@ -71,12 +53,6 @@ const pieTitle = (slices: { c: string; a: number }[]) => slices.map((s) => `${Ma
 export function miniHint(h: Hints, r: Role): string {
   if (r === 'colors' && h.colors) return `<span class="mini-hint" title="Colours hint: ${pieTitle(h.colors)}">${pieSvg(h.colors)}</span>`;
   if (r === 'base' && h.base) return `<span class="mini-hint" title="Base hint: the base flag, blurry">${pixelFlagSvg(h.base)}</span>`;
-  if (r === 'emblem' && h.emblem) return `<span class="mini-hint pin" title="Emblem hint: the box on the flag is where it sits on its own flag (${describeSpot(h.emblem)})">📍</span>`;
-  if (h.crossed?.[r] || h.letters?.[r]) return `<span class="mini-hint pin" title="50/50">✂️</span>`;
+  if (r === 'emblem' && h.emblem) return `<span class="mini-hint pin" title="Emblem hint: the emblem is where it sits on its own flag, at its own size and angle">📍</span>`;
   return '';
-}
-
-/** "🥧 Colours, 🔲 Base (+ 50/50)" */
-export function comingText(coming: HintComing[]): string {
-  return coming.map((c) => `${HINT_ICON[c.role]} ${ROLE_NAME[c.role]}${c.fifty ? ' + ✂️ 50/50' : ''}`).join(', ');
 }

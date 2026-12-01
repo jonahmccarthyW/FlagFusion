@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_FACTOR, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_FACTOR, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { type Continent, CONTINENTS, continentOf } from '../src/continents';
@@ -47,16 +47,12 @@ export interface Player {
   joinedAt: number;
   device: string | null; // the phone it joined from
   streaks: Record<Role, number>; // right in a row, per part (see STREAK_LENGTH)
-  misses: Record<Role, number>; // wrong in a row, per part (see HINT_AFTER)
+  hintsOn: Record<Role, boolean>; // hints they've switched on (they stay on for every flag until switched off)
   half: boolean; // the host gave this player a handicap: every point they earn is halved
   hard: boolean; // extra hard mode: the flag shows for a few seconds, guessing points count double (from the next flag on)
 }
 
 /** A guesser's hints for the current flag. */
-interface TurnHints {
-  roles: Role[]; // parts with a hint
-  hints: Hints;
-}
 
 interface Made {
   answer: Record<Role, string>; // codes
@@ -67,6 +63,7 @@ interface Made {
   hard: Set<string>; // guessers in extra hard mode when this flag went out (switching mid-flag counts from the next one)
   hardSeconds: number; // how long it shows them (the setting when it went out)
   at: number; // when it went out
+  hintSvg: string; // the same flag with the emblem on its own flag's spot, size and angle (emblem hint)
 }
 
 /** A flag that was played (made and revealed), kept for the gallery at the end of the game. */
@@ -130,7 +127,7 @@ export class PartyGame {
   voteResult: VoteResult | null = null;
   tieBreak: string[] | null = null; // during a tie-break round: the tied flags' ids
   private lastReact = new Map<string, number>();
-  private turnHints = new Map<string, TurnHints>(); // player id -> this flag's hints, made once so the 50/50 doesn't change
+  private turnHints = new Map<string, Set<Role>>(); // player id -> parts they've had a hint for on this flag (once seen, it counts)
   private madeThisRound = new Set<string>();
   private matcher: NameMatcher;
   private thumbs = new Map<string, Buffer>();
@@ -180,7 +177,7 @@ export class PartyGame {
       throw new GameError('Someone already has that name.');
     }
     if (this.players.length >= 12) throw new GameError('This game is full (12 players).');
-    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), misses: noStreaks(), half: false, hard: false };
+    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), hintsOn: { base: false, colors: false, emblem: false }, half: false, hard: false };
     this.players.push(p);
     this.bump();
     return p;
@@ -252,7 +249,8 @@ export class PartyGame {
       voteOwnFlag: b(s.voteOwnFlag, c.voteOwnFlag),
       emblemsOnFlag: b(s.emblemsOnFlag, c.emblemsOnFlag),
       emblemTransforms: b(s.emblemTransforms, c.emblemTransforms),
-      extraHardSeconds: n(s.extraHardSeconds, 1, 30, c.extraHardSeconds),
+      // tenths of a second allowed (2.5 s)
+      extraHardSeconds: typeof s.extraHardSeconds === 'number' && Number.isFinite(s.extraHardSeconds) ? Math.min(30, Math.max(0.5, Math.round(s.extraHardSeconds * 10) / 10)) : c.extraHardSeconds,
       hideNames: b(s.hideNames, c.hideNames),
       continentsOff: Array.isArray(s.continentsOff) ? CONTINENTS.filter((k) => s.continentsOff!.includes(k)) : c.continentsOff,
     };
@@ -315,7 +313,7 @@ export class PartyGame {
     } finally {
       this.recent = [];
     }
-    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks()), (p.misses = noStreaks())));
+    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
     this.clearGallery();
     this.round = 1;
     this.turn = 0;
@@ -330,7 +328,7 @@ export class PartyGame {
     if (this.stage !== 'end') throw new GameError('The game is still going.');
     if (this.now() - this.endedAt < this.endHold) return; // the final scores have only just come up
     this.stage = 'lobby';
-    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks()), (p.misses = noStreaks())));
+    this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
     this.clearTurn();
     this.clearGallery();
     this.makerId = null;
@@ -543,12 +541,19 @@ export class PartyGame {
     if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, turned[k], area)))
       throw new GameError('Keep every emblem on the flag (the host has switched that on).');
     const svg = scrubIds(composeParty(base, colors, emblem, turned));
+    // Emblem hint: the same flag with the emblem where it sits on its own flag, its own size, unturned.
+    const ownSpot = emblemGroups(emblem).map((gi): Placement => ({ x: emblem.groups[gi].b[0], y: emblem.groups[gi].b[1], s: 1 }));
+    const hintSvg = scrubIds(composeParty(base, colors, emblem, ownSpot));
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
     const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
     const hard = new Set(this.guessers().filter((p) => p.hard).map((p) => p.id));
-    this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept, hard, hardSeconds: this.settings.extraHardSeconds, at: this.now() };
+    this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept, hard, hardSeconds: this.settings.extraHardSeconds, at: this.now(), hintSvg };
     this.guesses.clear();
     this.turnHints.clear();
+    for (const p of this.guessers()) {
+      const on = ROLES.filter((r) => p.hintsOn[r]);
+      if (on.length) this.turnHints.set(p.id, new Set(on));
+    }
     this.stage = 'guessing';
     this.guessDeadline = this.settings.guessSeconds > 0 ? this.now() + this.settings.guessSeconds * 1000 : null;
     this.bump();
@@ -663,40 +668,45 @@ export class PartyGame {
 
   // ------------------------------------------------------------ hints
 
-  /** Parts a player will get a hint for (missed HINT_AFTER+ times in a row). */
-  hintsComing(id: string): HintComing[] {
+  /**
+   * A player switches a hint on or off for a part. It stays that way for every flag until they switch
+   * it again. Switched on while guessing (before locking in), it shows on this flag at once. A hint
+   * seen on a flag counts for that flag even if it's switched off again (half points for that part).
+   */
+  setHint(id: string, role: unknown, on: boolean) {
     const p = this.player(id);
-    if (!p) return [];
-    return ROLES.filter((r) => p.misses[r] >= HINT_AFTER).map((role) => ({ role, fifty: p.misses[role] >= FIFTY_AFTER }));
+    if (!p) throw new GameError("That player isn't in this game.");
+    if (!ROLES.includes(role as Role)) throw new GameError('Unknown part.');
+    const r = role as Role;
+    p.hintsOn[r] = on;
+    if (on && this.stage === 'guessing' && id !== this.makerId && !this.guesses.has(id)) {
+      const used = this.turnHints.get(id) ?? new Set<Role>();
+      used.add(r);
+      this.turnHints.set(id, used);
+    }
+    this.bump();
   }
 
-  /** A guesser's hints for the current flag (worked out once per flag). */
-  hintsFor(id: string): TurnHints {
-    let t = this.turnHints.get(id);
-    if (t) return t;
+  /** Parts a guesser has a hint for on this flag, in ROLES order. */
+  hintedParts(id: string): Role[] {
+    const used = this.turnHints.get(id);
+    return used ? ROLES.filter((r) => used.has(r)) : [];
+  }
+
+  /** What a guesser's hints show on this flag. */
+  hintsFor(id: string): Hints {
     const made = this.made!;
     const meta = (r: Role) => this.byCode.get(made.answer[r])!;
-    const coming = this.hintsComing(id);
     const hints: Hints = {};
-    for (const { role, fifty } of coming) {
+    for (const role of this.hintedParts(id)) {
       if (role === 'colors') {
         const major = majorColors(meta('colors').palette);
         const total = major.reduce((sum, c) => sum + c.a, 0) || 1;
         hints.colors = major.map((c) => ({ c: c.c, a: Math.round((c.a / total) * 1000) / 1000 })).sort((a, b) => b.a - a.a);
       } else if (role === 'base') hints.base = meta('base').thumb;
-      else if (meta('emblem').emblem) hints.emblem = [...meta('emblem').emblem!] as [number, number, number, number];
-      if (!fifty) continue;
-      if (this.settings.typing) (hints.letters ??= {})[role] = letterPattern(meta(role).name);
-      else {
-        // Cross out about half of the names that aren't an answer for any part.
-        const answers = new Set(ROLES.map((r) => made.answer[r]));
-        const spare = made.options.map((c, i) => [c, i] as const).filter(([c]) => !answers.has(c)).map(([, i]) => i);
-        (hints.crossed ??= {})[role] = this.shuffle(spare).slice(0, Math.ceil(spare.length / 2)).sort((a, b) => a - b);
-      }
+      else hints.emblem = true;
     }
-    t = { roles: coming.map((c) => c.role), hints };
-    this.turnHints.set(id, t);
-    return t;
+    return hints;
   }
 
   private guessers() {
@@ -802,12 +812,8 @@ export class PartyGame {
     const rows: RevealRow[] = this.guessers().map((p) => {
       const g = this.guesses.get(p.id);
       const correct = Object.fromEntries(ROLES.map((r) => [r, !!g && isRight(g, r)])) as Record<Role, boolean>;
-      const right = ROLES.filter((r) => correct[r]).length;
       const first = ROLES.filter((r) => firstOn[r] === p.id);
-      const hinted = this.hintsFor(p.id).roles;
-      // First on a part you had a hint for is worth less.
-      const firstPoints = first.reduce((sum, r) => sum + (hinted.includes(r) ? HINT_FIRST_POINT : FIRST_PART_POINT), 0);
-      const points = right * GUESS_POINT + firstPoints;
+      const hinted = this.hintedParts(p.id);
       const picks = !g
         ? null
         : g.typed
@@ -817,11 +823,13 @@ export class PartyGame {
       const streaks = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? p.streaks[r] + 1 : 0])) as Record<Role, number>;
       const streakBonus = ROLES.filter((r) => streaks[r] >= STREAK_LENGTH);
       p.streaks = streaks;
-      // Misses per part (wrong, blank or no guess), for hints on later flags.
-      p.misses = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? 0 : p.misses[r] + 1])) as Record<Role, number>;
+      // Per part: right, first and streak points, halved for a part they had a hint for.
+      const partPoints = (r: Role) =>
+        ((correct[r] ? GUESS_POINT : 0) + (first.includes(r) ? FIRST_PART_POINT : 0) + (streakBonus.includes(r) ? STREAK_POINTS : 0)) * (hinted.includes(r) ? HINT_SHARE : 1);
+      const points = ROLES.reduce((sum, r) => sum + partPoints(r), 0);
       return {
         id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus, hinted,
-        points: round2((points + streakBonus.length * STREAK_POINTS) * pointShare(p) * (made.hard.has(p.id) ? EXTRA_HARD_FACTOR : 1)),
+        points: round2(points * pointShare(p) * (made.hard.has(p.id) ? EXTRA_HARD_FACTOR : 1)),
         hard: made.hard.has(p.id),
       };
     });
@@ -1090,15 +1098,14 @@ export class PartyGame {
       v.yourTyped = g?.typed ?? null;
       v.millisLeft = this.guessDeadline !== null ? Math.max(0, this.guessDeadline - this.now()) : null;
       if (this.stage === 'guessing' && you && !isMaker && this.player(you)) {
-        const h = this.hintsFor(you).hints;
+        const h = this.hintsFor(you);
         if (Object.keys(h).length) v.hints = h;
+        if (h.emblem && v.svg) v.svg = this.made.hintSvg; // the emblem moved to its own spot, size and angle
       }
     }
     if (this.stage === 'making') v.millisLeft = this.makeDeadline !== null ? Math.max(0, this.makeDeadline - this.now()) : null;
-    if (you && (this.stage === 'making' || this.stage === 'guessing' || this.stage === 'reveal')) {
-      const coming = this.hintsComing(you);
-      if (coming.length) v.hintsComing = coming;
-    }
+    const youP = you ? this.player(you) : undefined;
+    if (youP) v.yourHintsOn = { ...youP.hintsOn };
     if (this.stage === 'reveal' && this.made && this.reveal) {
       v.reveal = {
         title: this.made.title,
@@ -1159,21 +1166,6 @@ export class PartyGame {
     }
     return v;
   }
-}
-
-/** "France" -> "F _ _ _ _ _" (first letter, then a gap per letter; spaces stay wide). */
-export function letterPattern(name: string): string {
-  let first = true;
-  return [...name]
-    .map((ch) => {
-      if (!/\p{L}/u.test(ch)) return ch === ' ' ? ' ' : ch;
-      if (first) {
-        first = false;
-        return ch;
-      }
-      return '_';
-    })
-    .join(' ');
 }
 
 /** Extra hard: how long after the flag goes out it may still be sent to a phone that (re)loads (slow phones, a dropped connection). */
