@@ -379,16 +379,8 @@
     "note": "the Southern Cross is one emblem; the Commonwealth star is separate"
   },
   "hm": {
-    "groups": [
-      [
-        8,
-        9,
-        10,
-        11,
-        12
-      ]
-    ],
-    "note": "the Southern Cross is one emblem; the Commonwealth star is separate"
+    "exclude": true,
+    "note": "no flag of its own (same as Australia)"
   },
   "tk": {
     "groups": [
@@ -722,5 +714,61 @@
       }
     ],
     "note": "the white marks along the bottom of the hat are see-through"
+  },
+  "gf": {
+    "wikimediaFlag": true,
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+  },
+  "gp": {
+    "wikimediaFlag": true,
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+  },
+  "yt": {
+    "wikimediaFlag": true,
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+  },
+  "re": {
+    "wikimediaFlag": true,
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+  },
+  "bl": {
+    "wikimediaFlag": true,
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+  },
+  "pm": {
+    "wikimediaFlag": true,
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+  },
+  "wf": {
+    "wikimediaFlag": true,
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+  },
+  "cp": {
+    "exclude": true,
+    "note": "no flag of its own (uses the French tricolour)"
+  },
+  "mf": {
+    "exclude": true,
+    "note": "no flag of its own (uses the French tricolour)"
+  },
+  "sh": {
+    "exclude": true,
+    "note": "flag-icons draws the Union Jack; Saint Helena, Ascension and Tristan da Cunha each have their own entry (sh-hl, sh-ac, sh-ta)"
+  },
+  "bq": {
+    "exclude": true,
+    "note": "no flag of its own (same as the Netherlands)"
+  },
+  "dg": {
+    "exclude": true,
+    "note": "no flag of its own (same as British Indian Ocean Territory)"
+  },
+  "um": {
+    "exclude": true,
+    "note": "no flag of its own (same as the United States)"
+  },
+  "sj": {
+    "exclude": true,
+    "note": "no flag of its own (same as Norway)"
   }
 }

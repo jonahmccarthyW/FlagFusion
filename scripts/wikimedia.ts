@@ -104,6 +104,14 @@ export const COMMONS: Record<string, string> = {
   zm: 'Flag of Zambia.svg',
   zw: 'Flag of Zimbabwe.svg',
   va: 'Flag of the Vatican City.svg',
+  // whole flags (overrides.json wikimediaFlag): flag-icons draws these as the French tricolour
+  gf: 'Flag of French Guiana.svg',
+  gp: 'Flag of Guadeloupe (local).svg',
+  yt: 'Flag of Mayotte (local).svg',
+  re: 'Proposed flag of Réunion (VAR).svg',
+  bl: 'Flag of Saint Barthélemy (local).svg',
+  pm: 'Flag of Saint-Pierre and Miquelon.svg',
+  wf: 'Flag of Wallis and Futuna.svg',
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

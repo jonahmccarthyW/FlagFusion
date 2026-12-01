@@ -61,6 +61,7 @@ interface Overrides {
     name?: string; // the name players see, when flag-icons' name isn't the usual one
     holes?: { cut: number[]; from: number[] }[]; // pieces "cut" become see-through holes in pieces "from" (indexes as before; every other override counts pieces after the holes are taken out)
     wikimediaEmblem?: boolean; // use the detailed emblem from sources/wikimedia/<code>.svg (see scripts/wikimedia.ts)
+    wikimediaFlag?: boolean; // use the whole flag from sources/wikimedia/<code>.svg (stretched to 4:3), for flags flag-icons draws wrong (e.g. the French tricolour for territories with their own flag)
     noCanton?: boolean;
     cantonBox?: number[]; // exact canton box when the drawing spills past it
     noStriped?: boolean;
@@ -364,7 +365,7 @@ function splitCompoundPaths(root: Element, inNonRender = false) {
 /** The flag-icons SVG, with any colour fixes from overrides.json applied, and the detailed
  *  Wikimedia emblem swapped in when the override asks for it. */
 function sourceSvg(code: string, ov: Overrides[string] = {}): string {
-  let src = fs.readFileSync(path.join(SRC, `${code}.svg`), 'utf8');
+  let src = ov.wikimediaFlag ? wikimediaFlagSvg(code) : fs.readFileSync(path.join(SRC, `${code}.svg`), 'utf8');
   for (const [from, to] of Object.entries(ov.recolor ?? {})) src = src.replace(new RegExp(from, 'gi'), to);
   for (const [from, to] of ov.replace ?? []) {
     if (!src.includes(from)) throw new Error(`${code}: override "replace" text not found: ${from}`);
@@ -377,19 +378,10 @@ function sourceSvg(code: string, ov: Overrides[string] = {}): string {
 const WIKI = path.join(ROOT, 'sources/wikimedia');
 
 /**
- * flag-icons' field (stripes etc, already 4:3) with the emblem taken from the detailed Wikimedia
- * drawing of the same flag. The Wikimedia emblem is found where the flag-icons emblem sits (same
- * place relative to the flag), then fitted into the flag-icons emblem box without stretching.
+ * The Wikimedia SVG of a flag, cleaned of editor data, ids prefixed (so they can't clash) and put on
+ * the 640 x 480 canvas: scaled uniformly (fw x fh, top-left) or, with `stretch`, filling all of it.
  */
-export function hybridSvg(code: string, fiSrc: string, ov: Overrides[string] = {}): string {
-  // flag-icons pieces, to know where its emblem is and which pieces are field
-  const fi = extractFlag(code, code, { ...ov, wikimediaEmblem: false }).data;
-  const emb = new Set(emblemGroupsOf(fi.groups, fi.leaves, fi.primary));
-  if (!emb.size) return fiSrc;
-  const T = emb.size ? [...emb].map((gi) => fi.groups[gi].b).reduce(union) : null;
-  if (!T) return fiSrc;
-
-  // Wikimedia flag, ids prefixed (so they can't clash), scaled uniformly into the 640 x 480 canvas
+function readWikimedia(code: string, stretch: boolean): { normalized: string; fw: number; fh: number } {
   let wm = fs.readFileSync(path.join(WIKI, `${code}.svg`), 'utf8')
     // drop editor annotations (Inkscape/Sodipodi) and metadata: they draw nothing and confuse renderers
     .replace(/<(sodipodi|inkscape):[\w-]+[^>]*\/>/g, '')
@@ -407,7 +399,8 @@ export function hybridSvg(code: string, fiSrc: string, ov: Overrides[string] = {
   const num = (v: string | null) => parseFloat(v ?? '') || 0;
   const vb = vbAttr ? vbAttr.trim().split(/[\s,]+/).map(Number) : [0, 0, num(root.getAttribute('width')), num(root.getAttribute('height'))];
   const s = Math.min(W / vb[2], H / vb[3]);
-  const fw = vb[2] * s, fh = vb[3] * s;
+  const sx = stretch ? W / vb[2] : s, sy = stretch ? H / vb[3] : s;
+  const fw = vb[2] * sx, fh = vb[3] * sy;
   const inner = children(root).map((c) => serialize(c)).join('');
   const presentation = attrString(root, new Set([...ROOT_SKIP, 'preserveAspectRatio', 'class']));
   // keep the file's namespace declarations (Inkscape files use inkscape:/sodipodi: attributes)
@@ -415,7 +408,30 @@ export function hybridSvg(code: string, fiSrc: string, ov: Overrides[string] = {
     .filter((a) => a.name.startsWith('xmlns:') && a.name !== 'xmlns:xlink')
     .map((a) => ` ${a.name}="${a.value}"`)
     .join('');
-  const normalized = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} viewBox="0 0 ${W} ${H}"><g transform="scale(${s}) translate(${-vb[0]} ${-vb[1]})"${presentation}>${inner}</g></svg>`;
+  const normalized = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} viewBox="0 0 ${W} ${H}"><g transform="scale(${sx} ${sy}) translate(${-vb[0]} ${-vb[1]})"${presentation}>${inner}</g></svg>`;
+  return { normalized, fw, fh };
+}
+
+/** The whole Wikimedia flag, stretched to 4:3 like flag-icons' flags. */
+function wikimediaFlagSvg(code: string): string {
+  return readWikimedia(code, true).normalized;
+}
+
+/**
+ * flag-icons' field (stripes etc, already 4:3) with the emblem taken from the detailed Wikimedia
+ * drawing of the same flag. The Wikimedia emblem is found where the flag-icons emblem sits (same
+ * place relative to the flag), then fitted into the flag-icons emblem box without stretching.
+ */
+export function hybridSvg(code: string, fiSrc: string, ov: Overrides[string] = {}): string {
+  // flag-icons pieces, to know where its emblem is and which pieces are field
+  const fi = extractFlag(code, code, { ...ov, wikimediaEmblem: false }).data;
+  const emb = new Set(emblemGroupsOf(fi.groups, fi.leaves, fi.primary));
+  if (!emb.size) return fiSrc;
+  const T = emb.size ? [...emb].map((gi) => fi.groups[gi].b).reduce(union) : null;
+  if (!T) return fiSrc;
+
+  // Wikimedia flag, ids prefixed (so they can't clash), scaled uniformly into the 640 x 480 canvas
+  const { normalized, fw, fh } = readWikimedia(code, false);
   const { defs: wmDefs, rawLeaves } = piecesOf(normalized);
 
   // Where the emblem is on the Wikimedia flag: around the same centre (relative to the flag).

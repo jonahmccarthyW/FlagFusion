@@ -8,10 +8,10 @@ export type FlagSet = 'country' | 'territory' | 'region' | 'org';
 const ORGS = new Set(['asean', 'cefta', 'eac', 'eu', 'arab', 'pc', 'un']);
 const REGIONS = new Set(['es-pv', 'es-ct', 'es-ga', 'gb-eng', 'gb-nir', 'gb-sct', 'gb-wls', 'ic']);
 const TERRITORIES = new Set([
-  'ax', 'as', 'ai', 'aq', 'aw', 'bm', 'bq', 'bv', 'io', 'ky', 'cx', 'cc', 'ck', 'cw', 'fk', 'fo', 'gf', 'pf',
-  'tf', 'gi', 'gl', 'gp', 'gu', 'gg', 'hm', 'hk', 'im', 'je', 'mo', 'mq', 'yt', 'ms', 'nc', 'nu', 'nf', 'mp',
-  'pn', 'pr', 're', 'bl', 'sh', 'mf', 'pm', 'sx', 'gs', 'sj', 'tk', 'tc', 'um', 'vg', 'vi', 'wf', 'eh',
-  'sh-ac', 'sh-hl', 'sh-ta', 'cp', 'dg',
+  'ax', 'as', 'ai', 'aq', 'aw', 'bm', 'bv', 'io', 'ky', 'cx', 'cc', 'ck', 'cw', 'fk', 'fo', 'gf', 'pf',
+  'tf', 'gi', 'gl', 'gp', 'gu', 'gg', 'hk', 'im', 'je', 'mo', 'mq', 'yt', 'ms', 'nc', 'nu', 'nf', 'mp',
+  'pn', 'pr', 're', 'bl', 'pm', 'sx', 'gs', 'tk', 'tc', 'vg', 'vi', 'wf', 'eh',
+  'sh-ac', 'sh-hl', 'sh-ta',
 ]);
 
 export function flagSet(code: string): FlagSet {
