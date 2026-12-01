@@ -3,7 +3,7 @@
 
 import { flagUrl, loadFlag } from './data';
 import { el, esc } from './dom';
-import { colorMap as colorMapOf, defaultPlacements, emblemGroups, flagArea, H, keepOnFlag, majorColors, recolorer, shapeFrame, W } from './fusion';
+import { colorMap as colorMapOf, defaultPlacements, emblemGroups, flagArea, H, keepOnFlag, majorColors, recolorer, shapeFrame, snapToCorner, W } from './fusion';
 import { flagSet, type SetChoice, setAllowed } from './sets';
 import type { Box, FlagData, FlagMeta } from './types';
 
@@ -57,7 +57,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
           <div class="canvas-wrap">
             <svg class="canvas" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"></svg>
           </div>
-          <p class="build-help">Drag emblems to move them. Drag the corner handle to resize. Delete key removes the selected one. Emblems snap to their original spot, the main emblem spot and the flag's middle lines when you get close.
+          <p class="build-help">Drag emblems to move them. Drag the corner handle to resize. Delete key removes the selected one. Emblems snap to their original spot, the main emblem spot, the flag's corners and its middle lines when you get close.
             <label class="snap-toggle"><input type="checkbox" class="snap"> Snapping</label></p>
           <div class="layers"></div>
         </div>
@@ -391,7 +391,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
     if (drag.mode === 'move') {
       l.x = drag.x + px - drag.start[0];
       l.y = drag.y + py - drag.start[1];
-      // Snap to its original spot, the base flag's main emblem spot, or the middle lines.
+      // Snap to its original spot, the base flag's main emblem spot, the four corners, or the middle lines.
       const w = l.from[2] * l.s, h = l.from[3] * l.s;
       const cx = l.x + w / 2, cy = l.y + h / 2;
       const spots: [number, number][] = [[l.from[0] + l.from[2] / 2, l.from[1] + l.from[3] / 2]];
@@ -401,9 +401,13 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
         spots.push([b[0] + b[2] / 2, b[1] + b[3] / 2]);
       }
       const spot = snapping ? spots.find(([sx, sy]) => Math.hypot(cx - sx, cy - sy) < SNAP) : undefined;
+      // corners only on a rectangular base (Nepal's outline has no corners there)
+      const corner = snapping && !flagArea(base) ? snapToCorner(l.x, l.y, w, h, SNAP) : null;
       if (spot) {
         l.x = spot[0] - w / 2;
         l.y = spot[1] - h / 2;
+      } else if (corner) {
+        [l.x, l.y] = corner;
       } else if (snapping) {
         // The flag's vertical and horizontal middle lines, each on its own (Nepal's own middle).
         const [mx, my] = shapeFrame(base)?.middle ?? [W / 2, H / 2];

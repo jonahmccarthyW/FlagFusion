@@ -18,13 +18,16 @@
   },
   "lk": {
     "emblemBox": [
-      220,
-      20,
-      410,
-      445
+      285,
+      120,
+      280,
+      235
     ],
-    "note": "green/orange bands are field, lion panel is the emblem",
-    "wikimediaEmblem": true
+    "note": "green/orange bands, the maroon panel and the bo leaves are field; only the lion is the emblem",
+    "wikimediaEmblem": true,
+    "wikimediaDrop": [
+      "M424 206h720v488H424z"
+    ]
   },
   "ai": {
     "cantonBox": [
@@ -121,7 +124,7 @@
   },
   "pc": {
     "mergeEmblems": true,
-    "note": "canoe and waves are one emblem; the star ring is another",
+    "note": "the star ring and the blue curve that closes it are one emblem; the canoe and waves are another",
     "groups": [
       [
         1,
@@ -149,7 +152,8 @@
         23,
         24,
         25,
-        26
+        26,
+        27
       ]
     ]
   },
@@ -225,7 +229,14 @@
     "wikimediaEmblem": true
   },
   "bo": {
-    "wikimediaEmblem": true
+    "wikimediaEmblem": true,
+    "writing": [
+      [
+        706,
+        712
+      ]
+    ],
+    "note": "name written on the emblem: BOLIVIA"
   },
   "ec": {
     "wikimediaEmblem": true
@@ -240,10 +251,24 @@
     "wikimediaEmblem": true
   },
   "sv": {
-    "wikimediaEmblem": true
+    "wikimediaEmblem": true,
+    "writing": [
+      [
+        2,
+        42
+      ]
+    ],
+    "note": "name written on the emblem: REPUBLICA DE EL SALVADOR EN LA AMERICA CENTRAL"
   },
   "ni": {
-    "wikimediaEmblem": true
+    "wikimediaEmblem": true,
+    "writing": [
+      [
+        2,
+        37
+      ]
+    ],
+    "note": "name written on the emblem: REPUBLICA DE NICARAGUA AMERICA CENTRAL"
   },
   "sm": {
     "wikimediaEmblem": true
@@ -355,16 +380,26 @@
     "note": "the two stars are one emblem"
   },
   "pg": {
+    "holes": [
+      {
+        "cut": [
+          3
+        ],
+        "from": [
+          2
+        ]
+      }
+    ],
     "groups": [
       [
+        3,
         4,
         5,
         6,
-        7,
-        8
+        7
       ]
     ],
-    "note": "the Southern Cross is one emblem; the bird is separate"
+    "note": "the red streak in the bird is the flag showing through (a hole, so it isn't red on other flags); the Southern Cross is one emblem; the bird is separate"
   },
   "au": {
     "groups": [
@@ -725,7 +760,13 @@
   },
   "yt": {
     "wikimediaFlag": true,
-    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia; name written on the emblem: MAYOTTE",
+    "writing": [
+      [
+        1,
+        7
+      ]
+    ]
   },
   "re": {
     "wikimediaFlag": true,
@@ -733,7 +774,13 @@
   },
   "bl": {
     "wikimediaFlag": true,
-    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia; name written on the emblem: OUANALAO (the island's own name)",
+    "writing": [
+      [
+        18,
+        25
+      ]
+    ]
   },
   "pm": {
     "wikimediaFlag": true,
@@ -770,5 +817,110 @@
   "sj": {
     "exclude": true,
     "note": "no flag of its own (same as Norway)"
+  },
+  "cx": {
+    "holes": [
+      {
+        "cut": [
+          5
+        ],
+        "from": [
+          4
+        ]
+      }
+    ],
+    "note": "the bird's eye is the flag showing through (a hole, so it isn't green on other flags)"
+  },
+  "na": {
+    "holes": [
+      {
+        "cut": [
+          5
+        ],
+        "from": [
+          4
+        ]
+      }
+    ],
+    "note": "the ring between the sun's rays and its disc is the flag showing through (a hole, so it isn't blue on other flags)"
+  },
+  "nu": {
+    "groups": [
+      [
+        9,
+        10
+      ],
+      [
+        11,
+        12,
+        13,
+        14
+      ]
+    ],
+    "note": "the star in the blue disc is one emblem; the four small stars are another"
+  },
+  "ke": {
+    "replace": [
+      [
+        "<path fill=\"#b00\" d=\"M640.5 168H377c-9-24-39-72-57-72s-48 48-57 72H-.2v144H263c9 24 39 72 57 72s48-48 57-72h263.5z\"/>",
+        "<path fill=\"#b00\" d=\"M-.2 168h640.7v144H-.2z\"/><path fill=\"#b00\" d=\"M320 96c18 0 48 48 57 72c9 24 15 48 15 72s-6 48-15 72c-9 24-39 72-57 72s-48-48-57-72c-9-24-15-48-15-72s6-48 15-72c9-24 39-72 57-72z\"/>"
+      ]
+    ],
+    "note": "the red stripe and the red of the shield are separate pieces, so the shield keeps its red as an emblem and the base is a plain stripe"
+  },
+  "py": {
+    "replace": [
+      [
+        "<circle cx=\"300\" cy=\"165\" r=\"42.2\" stroke-width=\"1.1\"/>",
+        "<circle cx=\"300\" cy=\"165\" r=\"42.2\" stroke-width=\"1.1\" fill=\"#fff\"/>"
+      ]
+    ],
+    "note": "the seal gets its white disc, so it isn't see-through on other flags; name written on the emblem: REPUBLICA DEL PARAGUAY",
+    "writing": [
+      [
+        6,
+        25
+      ]
+    ]
+  },
+  "eac": {
+    "writing": [
+      [
+        12,
+        35
+      ],
+      [
+        75,
+        77
+      ]
+    ],
+    "note": "name written on the emblem: JUMUIYA YA AFRIKA MASHARIKI and EAC"
+  },
+  "gu": {
+    "writing": [
+      [
+        13,
+        16
+      ]
+    ],
+    "note": "name written on the emblem: GUAM"
+  },
+  "do": {
+    "writing": [
+      [
+        180,
+        198
+      ]
+    ],
+    "note": "name written on the emblem: REPUBLICA DOMINICANA"
+  },
+  "vi": {
+    "writing": [
+      [
+        91,
+        92
+      ]
+    ],
+    "note": "name written on the emblem: the V and I"
   }
 }

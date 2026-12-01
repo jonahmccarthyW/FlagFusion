@@ -10,7 +10,7 @@
     <use xlink:href="#ke-a" width="100%" height="100%" fill="#fff"/>
   </g>
   <use xlink:href="#ke-b" width="100%" height="100%" transform="matrix(-1 0 0 1 640 0)"/>
-  <path fill="#b00" d="M640.5 168H377c-9-24-39-72-57-72s-48 48-57 72H-.2v144H263c9 24 39 72 57 72s48-48 57-72h263.5z"/>
+  <path fill="#b00" d="M-.2 168h640.7v144H-.2z"/><path fill="#b00" d="M320 96c18 0 48 48 57 72c9 24 15 48 15 72s-6 48-15 72c-9 24-39 72-57 72s-48-48-57-72c-9-24-15-48-15-72s6-48 15-72c9-24 39-72 57-72z"/>
   <path id="ke-c" d="M377 312c9-24 15-48 15-72s-6-48-15-72c-9 24-15 48-15 72s6 48 15 72"/>
   <use xlink:href="#ke-c" width="100%" height="100%" transform="matrix(-1 0 0 1 640 0)"/>
   <g fill="#fff" transform="matrix(3 0 0 3 320 240)">

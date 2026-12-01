@@ -61,6 +61,8 @@ interface Overrides {
     name?: string; // the name players see, when flag-icons' name isn't the usual one
     holes?: { cut: number[]; from: number[] }[]; // pieces "cut" become see-through holes in pieces "from" (indexes as before; every other override counts pieces after the holes are taken out)
     wikimediaEmblem?: boolean; // use the detailed emblem from sources/wikimedia/<code>.svg (see scripts/wikimedia.ts)
+    writing?: number[][]; // [from, to] piece ranges (final indexes, as in public/data) that are a country's name written on an emblem: hidden by the host setting "Hide names on emblems"
+    wikimediaDrop?: string[]; // with wikimediaEmblem: Wikimedia pieces whose markup contains one of these texts are left out of the emblem (e.g. a background panel)
     wikimediaFlag?: boolean; // use the whole flag from sources/wikimedia/<code>.svg (stretched to 4:3), for flags flag-icons draws wrong (e.g. the French tricolour for territories with their own flag)
     noCanton?: boolean;
     cantonBox?: number[]; // exact canton box when the drawing spills past it
@@ -447,7 +449,8 @@ export function hybridSvg(code: string, fiSrc: string, ov: Overrides[string] = {
     if (!box) continue;
     const mx = box[0] + box[2] / 2, my = box[1] + box[3] / 2;
     const reachesEdge = box[0] <= edge || box[1] <= edge || box[0] + box[2] >= fw - edge || box[1] + box[3] >= fh - edge;
-    if (mx >= area[0] && mx <= area[0] + area[2] && my >= area[1] && my <= area[1] + area[3] && !reachesEdge && box[2] < 0.9 * fw)
+    const dropped = ov.wikimediaDrop?.some((t) => raw.m.includes(t));
+    if (mx >= area[0] && mx <= area[0] + area[2] && my >= area[1] && my <= area[1] + area[3] && !reachesEdge && box[2] < 0.9 * fw && !dropped)
       picked.push({ m: raw.m, b: box });
   }
   if (!picked.length) {
@@ -839,7 +842,7 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
     code,
     name,
     defs,
-    leaves: leaves.map(({ area, color, mask, ...l }) => ({ ...l, b: roundBox(l.b) })),
+    leaves: leaves.map(({ area, color, mask, ...l }, i) => ({ ...l, b: roundBox(l.b), ...((ov.writing ?? []).some(([a, z]) => i >= a && i <= z) ? { t: true } : {}) })),
     groups,
     primary,
     canton,

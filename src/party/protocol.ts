@@ -62,6 +62,7 @@ export interface Settings {
   voteOwnFlag: boolean; // players may vote for their own flags too
   emblemsOnFlag: boolean; // makers can't move or resize an emblem off the edge of the flag
   emblemTransforms: boolean; // makers can mirror, rotate and stretch emblems
+  hideNames: boolean; // country names written on emblems (REPUBLICA DEL PARAGUAY, MAYOTTE...) are left out
   continentsOff: Continent[]; // flags from these continents are left out (anyone in the lobby can change it)
 }
 
@@ -82,6 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voteOwnFlag: false,
   emblemsOnFlag: false,
   emblemTransforms: false,
+  hideNames: false,
   continentsOff: [],
 };
 

@@ -28,7 +28,7 @@ Open the address it prints (usually http://localhost:5173). The parts review pag
 
 ## Build mode
 
-`src/build.ts`: pick a base flag (shown without its emblems), optionally paint it in another flag's colors, and add emblems from any flag (click to add at its original spot, or drag onto the flag). Emblems can be moved, resized, nudged with arrow keys (+/- to resize) and removed with Delete, and they snap back to their original spot when dragged close to it. **Save image** downloads a PNG.
+`src/build.ts`: pick a base flag (shown without its emblems), optionally paint it in another flag's colors, and add emblems from any flag (click to add at its original spot, or drag onto the flag). Emblems can be moved, resized, nudged with arrow keys (+/- to resize) and removed with Delete, and they snap to their original spot, the base's emblem spot, the four corners and the middle lines when dragged close to them. **Save image** downloads a PNG.
 
 ## Party mode (play on phones)
 
@@ -43,6 +43,8 @@ Builds the game and starts the party server on port 8080. On the laptop open htt
 - **Lobby settings for everyone**: besides continents, any player can change the number of easy and hard rounds, mirror/rotate/stretch emblems, the extra flags (territories, regions, organisations), the coolest flag vote and voting for your own flag. The other settings stay with the host.
 - **Half points** (handicap): the host can tap **½ points** next to a player, in the lobby or during the game (in the host's score list). From then on, every point that player earns (guessing, first, streaks, sweet spot, votes, winner bonus) is halved, and a ½ shows next to their name for everyone.
 - Lobby setting **Mirror, rotate and stretch emblems** (off by default, anyone in the lobby can change it): the maker gets ↔ Mirror, ⟲ ⟳ (15° steps), Wider, Taller and Straighten buttons for the selected emblem.
+- Host setting **Hide names on emblems** (off by default): country names written on emblems are left out, so they don't give the answer away (REPÚBLICA DEL PARAGUAY, EL SALVADOR, NICARAGUA, REPÚBLICA DOMINICANA, BOLIVIA, MAYOTTE, GUAM, OUANALAO, the EAC's name and the US Virgin Islands' V I). Mottos stay. The pieces are marked with `writing` in `scripts/overrides.json`.
+- Emblems snap flush into a corner of the flag when dragged close to one.
 - Host setting **Keep emblems on the flag** (off by default): makers can't drag or resize an emblem past the flag's edges.
 - Anyone in the lobby picks easy and hard rounds (easy first) and extra flag sets (territories, regions, organisations). The host picks multiple choice or typing, the make and guess timers, and sweet-spot scoring for the maker.
 - **Make timer** (host setting, 60 s by default, can be off): the maker sees it count down, and so do the others while they wait. When it runs out, the flag is sent as it is on the maker's phone: the parts showing (the first of each row until they tap another), the emblem where it was put and the name typed. If the phone never sent anything (it didn't load), random parts from the hand are used.

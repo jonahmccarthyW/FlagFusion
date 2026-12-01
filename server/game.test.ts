@@ -897,6 +897,46 @@ describe('keep emblems on the flag (host setting)', () => {
   });
 });
 
+describe('hide names on emblems (host setting)', () => {
+  it('takes the written names off emblems, renumbering pieces and parts', async () => {
+    const { emblemGroups, withoutWriting } = await import('../src/fusion');
+    const py = loadFlag('py');
+    const named = py.leaves.filter((l) => l.t).length;
+    assert.equal(named, 20, 'REPUBLICA DEL PARAGUAY');
+    const bare = withoutWriting(py);
+    assert.equal(bare.leaves.length, py.leaves.length - named);
+    assert.ok(bare.leaves.every((l) => !l.t));
+    assert.equal(emblemGroups(bare).length, emblemGroups(py).length, 'the seal is still one part');
+    for (const F of [bare, withoutWriting(loadFlag('yt'))])
+      for (const [gi, g] of F.groups.entries()) assert.ok(g.leaves.every((i) => F.leaves[i] && F.leaves[i].g === gi), `${F.code}: parts point at their own pieces`);
+    // Mayotte's MAYOTTE letters were parts of their own: they're gone, the coat of arms stays the main emblem
+    const yt = loadFlag('yt');
+    const ytBare = withoutWriting(yt);
+    assert.ok(emblemGroups(ytBare).length < emblemGroups(yt).length);
+    assert.ok(ytBare.groups[ytBare.primary].leaves.length > 50);
+    assert.equal(withoutWriting(loadFlag('fr')), loadFlag('fr'), 'a flag without names is untouched');
+  });
+
+  it('leaves the names out of the made flag only when switched on', async () => {
+    const { withoutWriting } = await import('../src/fusion');
+    const play = (on: boolean) => {
+      const { g } = setup(['Ana', 'Ben']);
+      g.updateSettings({ guessSeconds: 0, hideNames: on });
+      g.start();
+      g.hand!.emblem[0] = 'py';
+      const base = g.hand!.base[0];
+      const colors = g.hand!.colors.find((c) => colorCount(c) === meta(base).fieldColors)!;
+      const choice = { base, colors, emblem: 'py' };
+      const em = on ? withoutWriting(loadFlag('py')) : loadFlag('py');
+      g.make(g.makerId!, choice, defaultPlacements(loadFlag(base), em));
+      return g.made!.svg;
+    };
+    const letter = loadFlag('py').leaves.find((l) => l.t)!.m.match(/ d="([^"]{20})/)![1]; // a bit of the R's outline
+    assert.ok(play(false).includes(letter));
+    assert.ok(!play(true).includes(letter));
+  });
+});
+
 describe('continents', () => {
   it('anyone can switch continents off in the lobby, and their flags leave the game', async () => {
     const { continentOf } = await import('../src/continents');

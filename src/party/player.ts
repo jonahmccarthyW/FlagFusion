@@ -6,7 +6,7 @@
 
 import './party.css';
 import { loadFlag } from '../data';
-import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagArea, keepOnFlag, onFlag, type Placement } from '../fusion';
+import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagArea, keepOnFlag, onFlag, type Placement, snapToCorner, withoutWriting } from '../fusion';
 import type { FlagData } from '../types';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
@@ -18,6 +18,8 @@ import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, fireBadges, halfBadge, PartySocket, standings, toast } from './socket';
 import { cleanTitle, funnyTitle } from './titles';
+
+const CORNER_SNAP = 20; // flag units: how close to a corner an emblem snaps into it (a bit more than build mode, for fingers)
 
 const root = document.getElementById('player')!;
 const params = new URLSearchParams(location.search);
@@ -509,6 +511,10 @@ function makeScreen(body: HTMLElement) {
       p.x = drag.p.x + x - drag.sx;
       p.y = drag.p.y + y - drag.sy;
       p.s = drag.p.s; // keeping it on Nepal's pennant may shrink it: only while it needs to
+      // Snap flush into a corner when dragged close to one (not on Nepal's outline, which has no corners there).
+      const { w, h } = boxOf(drag.k);
+      const corner = flagArea(flags.get(choice.base)!) ? null : snapToCorner(p.x, p.y, w, h, CORNER_SNAP);
+      if (corner) [p.x, p.y] = corner;
     } else {
       const { from } = boxOf(drag.k);
       const a = p.a ?? 1;
@@ -603,7 +609,7 @@ function makeScreen(body: HTMLElement) {
   };
 
   marks();
-  Promise.all(ROLES.flatMap((r) => hand[r].map((f) => loadFlag(f.code).then((d) => flags.set(f.code, d)))))
+  Promise.all(ROLES.flatMap((r) => hand[r].map((f) => loadFlag(f.code).then((d) => flags.set(f.code, view!.settings.hideNames ? withoutWriting(d) : d)))))
     .then(draw)
     .catch(() => (preview.innerHTML = '<p class="error">Could not load the flags. Check your connection.</p>'));
 }

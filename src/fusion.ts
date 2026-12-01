@@ -275,6 +275,25 @@ export function emblemGroupsOf(groups: Group[], leaves: Leaf[], primary: number)
   return [primary, ...rest];
 }
 
+/**
+ * The flag without the country names written on its emblems (pieces marked t, see overrides.json
+ * "writing"), for the host setting "Hide names on emblems". Pieces and parts are renumbered, and a
+ * part that was only writing (Mayotte's MAYOTTE) is gone, so server and phones must both use this.
+ */
+export function withoutWriting(F: FlagData): FlagData {
+  if (!F.leaves.some((l) => l.t)) return F;
+  const newLeaf = new Map<number, number>();
+  F.leaves.forEach((l, i) => { if (!l.t) newLeaf.set(i, newLeaf.size); });
+  const keptGroups = F.groups.map((g, gi) => (g.leaves.some((i) => newLeaf.has(i)) ? gi : -1)).filter((gi) => gi >= 0);
+  const newGroup = new Map(keptGroups.map((gi, n) => [gi, n]));
+  const leaves = F.leaves.filter((l) => !l.t).map((l) => ({ ...l, g: l.g >= 0 ? (newGroup.get(l.g) ?? -1) : -1 }));
+  const groups = keptGroups.map((gi) => ({ ...F.groups[gi], leaves: F.groups[gi].leaves.filter((i) => newLeaf.has(i)).map((i) => newLeaf.get(i)!) }));
+  let primary = newGroup.get(F.primary) ?? -1;
+  if (primary < 0 && groups.length) primary = groups.reduce((best, g, gi) => (g.a > groups[best].a ? gi : best), 0);
+  const canton = F.canton && { ...F.canton, leaves: F.canton.leaves.filter((i) => newLeaf.has(i)).map((i) => newLeaf.get(i)!) };
+  return { ...F, leaves, groups, primary, canton };
+}
+
 export function emblemGroups(F: FlagData): number[] {
   return emblemGroupsOf(F.groups, F.leaves, F.primary);
 }
@@ -299,6 +318,15 @@ export function baseColors(F: FlagData): ReturnType<typeof majorColors> {
  * "mirror, rotate and stretch"): r = degrees clockwise about its centre, f = mirrored left-right,
  * a = stretch (width multiplied by a; 1 = its own shape). x, y is the corner before rotating.
  */
+/**
+ * Top-left corner that puts a w x h emblem flush into the flag corner it is near (both of its edges
+ * within `dist` flag units of that corner's edges), or null when it isn't near one.
+ */
+export function snapToCorner(x: number, y: number, w: number, h: number, dist: number): [number, number] | null {
+  for (const cx of [0, W - w]) for (const cy of [0, H - h]) if (Math.abs(x - cx) < dist && Math.abs(y - cy) < dist) return [cx, cy];
+  return null;
+}
+
 export interface Placement {
   x: number;
   y: number;

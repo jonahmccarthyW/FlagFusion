@@ -141,6 +141,8 @@ function lobbyHtml() {
         ${transformsToggle()}
         <label class="toggle"><input type="checkbox" data-setting="emblemsOnFlag"><span><b>Keep emblems on the flag</b>
           <small>Makers can't drag or resize an emblem past the edge of the flag.</small></span></label>
+        <label class="toggle"><input type="checkbox" data-setting="hideNames"><span><b>Hide names on emblems</b>
+          <small>Country names written on emblems (REPÚBLICA DEL PARAGUAY, MAYOTTE, EAC...) are left out, so they don't give the answer away.</small></span></label>
         <div class="setting">
           <div><b>Make timer</b><small>When time runs out the flag is sent as it is on the maker's phone.</small></div>
           <select data-setting="makeSeconds">

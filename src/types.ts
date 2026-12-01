@@ -6,6 +6,7 @@ export interface Leaf {
   k: 'f' | 'e'; // field or emblem
   g: number; // emblem group index, -1 for field
   c: boolean; // part of the canton
+  t?: true; // a country's name written on an emblem (hidden by the host setting "Hide names on emblems")
   b: Box;
 }
 

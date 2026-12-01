@@ -6,7 +6,7 @@
 // wrong answers, hard rounds: wrong answers that look like the real ones), or by typing the names.
 
 import { randomBytes } from 'node:crypto';
-import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H } from '../src/fusion';
+import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
@@ -248,6 +248,7 @@ export class PartyGame {
       voteOwnFlag: b(s.voteOwnFlag, c.voteOwnFlag),
       emblemsOnFlag: b(s.emblemsOnFlag, c.emblemsOnFlag),
       emblemTransforms: b(s.emblemTransforms, c.emblemTransforms),
+      hideNames: b(s.hideNames, c.hideNames),
       continentsOff: Array.isArray(s.continentsOff) ? CONTINENTS.filter((k) => s.continentsOff!.includes(k)) : c.continentsOff,
     };
     if (next.continentsOff.length === CONTINENTS.length) next.continentsOff = c.continentsOff;
@@ -416,6 +417,12 @@ export class PartyGame {
     this.bump();
   }
 
+  /** A flag's drawing, without the country names on its emblems when the host hides them. */
+  private flag(code: string): FlagData {
+    const F = this.deps.loadFlag(code);
+    return this.settings.hideNames ? withoutWriting(F) : F;
+  }
+
   /** Flags allowed by the chosen sets, one of each look-alike group. */
   pool(): FlagMeta[] {
     const key = `${this.settings.territories}${this.settings.regions}${this.settings.orgs}${this.settings.continentsOff.join()}`;
@@ -500,7 +507,7 @@ export class PartyGame {
     if (majorColors(colorsMeta.palette).length !== baseMeta.fieldColors)
       throw new GameError(`${baseMeta.name} has ${baseMeta.fieldColors} colours, so pick colours from a flag with ${baseMeta.fieldColors} colours.`);
 
-    const [base, colors, emblem] = ROLES.map((r) => this.deps.loadFlag(choice[r]));
+    const [base, colors, emblem] = ROLES.map((r) => this.flag(choice[r]));
     const n = emblemGroups(emblem).length;
     const ok = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
     if (!Array.isArray(places) || places.length !== n) throw new GameError('Place every emblem.');
@@ -718,7 +725,7 @@ export class PartyGame {
     const colors = mine('colors') && fits(base)(mine('colors')!) ? mine('colors')! : this.shuffle(hand.colors.filter(fits(base)))[0];
     const emblem = mine('emblem') ?? this.shuffle(hand.emblem)[0];
     const choice = { base, colors, emblem };
-    const spots = defaultPlacements(this.deps.loadFlag(base), this.deps.loadFlag(emblem));
+    const spots = defaultPlacements(this.flag(base), this.flag(emblem));
     const same = d.base === base && d.emblem === emblem && Array.isArray(d.places);
     try {
       this.make(this.makerId!, choice, same ? d.places! : spots, d.title);
