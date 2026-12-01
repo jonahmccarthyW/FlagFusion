@@ -1054,6 +1054,71 @@ describe('half points handicap (host)', () => {
   });
 });
 
+describe('extra hard mode', () => {
+  it('doubles the guessing points of a player who had it on when the flag went out', () => {
+    const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ easyRounds: 2, hardRounds: 0, guessSeconds: 0, sweetSpot: true });
+    g.start();
+    const [x, y] = g.players.filter((p) => p.id !== g.makerId);
+    g.setHard(x.id, true, x.id); // a player for themselves
+    assert.equal(g.viewFor(null).players.find((p) => p.id === x.id)!.hard, true);
+    makeFirst(g);
+    g.guess(x.id, picksFor(g)); // first in, all right
+    clock.advance(10);
+    g.guess(y.id, picksFor(g, ['base']));
+    const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
+    assert.equal(rows[x.id].points, (3 * G + 3 * F) * 2);
+    assert.equal(rows[x.id].hard, true);
+    assert.equal(rows[y.id].points, 2 * G);
+    assert.equal(rows[y.id].hard, false);
+    assert.equal(g.reveal!.makerPoints, SW, 'the maker is not doubled');
+  });
+
+  it('counts a switch made mid-flag from the next flag, with half points too', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ easyRounds: 2, hardRounds: 0, guessSeconds: 0 });
+    g.start();
+    const x = g.players.find((p) => p.id !== g.makerId)!;
+    makeFirst(g);
+    g.setHard(x.id, true, null); // the host, while the flag is being guessed
+    assert.equal(g.viewFor(x.id).extraHard, undefined, 'not for this flag');
+    g.setHalf(x.id, true);
+    g.guess(x.id, picksFor(g));
+    const row = g.reveal!.rows.find((r) => r.id === x.id)!;
+    assert.equal(row.hard, false);
+    assert.equal(row.points, (3 * G) / 2);
+  });
+
+  it('only lets players switch it for themselves', () => {
+    const { g, players } = setup(['Ana', 'Ben']);
+    assert.throws(() => g.setHard(players[0].id, true, players[1].id), GameError);
+    assert.throws(() => g.setHard('nobody', true, null), GameError);
+    g.setHard(players[0].id, true, null);
+    g.setHard(players[0].id, false, players[0].id);
+    assert.equal(players[0].hard, false);
+  });
+
+  it('stops sending the flag to that player once its few seconds are long past, until they lock in', async () => {
+    const { EXTRA_HARD_SECONDS } = await import('../src/party/protocol');
+    const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ guessSeconds: 0 });
+    g.start();
+    const [x, y] = g.players.filter((p) => p.id !== g.makerId);
+    g.setHard(x.id, true, x.id);
+    makeFirst(g);
+    assert.equal(g.viewFor(x.id).extraHard, true);
+    assert.ok(g.viewFor(x.id).svg, 'shown at first');
+    clock.advance(EXTRA_HARD_SECONDS * 1000 + 1000);
+    assert.ok(g.viewFor(x.id).svg, 'a slow phone can still load it');
+    clock.advance(60_000);
+    assert.equal(g.viewFor(x.id).svg, undefined);
+    assert.ok(g.viewFor(y.id).svg, 'others keep it');
+    assert.ok(g.viewFor(null).svg, 'and the host');
+    g.guess(x.id, picksFor(g));
+    assert.ok(g.viewFor(x.id).svg, 'back once locked in');
+  });
+});
+
 describe('Next on the reveal', () => {
   /** Plays one flag up to its reveal. */
   const toReveal = (g: PartyGame) => {

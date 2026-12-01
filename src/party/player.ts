@@ -13,15 +13,20 @@ import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, voteSummary } from './gallery';
 import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_FACTOR, EXTRA_HARD_SECONDS, FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
-import { esc, fireBadges, halfBadge, PartySocket, standings, toast } from './socket';
+import { esc, fireBadges, halfBadge, hardBadge, PartySocket, standings, toast } from './socket';
 import { cleanTitle, funnyTitle } from './titles';
 
 const CORNER_SNAP = 20; // flag units: how close to a corner an emblem snaps into it (a bit more than build mode, for fingers)
 
 const root = document.getElementById('player')!;
+// Extra hard mode switch (on several screens): your own, from the next flag on.
+root.addEventListener('change', (e) => {
+  const box = e.target as HTMLInputElement;
+  if (box.classList?.contains('hard-box') && me) socket.send({ t: 'hard', id: me.id, on: box.checked });
+});
 const params = new URLSearchParams(location.search);
 let code = (params.get('room') ?? '').toUpperCase();
 const tokenKey = (c: string) => `ff-party-${c}`;
@@ -190,6 +195,9 @@ function patch() {
   const mine = v.players.find((p) => p.id === me!.id);
   const set = (sel: string, html: string) => root.querySelectorAll(sel).forEach((e) => (e.innerHTML = html));
   set('.who', esc(mine?.name ?? ''));
+  root.querySelectorAll<HTMLInputElement>('.hard-box').forEach((b) => (b.checked = !!mine?.hard));
+  // switched while a flag is being guessed: it counts from the next one
+  set('.hard-when', v.stage === 'guessing' ? 'Counts from the next flag.' : '');
   set('.my-score', `${mine?.score ?? 0} pts`);
   set('.round-info', v.stage === 'lobby' || v.stage === 'end' ? `Room ${v.code}` : v.stage === 'vote' ? 'Voting round' : `Round ${v.round}/${v.rounds} <span class="diff-tag ${v.settings.typing ? 'typing' : v.difficulty}">${v.settings.typing ? 'typing' : v.difficulty}</span>`);
   if (v.stage === 'lobby') {
@@ -198,14 +206,14 @@ function patch() {
     const settings = root.querySelector('.lobby-settings');
     if (settings) refreshSettings(settings, v);
   }
-  set('.player-names', v.players.map((p) => `<li class="${p.connected ? '' : 'away'}">${esc(p.name)}${halfBadge(p)}</li>`).join(''));
+  set('.player-names', v.players.map((p) => `<li class="${p.connected ? '' : 'away'}">${esc(p.name)}${halfBadge(p)}${hardBadge(p)}</li>`).join(''));
   const guessers = v.players.filter((p) => p.id !== v.makerId && p.connected);
   set('.locked-count', `${guessers.filter((p) => p.locked).length} of ${guessers.length} locked in`);
   set('.locked-list', guessers.map((p) => `<li class="${p.locked ? 'done' : ''}">${p.locked ? '✓' : '…'} ${esc(p.name)}</li>`).join(''));
   set(
     '.scoreboard',
     standings(v.players)
-      .map((p) => `<li class="${p.id === me!.id ? 'me' : ''}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${halfBadge(p)}${fireBadges(p.streaks)}</span><b>${p.score}</b></li>`)
+      .map((p) => `<li class="${p.id === me!.id ? 'me' : ''}"><span class="place">${p.place}</span><span class="nm">${esc(p.name)}${halfBadge(p)}${hardBadge(p)}${fireBadges(p.streaks)}</span><b>${p.score}</b></li>`)
       .join(''),
   );
   // Bar chart of the scores (waiting for a flag to be made, and the end)
@@ -291,6 +299,7 @@ function lobbyScreen(body: HTMLElement) {
       <h3>Extra flags</h3>
       ${extraFlagToggles()}
     </section>
+    ${hardToggle()}
     <section class="how-to"></section>
     <button class="leave link">Leave game</button>`;
   body.querySelector<HTMLButtonElement>('.leave')!.onclick = leave;
@@ -319,6 +328,7 @@ function waitScreen(body: HTMLElement) {
       <p class="muted">Get ready to guess the base, colours and emblem.</p>
       ${view!.hintsComing ? `<p class="hints-coming">💡 Your hints for this flag: ${comingText(view!.hintsComing)}</p>` : ''}
     </div>
+    ${hardToggle()}
     ${
       made.length
         ? `<details class="made-flags">
@@ -620,14 +630,50 @@ function flagBox(svg: string) {
   return `<div class="fused">${svg.replace(/ width="\d+" height="\d+"/, '')}</div>`;
 }
 
+/**
+ * Extra hard mode: the flag shows for EXTRA_HARD_SECONDS from when this phone first showed it, then
+ * hides. The start is remembered for the tab, so reloading doesn't show it again (and the server stops
+ * sending it a few seconds later).
+ */
+function extraHardFlag(box: HTMLElement) {
+  const v = view!;
+  const key = `ff-hard-${v.code}-${v.turn}-${me!.id}`;
+  const first = Number(sessionStorage.getItem(key)) || Date.now();
+  sessionStorage.setItem(key, String(first));
+  const note = document.createElement('p');
+  note.className = 'hard-note center';
+  box.after(note);
+  let tick = 0;
+  const hide = () => {
+    clearInterval(tick);
+    box.classList.add('flag-gone');
+    box.innerHTML = `<div><b>🙈 Flag hidden</b><small>Extra hard: your points count ×${EXTRA_HARD_FACTOR}</small></div>`;
+    note.remove();
+  };
+  const show = () => {
+    const left = EXTRA_HARD_SECONDS * 1000 - (Date.now() - first);
+    if (!v.svg || left <= 0) return hide();
+    note.textContent = `Extra hard: the flag hides in ${Math.ceil(left / 1000)}…`;
+  };
+  show();
+  if (!box.classList.contains('flag-gone')) tick = window.setInterval(show, 200);
+}
+
+/** Extra hard mode switch, for the screens where you wait (never while you guess). */
+function hardToggle() {
+  return `<label class="toggle hard-toggle"><input type="checkbox" class="hard-box"><span><b>Extra hard ×${EXTRA_HARD_FACTOR}</b>
+    <small>The flag shows for ${EXTRA_HARD_SECONDS} seconds, then hides. Your guessing points count double. <span class="hard-when"></span></small></span></label>`;
+}
+
 function guessScreen(body: HTMLElement) {
   const v = view!;
   const maker = v.players.find((p) => p.id === v.makerId);
   body.innerHTML = `
     <div class="guess-head"><h2>${esc(maker?.name ?? 'Someone')}'s flag</h2><span class="timer" hidden></span></div>
-    ${flagBox(v.hints?.emblem ? withEmblemSpot(v.svg!, v.hints.emblem) : v.svg!)}
+    ${flagBox(v.svg ? (v.hints?.emblem ? withEmblemSpot(v.svg, v.hints.emblem) : v.svg) : '')}
     <p class="timeout-note" hidden>Not finished? When time runs out, whatever you've picked so far counts.</p>
     <div class="guess-area"></div>`;
+  if (v.extraHard) extraHardFlag(body.querySelector<HTMLElement>('.fused')!);
   const area = body.querySelector<HTMLElement>('.guess-area')!;
   const hints = v.hints ?? {};
   if (v.settings.typing) typingGuess(area, hints);
@@ -736,9 +782,10 @@ function lockedScreen(body: HTMLElement) {
   const isMaker = v.makerId === me!.id;
   body.innerHTML = `
     <div class="guess-head"><h2>${isMaker ? 'Your flag' : 'Locked in!'}</h2><span class="timer" hidden></span></div>
-    ${flagBox(v.svg!)}
+    ${flagBox(v.svg ?? '')}
     <p class="center muted locked-count"></p>
-    <ul class="locked-list"></ul>`;
+    <ul class="locked-list"></ul>
+    ${hardToggle()}`;
 }
 
 // ---------------------------------------------------------------- reveal and end
@@ -754,12 +801,13 @@ function revealScreen(body: HTMLElement) {
   const headline = isMaker
     ? `You scored ${rv.makerPoints} for your flag`
     : mine?.picks
-      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
+      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.hard ? ` <small>×${EXTRA_HARD_FACTOR} extra hard</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
       : 'No guess this time';
 
   body.innerHTML = `
     <h2 class="center">${headline}</h2>
     <p class="flag-title">“${esc(rv.title)}” <small>by ${esc(maker?.name ?? 'the maker')}</small></p>
+    ${hardToggle()}
     ${!isMaker && v.hintsComing ? `<p class="hints-coming">💡 Hints for your next flag: ${comingText(v.hintsComing)}</p>` : ''}
     ${flagBox(v.svg!)}
     <div class="answers">${ROLES.map((r) => {
@@ -798,7 +846,7 @@ function revealScreen(body: HTMLElement) {
       <thead><tr><th></th>${ROLES.map((r) => `<th>${ROLE_NAME[r]}</th>`).join('')}<th>+</th></tr></thead>
       <tbody>${rv.rows
         .map(
-          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
+          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? ` <span class="hard-tag" title="Extra hard: points ×${EXTRA_HARD_FACTOR}">×${EXTRA_HARD_FACTOR}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
             (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(row.picks[r] || '–')}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${row.hinted.includes(r) ? HINT_FIRST_POINT : FIRST_PART_POINT}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${STREAK_POINTS}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
           ).join('')}<td><b>${row.points}</b></td></tr>`,
         )

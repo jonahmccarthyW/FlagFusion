@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_FACTOR, EXTRA_HARD_SECONDS, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { type Continent, CONTINENTS, continentOf } from '../src/continents';
@@ -49,6 +49,7 @@ export interface Player {
   streaks: Record<Role, number>; // right in a row, per part (see STREAK_LENGTH)
   misses: Record<Role, number>; // wrong in a row, per part (see HINT_AFTER)
   half: boolean; // the host gave this player a handicap: every point they earn is halved
+  hard: boolean; // extra hard mode: the flag shows for a few seconds, guessing points count double (from the next flag on)
 }
 
 /** A guesser's hints for the current flag. */
@@ -63,6 +64,8 @@ interface Made {
   title: string; // funny name, only shown from the reveal on
   options: string[]; // codes, shuffled; guessers only ever see names. Empty in typing mode.
   accept: Record<Role, Set<string>>; // codes counted as right (typing mode: look-alikes too)
+  hard: Set<string>; // guessers in extra hard mode when this flag went out (switching mid-flag counts from the next one)
+  at: number; // when it went out
 }
 
 /** A flag that was played (made and revealed), kept for the gallery at the end of the game. */
@@ -176,7 +179,7 @@ export class PartyGame {
       throw new GameError('Someone already has that name.');
     }
     if (this.players.length >= 12) throw new GameError('This game is full (12 players).');
-    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), misses: noStreaks(), half: false };
+    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), misses: noStreaks(), half: false, hard: false };
     this.players.push(p);
     this.bump();
     return p;
@@ -262,6 +265,18 @@ export class PartyGame {
     const p = this.player(id);
     if (!p) throw new GameError("That player isn't in this game.");
     p.half = on;
+    this.bump();
+  }
+
+  /**
+   * Extra hard mode for a player: the host can switch it for anyone, a player only for themselves
+   * (`by` is their id, null for the host). It counts from the next flag that goes out.
+   */
+  setHard(id: string, on: boolean, by: string | null) {
+    const p = this.player(id);
+    if (!p) throw new GameError("That player isn't in this game.");
+    if (by !== null && by !== id) throw new GameError('You can only switch extra hard mode for yourself.');
+    p.hard = on;
     this.bump();
   }
 
@@ -528,7 +543,8 @@ export class PartyGame {
     const svg = scrubIds(composeParty(base, colors, emblem, turned));
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
     const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
-    this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept };
+    const hard = new Set(this.guessers().filter((p) => p.hard).map((p) => p.id));
+    this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept, hard, at: this.now() };
     this.guesses.clear();
     this.turnHints.clear();
     this.stage = 'guessing';
@@ -803,7 +819,8 @@ export class PartyGame {
       p.misses = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? 0 : p.misses[r] + 1])) as Record<Role, number>;
       return {
         id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus, hinted,
-        points: round2((points + streakBonus.length * STREAK_POINTS) * pointShare(p)),
+        points: round2((points + streakBonus.length * STREAK_POINTS) * pointShare(p) * (made.hard.has(p.id) ? EXTRA_HARD_FACTOR : 1)),
+        hard: made.hard.has(p.id),
       };
     });
 
@@ -1024,6 +1041,7 @@ export class PartyGame {
       name: p.name,
       score: p.score,
       half: p.half,
+      hard: p.hard,
       connected: p.connected,
       locked: this.guesses.has(p.id),
       streaks: { ...p.streaks },
@@ -1058,6 +1076,12 @@ export class PartyGame {
     }
     if ((this.stage === 'guessing' || this.stage === 'reveal') && this.made) {
       v.svg = this.made.svg;
+      // Extra hard: the phone hides the flag after a few seconds. Once that's long past (allowing for
+      // the phone loading it), it isn't sent at all, so reloading the page doesn't show it again.
+      if (this.stage === 'guessing' && you && this.made.hard.has(you) && !this.guesses.has(you)) {
+        v.extraHard = true;
+        if (this.now() - this.made.at > (EXTRA_HARD_SECONDS + HARD_GRACE_SECONDS) * 1000) delete v.svg;
+      }
       if (!this.settings.typing) v.options = this.made.options.map(name);
       const g = you ? this.guesses.get(you) : undefined;
       v.yourPicks = (g?.picks as Picks | undefined) ?? null; // locked-in guesses always have all three
@@ -1149,6 +1173,9 @@ export function letterPattern(name: string): string {
     })
     .join(' ');
 }
+
+/** Extra hard: how long after the flag goes out it may still be sent to a phone that (re)loads (slow phones, a dropped connection). */
+const HARD_GRACE_SECONDS = 7;
 
 /** The share of points a player keeps: half with the host's handicap, else all. */
 function pointShare(p: Player): number {

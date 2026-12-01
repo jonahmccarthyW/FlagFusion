@@ -3,7 +3,7 @@
 // jumping, and the bars grow as scores go up.
 
 import type { PlayerView } from './protocol';
-import { esc, fireBadges, halfBadge, standings } from './socket';
+import { esc, fireBadges, halfBadge, hardBadge, standings } from './socket';
 
 const ROW_PX = 40;
 const MIN_SCALE = 10; // so the first few points don't fill the whole bar
@@ -16,6 +16,7 @@ interface Row {
   value: HTMLElement;
   kick: HTMLButtonElement | null;
   half: HTMLButtonElement | null;
+  hard: HTMLButtonElement | null;
 }
 
 export interface BarOptions {
@@ -24,6 +25,7 @@ export interface BarOptions {
   streaks?: boolean; // show 🔥 badges
   onKick?: (p: PlayerView) => void; // host only: remove button per player
   onHalf?: (p: PlayerView) => void; // host only: half-points button per player
+  onHard?: (p: PlayerView) => void; // host only: extra hard mode button per player
 }
 
 const charts = new WeakMap<HTMLElement, Map<string, Row>>();
@@ -57,6 +59,12 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
         half.textContent = '½ points';
         node.append(half);
       }
+      const hard = opts.onHard ? document.createElement('button') : null;
+      if (hard) {
+        hard.className = 'half-btn hard-btn';
+        hard.textContent = 'Extra hard';
+        node.append(hard);
+      }
       const kick = opts.onKick ? document.createElement('button') : null;
       if (kick) {
         kick.className = 'kick';
@@ -73,6 +81,7 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
         value: node.querySelector('.bar-value')!,
         kick,
         half,
+        hard,
       };
       rows!.set(p.id, row);
     }
@@ -84,7 +93,7 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
     r.node.classList.toggle('top', p.place === 1 && p.score > 0);
     r.place.textContent = String(p.place);
     r.name.innerHTML =
-      esc(p.name) + halfBadge(p) + (p.id === opts.me ? ' <small>(you)</small>' : '') + (p.id === opts.makerId ? ' <small>making</small>' : '') + (opts.streaks ? fireBadges(p.streaks) : '');
+      esc(p.name) + halfBadge(p) + hardBadge(p) + (p.id === opts.me ? ' <small>(you)</small>' : '') + (p.id === opts.makerId ? ' <small>making</small>' : '') + (opts.streaks ? fireBadges(p.streaks) : '');
     r.value.textContent = String(p.score);
     // Next frame, so a new bar grows from nothing instead of appearing full.
     requestAnimationFrame(() => (r.bar.style.width = `${(p.score / high) * 100}%`));
@@ -93,6 +102,11 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
       r.half.classList.toggle('on', p.half);
       r.half.title = p.half ? 'Back to full points' : 'Give half points from now on (handicap)';
       r.half.onclick = () => opts.onHalf?.(p);
+    }
+    if (r.hard) {
+      r.hard.classList.toggle('on', p.hard);
+      r.hard.title = p.hard ? 'Back to normal (from the next flag)' : 'Extra hard from the next flag: it shows for a few seconds, guessing points count double';
+      r.hard.onclick = () => opts.onHard?.(p);
     }
   });
 }

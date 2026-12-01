@@ -10,7 +10,7 @@ import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, vot
 import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, SWEET_SPOT_POINTS, type View } from './protocol';
 import { floatReaction } from './reactions';
 import { scoreBars } from './scorebars';
-import { esc, halfBadge, PartySocket, standings, toast } from './socket';
+import { esc, halfBadge, hardBadge, PartySocket, standings, toast } from './socket';
 
 const root = document.getElementById('host')!;
 const STORE = 'ff-party-host';
@@ -320,8 +320,9 @@ function update() {
       ? v.players
           .map(
             (p) =>
-              `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${halfBadge(p)}${p.connected ? '' : ' <small>(away)</small>'}</span>` +
+              `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${halfBadge(p)}${hardBadge(p)}${p.connected ? '' : ' <small>(away)</small>'}</span>` +
               `<button class="half-btn${p.half ? ' on' : ''}" data-id="${p.id}" title="${p.half ? 'Back to full points' : 'Give half points (handicap)'}">½ points</button>` +
+              `<button class="half-btn hard-btn${p.hard ? ' on' : ''}" data-id="${p.id}" title="${p.hard ? 'Back to normal' : 'Extra hard: the flag shows for a few seconds, guessing points count double'}">Extra hard</button>` +
               `<button class="kick" data-id="${p.id}" title="Remove">&times;</button></li>`,
           )
           .join('')
@@ -329,7 +330,7 @@ function update() {
     list.querySelectorAll<HTMLButtonElement>('.half-btn').forEach((b) => {
       b.onclick = () => {
         const p = v.players.find((x) => x.id === b.dataset.id);
-        if (p) socket.send({ t: 'half', id: p.id, on: !p.half });
+        if (p) socket.send(b.classList.contains('hard-btn') ? { t: 'hard', id: p.id, on: !p.hard } : { t: 'half', id: p.id, on: !p.half });
       };
     });
     list.querySelectorAll<HTMLButtonElement>('.kick').forEach((b) => {
@@ -386,6 +387,7 @@ function update() {
       streaks: playing,
       onKick: playing ? (p) => confirm(`Remove ${p.name} from the game?`) && socket.send({ t: 'kick', id: p.id }) : undefined,
       onHalf: playing ? (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) : undefined,
+      onHard: playing ? (p) => socket.send({ t: 'hard', id: p.id, on: !p.hard }) : undefined,
     });
   }
   const winner = root.querySelector('.winner');

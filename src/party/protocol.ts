@@ -38,6 +38,11 @@ export const HINT_FIRST_POINT = 1;
  * Best-flag vote (after the last round): everyone votes for the coolest-looking flags. A flag's
  * maker gets VOTE_POINT per vote, and the winner WINNER_POINTS (split evenly if flags tie).
  */
+// Extra hard mode (each player switches it for themselves while waiting, or the host does): the flag
+// shows for this long, then hides, and every point from guessing that flag counts double.
+export const EXTRA_HARD_SECONDS = 3;
+export const EXTRA_HARD_FACTOR = 2;
+
 export const VOTE_POINT = 2;
 export const WINNER_POINTS = 6;
 export const MAX_TITLE = 40; // a flag's funny name
@@ -116,6 +121,7 @@ export interface PlayerView {
   locked: boolean; // has locked in a guess this turn
   streaks: Record<Role, number>; // right in a row, per part
   half: boolean; // handicap from the host: earns half points
+  hard: boolean; // extra hard mode: flag shows for EXTRA_HARD_SECONDS, guessing points count double (from the next flag on)
 }
 
 export type Picks = Record<Role, number>; // option indexes (multiple choice)
@@ -133,6 +139,7 @@ export interface RevealRow {
   streaks: Record<Role, number>; // after this turn
   streakBonus: Role[]; // parts whose streak earned extra points this turn
   hinted: Role[]; // parts they had a hint for
+  hard: boolean; // guessed this flag in extra hard mode (points already doubled)
 }
 
 export interface RevealView {
@@ -213,6 +220,7 @@ export interface View {
   yourTyped?: Typed | null;
   millisLeft?: number | null; // make timer while making, guess timer while guessing
   hints?: Hints; // yours, while guessing
+  extraHard?: boolean; // you guess this flag in extra hard mode: it hides after EXTRA_HARD_SECONDS (and svg is left out once that's long past)
   hintsComing?: HintComing[]; // yours, for the next flag you guess
   reveal?: RevealView;
   millisUntilNext?: number;
@@ -235,6 +243,7 @@ export type ClientMsg =
   | { t: 'continent'; continent: Continent; on: boolean } // host or any player, in the lobby
   | { t: 'kick'; id: string }
   | { t: 'half'; id: string; on: boolean } // host: this player earns half points
+  | { t: 'hard'; id: string; on: boolean } // host for anyone, a player for themselves: extra hard mode from the next flag
   | { t: 'skip' }
   | { t: 'end' }
   | { t: 'again' }

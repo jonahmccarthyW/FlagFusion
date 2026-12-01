@@ -486,3 +486,11 @@ button.play-toggle:disabled { opacity: 0.5; }
 .play-bar button { padding: 8px 12px; border: 0; border-radius: 8px; background: var(--accent); color: #1a1405; font-weight: 700; }
 .play-layer iframe { flex: 1; width: 100%; border: 0; }
 body.playing { overflow: hidden; }
+
+/* Extra hard mode: ×2 badge, host button, the switch on waiting screens, and the flag once it hides */
+.hard-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 6px; font-size: 12px; font-weight: 800; background: color-mix(in srgb, #a970ff 28%, transparent); color: #cfb2ff; }
+.hard-btn.on { border-color: #a970ff; color: #cfb2ff; background: color-mix(in srgb, #a970ff 18%, transparent); font-weight: 700; }
+.hard-toggle { margin: 14px 0; }
+.hard-note { color: #cfb2ff; font-weight: 700; margin: 6px 0; }
+.fused.flag-gone { aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--panel); border: 1px dashed var(--line); border-radius: 10px; }
+.fused.flag-gone small { display: block; margin-top: 6px; color: var(--muted); }

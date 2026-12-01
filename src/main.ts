@@ -56,12 +56,17 @@ function showMenu() {
   const menu = el(`
     <div class="menu">
       <h1>Flag <span>Fusion</span></h1>
-      <p class="tag">Two flags mixed into one. Can you tell which?</p>
-      <button class="big play">Play</button>
-      <button class="big build">Build</button>
-      <a class="big party-link" href="host.html">Party <small>play on phones</small></a>
-      <p class="stats">${index.length} flags &middot; best streak ${state.best}</p>
-      <a class="review-link" href="review.html">Review flag parts</a>
+      <p class="tag">Make a flag from three others. Can your friends tell which?</p>
+      <div class="main-choices">
+        <a class="big choice" href="host.html">Host<small>Start a game on this screen</small></a>
+        <a class="big choice" href="party.html">Join<small>Play on your phone with a room code</small></a>
+      </div>
+      <button class="big build secondary">Build<small>Make your own flag</small></button>
+      <p class="extras">
+        <button class="link-btn play">Solo practice</button> <span class="muted">(older mode)</span>
+        &middot; <a class="review-link" href="review.html">Review flag parts</a>
+      </p>
+      <p class="stats">${index.length} flags</p>
     </div>`);
   menu.querySelector<HTMLButtonElement>('.play')!.onclick = () => startPlay();
   menu.querySelector<HTMLButtonElement>('.build')!.onclick = () => showBuild(app, index, showMenu);
