@@ -10,10 +10,10 @@ import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagAre
 import type { FlagData } from '../types';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
-import { galleryCard, galleryOrder, voteSummary } from './gallery';
+import { galleryCard, galleryOrder, voteRules, voteSummary } from './gallery';
 import { comingText, HINT_ICON, miniHint, withEmblemSpot } from './hints';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_FACTOR, EXTRA_HARD_SECONDS, FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_FACTOR, FIRST_PART_POINT, GUESS_POINT, HINT_AFTER, HINT_FIRST_POINT, SWEET_SPOT_POINTS, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, fireBadges, halfBadge, hardBadge, PartySocket, standings, toast } from './socket';
@@ -198,6 +198,7 @@ function patch() {
   root.querySelectorAll<HTMLInputElement>('.hard-box').forEach((b) => (b.checked = !!mine?.hard));
   // switched while a flag is being guessed: it counts from the next one
   set('.hard-when', v.stage === 'guessing' ? 'Counts from the next flag.' : '');
+  set('.hard-secs', String(v.settings.extraHardSeconds));
   set('.my-score', `${mine?.score ?? 0} pts`);
   set('.round-info', v.stage === 'lobby' || v.stage === 'end' ? `Room ${v.code}` : v.stage === 'vote' ? 'Voting round' : `Round ${v.round}/${v.rounds} <span class="diff-tag ${v.settings.typing ? 'typing' : v.difficulty}">${v.settings.typing ? 'typing' : v.difficulty}</span>`);
   if (v.stage === 'lobby') {
@@ -222,12 +223,17 @@ function patch() {
   );
   if (v.vote) set('.vote-progress', `${v.vote.doneCount} of ${v.vote.voters} done voting`);
   patchNext(v);
-  const how = root.querySelector('.how-to');
+  const how = root.querySelector('.how-to .fold-body');
   if (how) how.innerHTML = howToPlay(v);
   startTimer();
 }
 
-/** Rules and scoring for the current settings (shown in the lobby, updates as the settings change). */
+/** "How to play" dropdown, closed at first (lobby, and while someone makes a flag). patch() fills it. */
+function howToFold() {
+  return `<details class="fold how-to"><summary>How to play</summary><div class="fold-body"></div></details>`;
+}
+
+/** Rules and scoring for the current settings (in the How to play dropdown, updates as the settings change). */
 function howToPlay(v: View) {
   const s = v.settings;
   const others = Math.max(1, v.players.length - 1);
@@ -237,11 +243,10 @@ function howToPlay(v: View) {
   const maker = s.sweetSpot && others >= 2 ? `+${SWEET_SPOT_POINTS} per part some (not all) guessers get` : '0';
   const row = (icon: string, what: string, pts: string) => `<li><span>${icon}</span><span>${what}</span><b>${pts}</b></li>`;
   return `
-    <h3>How to play</h3>
     <ol class="rules">
       <li>Take turns making a flag: pick a <b>base</b>, <b>colours</b> and <b>emblem</b>, then place the emblem.</li>
       <li>Everyone else guesses the country behind each part (${s.typing ? 'type the names' : '8 choices'}).</li>
-      <li>${rounds}${s.makeSeconds ? `, ${s.makeSeconds} s to make a flag` : ''}${s.guessSeconds ? `, ${s.guessSeconds} s to guess` : ''}.${!s.typing && s.hardRounds ? ' Hard rounds have look-alike answers.' : ''}</li>
+      <li>${rounds}${s.makeSeconds ? `, ${s.makeSeconds} s to make a flag` : ''}${s.guessSeconds ? `, ${s.guessSeconds} s to guess` : ''}.${s.typing ? '' : s.hardRounds ? (s.easyRounds ? ' Easy rounds give random alternative options, hard rounds look-alike alternative options.' : ' The alternative options are look-alikes.') : ' The alternative options are random.'}</li>
     </ol>
     <p class="tip">Making: drag the emblem to move it, drag its corner to resize.</p>
     <h3>Points</h3>
@@ -251,7 +256,8 @@ function howToPlay(v: View) {
       ${row('🔥', `Same part right ${STREAK_LENGTH}+ in a row`, `+${STREAK_POINTS}`)}
       ${row('💡', `Same part wrong ${HINT_AFTER} in a row`, 'a hint')}
       ${row('🎨', 'Maker', maker)}
-      ${s.bestFlagVote ? row('👑', 'Coolest flag vote at the end', `+${VOTE_POINT} a vote, +${WINNER_POINTS} winner`) : ''}
+      ${s.bestFlagVote ? row('🗳️', 'Coolest flag vote at the end: each vote your flag gets', `+${VOTE_POINT}`) : ''}
+      ${s.bestFlagVote ? row('👑', 'The flag with the most votes', `+${WINNER_POINTS}`) : ''}
     </ul>`;
 }
 
@@ -289,18 +295,23 @@ function lobbyScreen(body: HTMLElement) {
     </div>
     <h3>Players</h3>
     <ul class="player-names chips"></ul>
-    <h3>Continents <small class="muted">tap to switch on or off · <span class="flag-total"></span></small></h3>
-    <div class="continent-chips"></div>
-    <section class="lobby-settings">
-      <h3>Game <small class="muted">anyone can change these</small></h3>
-      ${roundSteppers()}
-      ${transformsToggle()}
-      ${voteToggles()}
-      <h3>Extra flags</h3>
-      ${extraFlagToggles()}
-    </section>
     ${hardToggle()}
-    <section class="how-to"></section>
+    ${howToFold()}
+    <details class="fold">
+      <summary>Game settings <small class="muted">anyone can change these · <span class="flag-total"></span></small></summary>
+      <div class="fold-body">
+        <h3>Continents <small class="muted">tap to switch on or off</small></h3>
+        <div class="continent-chips"></div>
+        <section class="lobby-settings">
+          <h3>Game</h3>
+          ${roundSteppers()}
+          ${transformsToggle()}
+          ${voteToggles()}
+          <h3>Extra flags</h3>
+          ${extraFlagToggles()}
+        </section>
+      </div>
+    </details>
     <button class="leave link">Leave game</button>`;
   body.querySelector<HTMLButtonElement>('.leave')!.onclick = leave;
   wireContinentChips(body.querySelector('.continent-chips')!, () => view, (m) => socket.send(m));
@@ -329,6 +340,7 @@ function waitScreen(body: HTMLElement) {
       ${view!.hintsComing ? `<p class="hints-coming">💡 Your hints for this flag: ${comingText(view!.hintsComing)}</p>` : ''}
     </div>
     ${hardToggle()}
+    ${howToFold()}
     ${
       made.length
         ? `<details class="made-flags">
@@ -631,11 +643,11 @@ function flagBox(svg: string) {
 }
 
 /**
- * Extra hard mode: the flag shows for EXTRA_HARD_SECONDS from when this phone first showed it, then
+ * Extra hard mode: the flag shows for `seconds` (host setting) from when this phone first showed it, then
  * hides. The start is remembered for the tab, so reloading doesn't show it again (and the server stops
  * sending it a few seconds later).
  */
-function extraHardFlag(box: HTMLElement) {
+function extraHardFlag(box: HTMLElement, seconds: number) {
   const v = view!;
   const key = `ff-hard-${v.code}-${v.turn}-${me!.id}`;
   const first = Number(sessionStorage.getItem(key)) || Date.now();
@@ -651,7 +663,7 @@ function extraHardFlag(box: HTMLElement) {
     note.remove();
   };
   const show = () => {
-    const left = EXTRA_HARD_SECONDS * 1000 - (Date.now() - first);
+    const left = seconds * 1000 - (Date.now() - first);
     if (!v.svg || left <= 0) return hide();
     note.textContent = `Extra hard: the flag hides in ${Math.ceil(left / 1000)}…`;
   };
@@ -662,7 +674,7 @@ function extraHardFlag(box: HTMLElement) {
 /** Extra hard mode switch, for the screens where you wait (never while you guess). */
 function hardToggle() {
   return `<label class="toggle hard-toggle"><input type="checkbox" class="hard-box"><span><b>Extra hard ×${EXTRA_HARD_FACTOR}</b>
-    <small>The flag shows for ${EXTRA_HARD_SECONDS} seconds, then hides. Your guessing points count double. <span class="hard-when"></span></small></span></label>`;
+    <small>The flag shows for <span class="hard-secs">${view?.settings.extraHardSeconds ?? 3}</span> seconds, then hides. Your guessing points count double. <span class="hard-when"></span></small></span></label>`;
 }
 
 function guessScreen(body: HTMLElement) {
@@ -673,7 +685,7 @@ function guessScreen(body: HTMLElement) {
     ${flagBox(v.svg ? (v.hints?.emblem ? withEmblemSpot(v.svg, v.hints.emblem) : v.svg) : '')}
     <p class="timeout-note" hidden>Not finished? When time runs out, whatever you've picked so far counts.</p>
     <div class="guess-area"></div>`;
-  if (v.extraHard) extraHardFlag(body.querySelector<HTMLElement>('.fused')!);
+  if (v.extraHard) extraHardFlag(body.querySelector<HTMLElement>('.fused')!, v.extraHard);
   const area = body.querySelector<HTMLElement>('.guess-area')!;
   const hints = v.hints ?? {};
   if (v.settings.typing) typingGuess(area, hints);
@@ -908,7 +920,8 @@ function voteScreen(body: HTMLElement) {
   let mine = [...v.vote!.yourVotes];
   body.innerHTML = `
     <div class="guess-head"><h2>${v.vote!.tieBreak ? "It's a tie! Vote again" : 'Vote for the coolest flag!'}</h2><span class="timer" hidden></span></div>
-    <p class="muted small votes-left"></p>
+    ${voteRules(!!v.vote!.tieBreak)}
+    <p class="votes-left"></p>
     <div class="gallery vote-grid">${v.gallery!.map((g, i) => galleryCard(g, i, { button: true })).join('')}</div>
     <button class="big vote-done">Done</button>`;
   const left = body.querySelector('.votes-left')!;
@@ -918,9 +931,9 @@ function voteScreen(body: HTMLElement) {
       c.disabled = !v.settings.voteOwnFlag && c.classList.contains('yours');
     });
     const n = max - mine.length;
-    left.textContent = v.vote!.tieBreak
-      ? `These flags tied. Tap your favourite${v.settings.voteOwnFlag ? '' : ' (not your own)'}. The winner gets the bonus.`
-      : `Tap the best-looking flags${v.settings.voteOwnFlag ? '' : ' (not your own)'}. ${n ? `${n} vote${n === 1 ? '' : 's'} left.` : 'All votes used: tap one to take it back.'}`;
+    left.innerHTML = v.vote!.tieBreak
+      ? `These flags tied. Tap your favourite${v.settings.voteOwnFlag ? ' (yours too)' : ' (not your own)'}.`
+      : `Tap the flags you like best${v.settings.voteOwnFlag ? ' (yours count too)' : ' (not your own)'}. ${n ? `<b>${n} of ${max} vote${max === 1 ? '' : 's'} left</b>` : '<b>All votes used</b>: tap one to take it back.'}`;
   };
   body.querySelectorAll<HTMLButtonElement>('.g-card').forEach((c) => {
     c.onclick = () => {

@@ -1,7 +1,7 @@
 // The end-of-game gallery: every flag made this game, as cards (with votes after the best-flag
 // vote), and saving them as PNG files on the host laptop.
 
-import { type GalleryItem, ROLES, type VoteResult } from './protocol';
+import { type GalleryItem, ROLES, type VoteResult, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { esc } from './socket';
 
 /** Gallery items in show order: most votes first after a vote, otherwise the order they were made. */
@@ -31,6 +31,13 @@ export function galleryCard(item: GalleryItem, i: number, opts: { button?: boole
 }
 
 /** "Coolest flag" line under the final scores. */
+/** What votes are worth, in plain words (phones and the host screen, while voting). */
+export function voteRules(tieBreak: boolean): string {
+  return tieBreak
+    ? `<div class="vote-rules"><span>👑 The flag that wins this tie-break: <b>+${WINNER_POINTS}</b> to its maker</span><span class="muted">Tie-break votes don't give the +${VOTE_POINT}.</span></div>`
+    : `<div class="vote-rules"><span>🗳️ Every vote a flag gets: <b>+${VOTE_POINT}</b> to its maker</span><span>👑 The flag with the most votes: <b>+${WINNER_POINTS}</b> more <small class="muted">(split if it's a tie)</small></span></div>`;
+}
+
 export function voteSummary(items: GalleryItem[], result: VoteResult | null | undefined): string {
   if (!result) return '';
   const won = items.filter((g) => result.winners.includes(g.id));

@@ -39,8 +39,8 @@ export const HINT_FIRST_POINT = 1;
  * maker gets VOTE_POINT per vote, and the winner WINNER_POINTS (split evenly if flags tie).
  */
 // Extra hard mode (each player switches it for themselves while waiting, or the host does): the flag
-// shows for this long, then hides, and every point from guessing that flag counts double.
-export const EXTRA_HARD_SECONDS = 3;
+// shows for a few seconds (host setting extraHardSeconds), then hides, and every point from guessing
+// that flag counts double.
 export const EXTRA_HARD_FACTOR = 2;
 
 export const VOTE_POINT = 2;
@@ -67,6 +67,7 @@ export interface Settings {
   voteOwnFlag: boolean; // players may vote for their own flags too
   emblemsOnFlag: boolean; // makers can't move or resize an emblem off the edge of the flag
   emblemTransforms: boolean; // makers can mirror, rotate and stretch emblems
+  extraHardSeconds: number; // extra hard mode: how long the flag shows before it hides
   hideNames: boolean; // country names written on emblems (REPUBLICA DEL PARAGUAY, MAYOTTE...) are left out
   continentsOff: Continent[]; // flags from these continents are left out (anyone in the lobby can change it)
 }
@@ -85,9 +86,10 @@ export const DEFAULT_SETTINGS: Settings = {
   guessSeconds: 60,
   makeSeconds: 60,
   bestFlagVote: true,
-  voteOwnFlag: false,
+  voteOwnFlag: true,
   emblemsOnFlag: false,
   emblemTransforms: false,
+  extraHardSeconds: 3,
   hideNames: false,
   continentsOff: [],
 };
@@ -121,7 +123,7 @@ export interface PlayerView {
   locked: boolean; // has locked in a guess this turn
   streaks: Record<Role, number>; // right in a row, per part
   half: boolean; // handicap from the host: earns half points
-  hard: boolean; // extra hard mode: flag shows for EXTRA_HARD_SECONDS, guessing points count double (from the next flag on)
+  hard: boolean; // extra hard mode: flag shows for a few seconds (settings.extraHardSeconds), guessing points count double (from the next flag on)
 }
 
 export type Picks = Record<Role, number>; // option indexes (multiple choice)
@@ -220,7 +222,7 @@ export interface View {
   yourTyped?: Typed | null;
   millisLeft?: number | null; // make timer while making, guess timer while guessing
   hints?: Hints; // yours, while guessing
-  extraHard?: boolean; // you guess this flag in extra hard mode: it hides after EXTRA_HARD_SECONDS (and svg is left out once that's long past)
+  extraHard?: number; // you guess this flag in extra hard mode: it hides after this many seconds (and svg is left out once that's long past)
   hintsComing?: HintComing[]; // yours, for the next flag you guess
   reveal?: RevealView;
   millisUntilNext?: number;

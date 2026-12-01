@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_FACTOR, EXTRA_HARD_SECONDS, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_FACTOR, FIFTY_AFTER, FIRST_PART_POINT, GUESS_POINT, SWEET_SPOT_POINTS, type FlagRef, type GalleryItem, HINT_AFTER, HINT_FIRST_POINT, type HintComing, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { type Continent, CONTINENTS, continentOf } from '../src/continents';
@@ -65,6 +65,7 @@ interface Made {
   options: string[]; // codes, shuffled; guessers only ever see names. Empty in typing mode.
   accept: Record<Role, Set<string>>; // codes counted as right (typing mode: look-alikes too)
   hard: Set<string>; // guessers in extra hard mode when this flag went out (switching mid-flag counts from the next one)
+  hardSeconds: number; // how long it shows them (the setting when it went out)
   at: number; // when it went out
 }
 
@@ -251,6 +252,7 @@ export class PartyGame {
       voteOwnFlag: b(s.voteOwnFlag, c.voteOwnFlag),
       emblemsOnFlag: b(s.emblemsOnFlag, c.emblemsOnFlag),
       emblemTransforms: b(s.emblemTransforms, c.emblemTransforms),
+      extraHardSeconds: n(s.extraHardSeconds, 1, 30, c.extraHardSeconds),
       hideNames: b(s.hideNames, c.hideNames),
       continentsOff: Array.isArray(s.continentsOff) ? CONTINENTS.filter((k) => s.continentsOff!.includes(k)) : c.continentsOff,
     };
@@ -544,7 +546,7 @@ export class PartyGame {
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
     const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
     const hard = new Set(this.guessers().filter((p) => p.hard).map((p) => p.id));
-    this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept, hard, at: this.now() };
+    this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept, hard, hardSeconds: this.settings.extraHardSeconds, at: this.now() };
     this.guesses.clear();
     this.turnHints.clear();
     this.stage = 'guessing';
@@ -1079,8 +1081,8 @@ export class PartyGame {
       // Extra hard: the phone hides the flag after a few seconds. Once that's long past (allowing for
       // the phone loading it), it isn't sent at all, so reloading the page doesn't show it again.
       if (this.stage === 'guessing' && you && this.made.hard.has(you) && !this.guesses.has(you)) {
-        v.extraHard = true;
-        if (this.now() - this.made.at > (EXTRA_HARD_SECONDS + HARD_GRACE_SECONDS) * 1000) delete v.svg;
+        v.extraHard = this.made.hardSeconds;
+        if (this.now() - this.made.at > (this.made.hardSeconds + HARD_GRACE_SECONDS) * 1000) delete v.svg;
       }
       if (!this.settings.typing) v.options = this.made.options.map(name);
       const g = you ? this.guesses.get(you) : undefined;

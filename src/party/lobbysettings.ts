@@ -5,11 +5,11 @@ import { type ClientMsg, type Settings, type View, VOTE_POINT, WINNER_POINTS } f
 
 export const roundSteppers = () => `
   <div class="setting">
-    <div><b>Easy rounds</b><small>Everyone makes one flag per round. Random wrong answers.</small></div>
+    <div><b>Easy rounds</b><small>Everyone makes one flag per round. Random alternative options.</small></div>
     <div class="stepper" data-setting="easyRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
   </div>
   <div class="setting">
-    <div><b>Hard rounds</b><small>Look-alike wrong answers. Played after the easy rounds.</small></div>
+    <div><b>Hard rounds</b><small>Look-alike alternative options. Played after the easy rounds.</small></div>
     <div class="stepper" data-setting="hardRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
   </div>`;
 
@@ -24,9 +24,9 @@ export const extraFlagToggles = () => `
 
 export const voteToggles = () => `
   <label class="toggle"><input type="checkbox" data-setting="bestFlagVote"><span><b>Coolest flag vote</b>
-    <small>At the end: +${VOTE_POINT} per vote, +${WINNER_POINTS} for the winner (split on a tie). All flags are shown either way.</small></span></label>
+    <small>At the end everyone votes for their favourite flags. Each vote gives the flag's maker +${VOTE_POINT}, and the flag with the most votes gets +${WINNER_POINTS} more (split if it's a tie). Off: the flags are still shown, with no vote.</small></span></label>
   <label class="toggle sub-toggle"><input type="checkbox" data-setting="voteOwnFlag"><span><b>Can vote for your own flag</b>
-    <small>Off: only other people's flags.</small></span></label>`;
+    <small>On: you can vote for flags you made too. Off: only other people's flags.</small></span></label>`;
 
 /** Makes the controls inside `box` send their setting when changed. */
 export function wireSettings(box: Element, view: () => View | null, send: (m: ClientMsg) => void) {

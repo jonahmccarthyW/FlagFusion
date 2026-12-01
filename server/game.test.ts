@@ -487,7 +487,7 @@ function playAll(g: PartyGame) {
 describe('gallery and coolest-flag vote', () => {
   const game = (names: string[], rounds = 1) => {
     const s = setup(names);
-    s.g.updateSettings({ easyRounds: rounds, hardRounds: 0, guessSeconds: 0 });
+    s.g.updateSettings({ easyRounds: rounds, hardRounds: 0, guessSeconds: 0, voteOwnFlag: false });
     s.g.start();
     playAll(s.g);
     return s;
@@ -539,7 +539,11 @@ describe('gallery and coolest-flag vote', () => {
     assert.equal(big.g.votesEach(big.players[0].id), 3);
   });
 
-  it('refuses votes for your own flag, unknown flags and too many flags', () => {
+  it('lets players vote for their own flag by default', () => {
+    assert.equal(setup(['Ana']).g.settings.voteOwnFlag, true);
+  });
+
+  it('refuses votes for your own flag (when switched off), unknown flags and too many flags', () => {
     const { g, players } = game(['Ana', 'Ben', 'Cy'], 2);
     const ana = players[0].id;
     assert.throws(() => g.vote(ana, [shotsOf(g, ana)[0]]), GameError);
@@ -1099,16 +1103,15 @@ describe('extra hard mode', () => {
   });
 
   it('stops sending the flag to that player once its few seconds are long past, until they lock in', async () => {
-    const { EXTRA_HARD_SECONDS } = await import('../src/party/protocol');
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ guessSeconds: 0 });
+    g.updateSettings({ guessSeconds: 0, extraHardSeconds: 5 });
     g.start();
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
     g.setHard(x.id, true, x.id);
     makeFirst(g);
-    assert.equal(g.viewFor(x.id).extraHard, true);
+    assert.equal(g.viewFor(x.id).extraHard, 5, 'the host setting, in seconds');
     assert.ok(g.viewFor(x.id).svg, 'shown at first');
-    clock.advance(EXTRA_HARD_SECONDS * 1000 + 1000);
+    clock.advance(5 * 1000 + 1000);
     assert.ok(g.viewFor(x.id).svg, 'a slow phone can still load it');
     clock.advance(60_000);
     assert.equal(g.viewFor(x.id).svg, undefined);

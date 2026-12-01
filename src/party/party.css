@@ -135,6 +135,12 @@ h1 span { color: var(--accent); }
 
 /* lobby: how to play */
 .how-to h3 { margin-top: 28px; }
+/* dropdowns on the phone: How to play, Game settings */
+.fold { margin: 14px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.fold > summary { cursor: pointer; padding: 12px 14px; font-weight: 700; }
+.fold > summary small { font-weight: 500; }
+.fold-body { padding: 0 14px 14px; }
+.fold-body > :first-child, .fold-body > section > h3:first-child { margin-top: 4px; }
 .rules { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; font-size: 15px; }
 .timeout-note { margin: 10px 0 0; font-size: 13px; color: var(--accent); text-align: center; }
 
@@ -494,3 +500,10 @@ body.playing { overflow: hidden; }
 .hard-note { color: #cfb2ff; font-weight: 700; margin: 6px 0; }
 .fused.flag-gone { aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--panel); border: 1px dashed var(--line); border-radius: 10px; }
 .fused.flag-gone small { display: block; margin-top: 6px; color: var(--muted); }
+
+/* voting: what votes are worth, and how many you have left */
+.vote-rules { display: grid; gap: 4px; margin: 8px 0 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 15px; }
+.vote-rules b { color: var(--accent); }
+#host .vote-rules { max-width: 760px; margin: 10px auto; font-size: 20px; text-align: center; }
+.votes-left { margin: 6px 0 10px; font-size: 15px; }
+.votes-left b { color: var(--accent); }

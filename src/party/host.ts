@@ -5,7 +5,7 @@
 import './party.css';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
-import { galleryCard, galleryOrder, saveFlag, saveGallery, voteSummary } from './gallery';
+import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
 import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, SWEET_SPOT_POINTS, type View } from './protocol';
 import { floatReaction } from './reactions';
@@ -151,6 +151,13 @@ function lobbyHtml() {
           </select>
         </div>
         <div class="setting">
+          <div><b>Extra hard: flag shows for</b><small>For players in extra hard mode (×2 points), before the flag hides</small></div>
+          <select data-setting="extraHardSeconds">
+            <option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option>
+            <option value="5">5 s</option><option value="7">7 s</option><option value="10">10 s</option><option value="15">15 s</option>
+          </select>
+        </div>
+        <div class="setting">
           <div><b>Guess timer</b><small>Picks so far count when time runs out</small></div>
           <select data-setting="guessSeconds">
             <option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option>
@@ -211,6 +218,7 @@ function voteHtml() {
         <div>${v.vote?.tieBreak ? "It's a tie! Vote again for the coolest flag" : 'Vote for the coolest flag!'} <span class="muted">(on your phones)</span></div>
         <div class="room-small">Room <b>${hosting!.code}</b></div>
       </header>
+      ${voteRules(!!v.vote?.tieBreak)}
       <p class="vote-status"><span class="vote-count"></span> <span class="timer"></span></p>
       <div class="gallery">${v.gallery!.map((g, i) => galleryCard(g, i)).join('')}</div>
       <div class="host-actions"><button class="end-vote">Finish voting now</button></div>
