@@ -37,18 +37,18 @@ export const HINT_SHARE = 0.5;
  */
 // Extra hard mode and hard options: each player switches them for themselves while waiting, or the
 // host does, and they count from the next flag. Extra hard: the flag shows for a few seconds (each
-// player picks how many, EXTRA_HARD_LEVELS), then hides; the shorter, the bigger the bonus. They can
+// player picks a level, EXTRA_HARD_BONUS; the host sets each level's seconds), then hides; the shorter, the bigger the bonus. They can
 // show it again: then no extra hard bonus, and a right part scores PEEK_SHARE (first and streak stay). Hard options: the multiple-choice
 // names are look-alikes of the answers instead of random. Bonuses are per right part and add up.
-export const EXTRA_HARD_LEVELS: { seconds: number; bonus: number }[] = [
-  { seconds: 3, bonus: 1 },
-  { seconds: 2, bonus: 1.5 },
-  { seconds: 1, bonus: 2 },
-];
-export const EXTRA_HARD_DEFAULT_SECONDS = 3;
+// Three levels, slowest first. Each level's seconds are a host setting (hardSeconds); its bonus is fixed.
+export const EXTRA_HARD_BONUS = [1, 1.5, 2];
+export const DEFAULT_HARD_SECONDS = [1, 0.5, 0.2];
+export const EXTRA_HARD_DEFAULT_LEVEL = 0;
+/** Extra hard: the flag isn't shown straight away. The player taps Show the flag, a 3, 2, 1 counts down, then it shows. */
+export const EXTRA_HARD_COUNTDOWN = 3;
 export const PEEK_SHARE = 0.5;
 /** Extra hard bonus per right part for showing the flag this many seconds. */
-export const extraHardBonus = (seconds: number) => EXTRA_HARD_LEVELS.find((l) => l.seconds === seconds)?.bonus ?? EXTRA_HARD_LEVELS[0].bonus;
+export const extraHardBonus = (level: number) => EXTRA_HARD_BONUS[level] ?? EXTRA_HARD_BONUS[0];
 export const LOOK_ALIKE_BONUS = 1;
 
 export const VOTE_POINT = 2;
@@ -66,6 +66,7 @@ export const ART_HAND_DEFAULT = 6; // Flag art: flags dealt per part (the host p
 export interface Settings {
   mode: GameMode;
   artHand: number; // Flag art: flags dealt for each part
+  hardSeconds: number[]; // extra hard: how long the flag shows at each level (slowest first), host only
   // Each round = one turn as maker for every player. Easy rounds are played first, then hard.
   // Hard rounds give multiple-choice options that look like the real answers.
   rounds: number; // each player makes one flag per round
@@ -89,6 +90,7 @@ export const PLAYER_SETTINGS = ['rounds', 'emblemTransforms', 'territories', 're
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'guess',
   artHand: ART_HAND_DEFAULT,
+  hardSeconds: [...DEFAULT_HARD_SECONDS],
   rounds: 2,
   typing: false,
   territories: false,
@@ -126,7 +128,8 @@ export interface PlayerView {
   streaks: Record<Role, number>; // right in a row, per part
   half: boolean; // handicap from the host: earns half points
   hard: boolean; // extra hard mode: flag shows for hardSeconds, then a bonus per right part (from the next flag on)
-  hardSeconds: number; // their extra hard level (EXTRA_HARD_LEVELS)
+  hardLevel: number; // their extra hard level (0 = slowest, EXTRA_HARD_BONUS)
+  hardSeconds: number; // ...and its seconds (settings.hardSeconds)
   lookAlike: boolean; // hard options: look-alike multiple-choice names, +LOOK_ALIKE_BONUS per right part (from the next flag on)
   hintsOn: Record<Role, boolean>; // hints switched on (the host sees these for its Hints button)
 }
@@ -147,7 +150,8 @@ export interface RevealRow {
   streakBonus: Role[]; // parts whose streak earned extra points this turn
   hinted: Role[]; // parts they had a hint for (those parts scored HINT_SHARE)
   hard: boolean; // guessed this flag in extra hard mode (bonus already in points)
-  hardSeconds: number; // at this level
+  hardLevel: number; // at this level
+  hardSeconds: number; // ...showing the flag this long
   peeked: boolean; // showed the flag again (no extra hard bonus, right parts worth half)
   lookAlike: boolean; // guessed this flag with hard (look-alike) options (bonus already in points)
   half: boolean; // had the half-points handicap when this flag was scored (already in points)
@@ -233,6 +237,8 @@ export interface View {
   hints?: Hints; // yours, while guessing
   extraHard?: number; // you guess this flag in extra hard mode: it hides after this many seconds (and svg is left out once that's long past, unless you showed it again)
   peeked?: boolean; // you showed the flag again (extra hard)
+  extraHardLevel?: number; // ...at this level (its bonus: EXTRA_HARD_BONUS)
+  flagShown?: boolean; // extra hard: you've tapped Show the flag (svg is only sent from then, for a short while)
   yourHintsOn?: Record<Role, boolean>; // your hint switches (they stay on for every flag)
   reveal?: RevealView;
   millisUntilNext?: number;
@@ -258,7 +264,8 @@ export type ClientMsg =
   | { t: 'hints-all'; id: string; on: boolean } // host: all of that player's hints on or off
   | { t: 'hint'; role: Role; on: boolean } // a player: their hint for that part on or off (on while guessing: shows at once)
   | { t: 'look-alike'; id: string; on: boolean } // host for anyone, a player for themselves: hard options from the next flag
-  | { t: 'hard'; id: string; on: boolean; seconds?: number } // host for anyone, a player for themselves: extra hard mode from the next flag; seconds: their level (EXTRA_HARD_LEVELS), set by the player or the host
+  | { t: 'hard'; id: string; on: boolean; level?: number } // host for anyone, a player for themselves: extra hard mode from the next flag; level: 0-2 (EXTRA_HARD_BONUS), set by the player or the host
+  | { t: 'show-flag' } // extra hard, while guessing: start the 3, 2, 1 and show the flag for their seconds
   | { t: 'peek' } // extra hard, while guessing: show the flag again (no extra hard bonus, right parts worth half)
   | { t: 'skip' }
   | { t: 'end' }

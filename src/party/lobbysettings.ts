@@ -1,7 +1,7 @@
 // Game settings in the lobby. The host screen shows them all; phones show the ones anyone can change
 // (PLAYER_SETTINGS in protocol.ts). Each control names its setting in data-setting.
 
-import { type ClientMsg, type Settings, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { type ClientMsg, EXTRA_HARD_BONUS, type Settings, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 
 // Controls marked guess-only are hidden in Flag art mode (nobody guesses), art-only ones in the normal game.
 
@@ -20,6 +20,13 @@ export const roundSteppers = () => `
   <div class="setting">
     <div><b>Rounds</b><small>Everyone makes one flag per round.<span class="guess-only"> Players pick hard options for themselves.</span></small></div>
     <div class="stepper" data-setting="rounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
+  </div>`;
+
+/** Extra hard: how long the flag shows at each level (host). Typed, decimals allowed (0.2). */
+export const hardSecondsSetting = () => `
+  <div class="setting guess-only">
+    <div><b>Extra hard times</b><small>How long the flag shows at each level, in seconds (decimals are fine). Shorter levels give a bigger bonus.</small></div>
+    <div class="hard-secs-row">${EXTRA_HARD_BONUS.map((b, i) => `<label><input class="hard-secs" data-i="${i}" type="text" inputmode="decimal" size="4" autocomplete="off"><small>s · +${b}</small></label>`).join('')}</div>
   </div>`;
 
 export const transformsToggle = () => `
@@ -61,6 +68,22 @@ export function wireSettings(box: Element, view: () => View | null, send: (m: Cl
   box.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((s) => {
     s.onchange = () => set({ [s.dataset.setting!]: Number(s.value) } as Partial<Settings>);
   });
+  // Extra hard times: sent when all three are numbers; a bad one goes back to what it was.
+  const secs = [...box.querySelectorAll<HTMLInputElement>('.hard-secs')];
+  secs.forEach((input) => {
+    input.onchange = () => {
+      const v = view();
+      const vals = secs.map((x) => Number(x.value.replace(',', '.')));
+      if (vals.every((x) => Number.isFinite(x) && x > 0)) set({ hardSeconds: vals });
+      else if (v) refreshHardSeconds(box, v, true);
+    };
+  });
+}
+
+function refreshHardSeconds(box: Element, v: View, force = false) {
+  box.querySelectorAll<HTMLInputElement>('.hard-secs').forEach((x) => {
+    if (force || document.activeElement !== x) x.value = String(v.settings.hardSeconds[Number(x.dataset.i)]);
+  });
 }
 
 /** Shows the current settings in the controls inside `box` (whoever changed them). */
@@ -76,6 +99,7 @@ export function refreshSettings(box: Element, v: View) {
   box.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
   box.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));
   const art = s.mode === 'art';
+  refreshHardSeconds(box, v);
   box.querySelectorAll<HTMLElement>('.sub-toggle').forEach((t) => (t.hidden = !s.bestFlagVote && !art)); // Flag art always votes
   box.querySelectorAll<HTMLElement>('.guess-only').forEach((t) => (t.hidden = art));
   box.querySelectorAll<HTMLElement>('.art-only').forEach((t) => (t.hidden = !art));

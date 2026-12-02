@@ -567,3 +567,15 @@ body.playing { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .mode-tag.intense, .mode-tag.legend, .half-tag.cursed { animation: none; }
 }
+
+/* extra hard: Show the flag, then a 3, 2, 1 before it flashes up */
+.show-flag-btn { display: block; margin: 12px auto 0; padding: 12px 22px; border-radius: 12px; border: 0; font-size: 18px; font-weight: 800;
+  background: linear-gradient(135deg, #a970ff, #6a2bd9); color: #fff; box-shadow: 0 0 14px #a970ff88; }
+.fused .countdown { font-size: 96px; font-weight: 900; color: #cfb2ff; text-shadow: 0 0 18px #a970ff; animation: count-pop 1s ease-out; }
+@keyframes count-pop { from { transform: scale(1.8); opacity: 0; } 25% { transform: scale(1); opacity: 1; } to { transform: scale(0.85); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .fused .countdown { animation: none; } }
+
+/* host: extra hard times, one box per level */
+.hard-secs-row { display: flex; gap: 8px; }
+.hard-secs-row label { display: flex; align-items: center; gap: 4px; }
+.hard-secs { width: 3.6em; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; text-align: right; }

@@ -373,7 +373,10 @@ async function handle(conn: Conn, msg: ClientMsg) {
       break;
     case 'hard':
       if (!room || (!conn.host && !conn.playerId)) throw new GameError('Join a game first.');
-      g!.setHard(String(msg.id), msg.on === true, conn.host ? null : conn.playerId, msg.seconds);
+      g!.setHard(String(msg.id), msg.on === true, conn.host ? null : conn.playerId, msg.level);
+      break;
+    case 'show-flag':
+      g!.showFlag(needPlayer());
       break;
     case 'peek':
       g!.peek(needPlayer());

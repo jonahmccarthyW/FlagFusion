@@ -6,8 +6,8 @@ import './party.css';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
-import { extraFlagToggles, modeSetting, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_LEVELS, extraHardBonus, FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { extraFlagToggles, hardSecondsSetting, modeSetting, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
+import { EXTRA_HARD_BONUS, extraHardBonus, FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction } from './reactions';
 import { type PlayerButton, scoreBars } from './scorebars';
 import { esc, playerBadges, PartySocket, standings, toast } from './socket';
@@ -23,13 +23,8 @@ let screen = '';
  * The host's switches next to each player (lobby list and score bars). The player can change Extra hard,
  * Hard options and their hints themselves too; ½ points is the host's alone.
  */
-/** The host's Extra hard button: off → 3 s → 2 s → 1 s → off. null = off next. */
-const nextHard = (p: PlayerView): number | null => {
-  const secs = EXTRA_HARD_LEVELS.map((l) => l.seconds); // 3, 2, 1
-  if (!p.hard) return secs[0];
-  const i = secs.indexOf(p.hardSeconds);
-  return i >= 0 && i < secs.length - 1 ? secs[i + 1] : null;
-};
+/** The host's Extra hard button: off → level 1 → 2 → 3 (shorter each time) → off. null = off next. */
+const nextHard = (p: PlayerView): number | null => (!p.hard ? 0 : p.hardLevel < EXTRA_HARD_BONUS.length - 1 ? p.hardLevel + 1 : null);
 const allHints = (p: PlayerView) => Object.values(p.hintsOn ?? {}).every(Boolean);
 const PLAYER_BUTTONS: PlayerButton[] = [
   { label: '½ points', on: (p) => p.half, title: (p) => (p.half ? 'Back to full points' : 'Give half points from now on (handicap)'), click: (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) },
@@ -39,11 +34,11 @@ const PLAYER_BUTTONS: PlayerButton[] = [
     on: (p) => p.hard,
     title: (p) => {
       const next = nextHard(p);
-      return next === null ? 'Back to normal (from the next flag)' : `From the next flag: the flag shows for ${next} s, +${extraHardBonus(next)} per right part (tap again for shorter)`;
+      return next === null ? 'Back to normal (from the next flag)' : `From the next flag: the flag shows for ${view?.settings.hardSeconds[next] ?? '?'} s, +${extraHardBonus(next)} per right part (tap again for shorter)`;
     },
     click: (p) => {
       const next = nextHard(p);
-      socket.send(next === null ? { t: 'hard', id: p.id, on: false } : { t: 'hard', id: p.id, on: true, seconds: next });
+      socket.send(next === null ? { t: 'hard', id: p.id, on: false } : { t: 'hard', id: p.id, on: true, level: next });
     },
   },
   { label: 'Hard options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'From the next flag: the wrong choices look like the right flags, +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
@@ -192,6 +187,7 @@ function lobbyHtml() {
             <option value="60">60 s</option><option value="90">90 s</option><option value="120">2 min</option><option value="180">3 min</option>
           </select>
         </div>
+        ${hardSecondsSetting()}
         <div class="setting guess-only">
           <div><b>Guess timer</b><small>Picks so far count when time runs out</small></div>
           <select data-setting="guessSeconds">

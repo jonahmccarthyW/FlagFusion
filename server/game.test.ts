@@ -1051,7 +1051,7 @@ describe('hard options (per player)', () => {
     g.guess(x.id, picksFor(g, ['emblem'], x.id));
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
     // base right: 2 + 1 + 1; colours right with a hint: half of that; emblem wrong: 0
-    const XB = extraHardBonus(3); // the default level
+    const XB = extraHardBonus(0); // the default level
     assert.equal(row.points, G + XB + LB + (G + XB + LB) * HS);
   });
 
@@ -1096,7 +1096,7 @@ describe('extra hard mode', () => {
     clock.advance(10);
     g.guess(y.id, picksFor(g, ['base']));
     const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
-    assert.equal(rows[x.id].points, 3 * (G + extraHardBonus(3)) + 3 * F, '3 s by default: +1 a part');
+    assert.equal(rows[x.id].points, 3 * (G + extraHardBonus(0)) + 3 * F, '1 s by default: +1 a part');
     assert.equal(rows[x.id].hard, true);
     assert.equal(rows[y.id].points, 2 * G);
     assert.equal(rows[y.id].hard, false);
@@ -1118,25 +1118,46 @@ describe('extra hard mode', () => {
     assert.equal(row.points, (3 * G) / 2);
   });
 
-  it('lets each player pick their level: 3 s +1, 2 s +1.5, 1 s +2', () => {
-    assert.deepEqual([3, 2, 1].map(extraHardBonus), [1, 1.5, 2]);
+  it('host sets the seconds for each level (decimals, slowest first); the bonus goes by level', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    assert.deepEqual(g.settings.hardSeconds, [1, 0.5, 0.2], 'default');
+    g.updateSettings({ hardSeconds: [0.25, 2.5, 1] });
+    assert.deepEqual(g.settings.hardSeconds, [2.5, 1, 0.25], 'sorted, slowest first');
+    g.updateSettings({ hardSeconds: [1, 2] as number[] });
+    assert.deepEqual(g.settings.hardSeconds, [2.5, 1, 0.25], 'needs all three');
+    g.updateSettings({ hardSeconds: [0, 50, 0.123] });
+    assert.deepEqual(g.settings.hardSeconds, [10, 0.12, 0.05], 'kept between 0.05 and 10 s');
+    g.updateSettings({ hardSeconds: [3, 1.5, 0.7] });
+    g.start();
+    const x = g.players.find((p) => p.id !== g.makerId)!;
+    g.setHard(x.id, true, x.id, 1);
+    makeFirst(g);
+    assert.equal(g.viewFor(x.id).extraHard, 1.5);
+    g.guess(x.id, picksFor(g));
+    assert.equal(g.reveal!.rows.find((r) => r.id === x.id)!.points, 3 * (G + 1.5));
+  });
+
+  it('lets each player pick their level: 1 s +1, 0.5 s +1.5, 0.2 s +2', () => {
+    assert.deepEqual([0, 1, 2].map(extraHardBonus), [1, 1.5, 2]);
     const { g } = setup(['Ana', 'Ben']);
     g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
     const x = g.players.find((p) => p.id !== g.makerId)!;
-    assert.equal(x.hardSeconds, 3, 'default');
-    g.setHard(x.id, true, null, 2); // the host can pick a level for them
-    assert.equal(x.hardSeconds, 2);
+    assert.equal(x.hardLevel, 0, 'default');
+    g.setHard(x.id, true, null, 1); // the host can pick a level for them
+    assert.equal(x.hardLevel, 1);
     g.setHard(x.id, true, null); // or just switch it on, keeping their level
-    assert.equal(x.hardSeconds, 2);
-    g.setHard(x.id, true, x.id, 1);
-    g.setHard(x.id, true, x.id, 2.5); // not a level: unchanged
-    assert.equal(x.hardSeconds, 1);
+    assert.equal(x.hardLevel, 1);
+    g.setHard(x.id, true, x.id, 2);
+    g.setHard(x.id, true, x.id, 3); // not a level: unchanged
+    g.setHard(x.id, true, x.id, 0.5);
+    assert.equal(x.hardLevel, 2);
     makeFirst(g);
-    assert.equal(g.viewFor(x.id).extraHard, 1);
+    assert.equal(g.viewFor(x.id).extraHard, 0.2, 'its seconds');
+    assert.equal(g.viewFor(x.id).extraHardLevel, 2);
     g.guess(x.id, picksFor(g, ['emblem']));
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
-    assert.equal(row.hardSeconds, 1);
+    assert.equal(row.hardSeconds, 0.2);
     assert.equal(row.points, 2 * (G + 2));
   });
 
@@ -1146,7 +1167,7 @@ describe('extra hard mode', () => {
     g.start();
     const x = g.players.find((p) => p.id !== g.makerId)!;
     assert.throws(() => g.peek(x.id), GameError, 'not guessing');
-    g.setHard(x.id, true, x.id, 2);
+    g.setHard(x.id, true, x.id, 1);
     makeFirst(g);
     g.peek(x.id);
     assert.equal(g.viewFor(x.id).peeked, true);
@@ -1161,7 +1182,7 @@ describe('extra hard mode', () => {
     g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
-    g.setHard(x.id, true, x.id, 1);
+    g.setHard(x.id, true, x.id, 2);
     makeFirst(g);
     g.peek(x.id);
     g.guess(x.id, picksFor(g)); // first in, all right
@@ -1185,12 +1206,18 @@ describe('extra hard mode', () => {
     g.updateSettings({ guessSeconds: 0 });
     g.start();
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
-    g.setHard(x.id, true, x.id, 2);
+    g.setHard(x.id, true, x.id, 1);
     makeFirst(g);
-    assert.equal(g.viewFor(x.id).extraHard, 2, 'their level, in seconds');
-    assert.ok(g.viewFor(x.id).svg, 'shown at first');
-    clock.advance(2 * 1000 + 1000);
+    assert.equal(g.viewFor(x.id).extraHard, 0.5, 'their level, in seconds');
+    assert.equal(g.viewFor(x.id).svg, undefined, 'not until they tap Show the flag');
+    assert.ok(!g.viewFor(x.id).flagShown);
+    clock.advance(20_000);
+    g.showFlag(x.id);
+    assert.ok(g.viewFor(x.id).flagShown);
+    assert.ok(g.viewFor(x.id).svg, 'sent once they tap');
+    clock.advance(3000 + 500 + 1000);
     assert.ok(g.viewFor(x.id).svg, 'a slow phone can still load it');
+    g.showFlag(x.id); // tapping again doesn't restart it
     clock.advance(60_000);
     assert.equal(g.viewFor(x.id).svg, undefined);
     assert.ok(g.viewFor(y.id).svg, 'others keep it');

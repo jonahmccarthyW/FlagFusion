@@ -10,10 +10,10 @@ import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagAre
 import type { FlagData } from '../types';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
-import { galleryCard, galleryOrder, voteRules, voteSummary } from './gallery';
+import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
 import { HINT_ICON, HINT_WHAT, miniHint } from './hints';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_LEVELS, extraHardBonus, FIRST_PART_POINT, PEEK_SHARE, LOOK_ALIKE_BONUS, GUESS_POINT, HINT_SHARE, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, extraHardBonus, FIRST_PART_POINT, PEEK_SHARE, LOOK_ALIKE_BONUS, GUESS_POINT, HINT_SHARE, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, fireBadges, playerBadges, PartySocket, standings, toast } from './socket';
@@ -33,7 +33,7 @@ root.addEventListener('click', (e) => {
   const t = e.target as Element;
   if (!(t instanceof Element) || !me) return;
   const level = t.closest<HTMLButtonElement>('.hard-level');
-  if (level) socket.send({ t: 'hard', id: me.id, on: true, seconds: Number(level.dataset.secs) });
+  if (level) socket.send({ t: 'hard', id: me.id, on: true, level: Number(level.dataset.level) });
   if (t.closest('.peek-btn')) socket.send({ t: 'peek' });
 });
 // Hint switches (on several screens): tap to switch that part's hint on or off.
@@ -226,7 +226,11 @@ function patch() {
   root.querySelectorAll<HTMLElement>('.look-toggle').forEach((t) => (t.hidden = v.settings.typing)); // typing mode has no names to pick from
   // switched while a flag is being guessed: it counts from the next one
   set('.hard-when', v.stage === 'guessing' ? 'Counts from the next flag.' : '');
-  root.querySelectorAll<HTMLButtonElement>('.hard-level').forEach((b) => b.classList.toggle('on', !!mine?.hard && Number(b.dataset.secs) === mine.hardSeconds));
+  root.querySelectorAll<HTMLButtonElement>('.hard-level').forEach((b) => {
+    const i = Number(b.dataset.level);
+    b.classList.toggle('on', !!mine?.hard && i === mine.hardLevel);
+    b.textContent = `${v.settings.hardSeconds[i]} s · +${EXTRA_HARD_BONUS[i]}`; // the host sets the times
+  });
   // Extra hard: shown again (after "show it again"), the flag stays for the rest of the guessing.
   const gone = root.querySelector<HTMLElement>('.fused.flag-gone');
   if (gone && v.stage === 'guessing' && v.peeked && v.svg) {
@@ -342,7 +346,7 @@ function howToPlay(v: View) {
     <p class="tip">Switch these on for yourself in the lobby or while you wait for the next flag. Each one gives you more for every part you get right, and you can use both.</p>
     <ul class="points">
       ${s.typing ? '' : row('🎯', '<b>Hard options</b>: the wrong choices look like the right flags', `+${LOOK_ALIKE_BONUS} a part`)}
-      ${EXTRA_HARD_LEVELS.map((l) => row('⏱', `<b>Extra hard ${l.seconds} s</b>: the flag shows for ${l.seconds} second${l.seconds === 1 ? '' : 's'}, then hides`, `+${l.bonus} a part`)).join('')}
+      ${EXTRA_HARD_BONUS.map((b, i) => row('⏱', `<b>Extra hard ${s.hardSeconds[i]} s</b>: tap Show the flag, 3, 2, 1, then it shows for ${s.hardSeconds[i]} second${s.hardSeconds[i] === 1 ? '' : 's'}`, `+${b} a part`)).join('')}
       ${row('👀', 'Extra hard: showed the flag again (no bonus)', `+${GUESS_POINT * PEEK_SHARE} a right part`)}
     </ul>
     <h3>Hints</h3>
@@ -790,34 +794,71 @@ function flagBox(svg: string) {
 }
 
 /**
- * Extra hard mode: the flag shows for `seconds` (the player's level) from when this phone first showed it, then
- * hides. The start is remembered for the tab, so reloading doesn't show it again (and the server stops
- * sending it a few seconds later).
+ * Extra hard mode: the flag isn't shown straight away. The player taps Show the flag, a 3, 2, 1 counts
+ * down, then it shows for `seconds` (their level) and hides. The tap time is remembered for the tab, so
+ * reloading doesn't start it again (and the server only sends the flag for a short while after the tap).
  */
-function extraHardFlag(box: HTMLElement, seconds: number) {
+function extraHardFlag(box: HTMLElement, seconds: number, level: number) {
   const v = view!;
+  if (v.peeked) return; // already shown again: it stays
   const key = `ff-hard-${v.code}-${v.turn}-${me!.id}`;
-  const first = Number(sessionStorage.getItem(key)) || Date.now();
-  sessionStorage.setItem(key, String(first));
+  let pressed = Number(sessionStorage.getItem(key)) || 0;
   const note = document.createElement('p');
   note.className = 'hard-note center';
   box.after(note);
+  box.classList.add('flag-gone'); // patch() leaves the box alone while it has this
   let tick = 0;
   const hide = () => {
     clearInterval(tick);
     box.classList.add('flag-gone');
-    box.innerHTML = `<div><b>🙈 Flag hidden</b><small>Extra hard: +${extraHardBonus(seconds)} for each part you get right</small>
+    box.innerHTML = `<div><b>🙈 Flag hidden</b><small>Extra hard: +${extraHardBonus(level)} for each part you get right</small>
       <button class="peek-btn">👀 Show it again <small>(no bonus, right parts +${GUESS_POINT * PEEK_SHARE} instead of +${GUESS_POINT})</small></button></div>`;
     note.remove();
   };
-  if (v.peeked) return note.remove(); // already shown again: it stays
-  const show = () => {
-    const left = seconds * 1000 - (Date.now() - first);
-    if (!v.svg || left <= 0) return hide();
-    note.textContent = `Extra hard: the flag hides in ${Math.ceil(left / 1000)}…`;
+  let showing = false;
+  const step = () => {
+    const el = Date.now() - pressed;
+    const count = EXTRA_HARD_COUNTDOWN - Math.floor(el / 1000);
+    if (count > 0) {
+      const n = String(count);
+      if (box.dataset.count !== n) {
+        box.dataset.count = n;
+        box.innerHTML = `<div class="countdown">${n}</div>`; // a fresh element each second, so it pops again
+      }
+      note.textContent = `Get ready: the flag shows for ${seconds} s`;
+      return;
+    }
+    const left = seconds * 1000 - (el - EXTRA_HARD_COUNTDOWN * 1000);
+    if (left <= 0) return hide();
+    const svg = view?.svg;
+    if (!svg) {
+      note.textContent = 'Loading the flag…';
+      return;
+    }
+    if (!showing) {
+      showing = true;
+      delete box.dataset.count;
+      box.classList.remove('flag-gone');
+      box.innerHTML = svg.replace(/ width="\d+" height="\d+"/, '');
+      box.dataset.svg = svg;
+    }
+    note.textContent = `Look quick! ${(left / 1000).toFixed(1)} s`;
   };
-  show();
-  if (!box.classList.contains('flag-gone')) tick = window.setInterval(show, 200);
+  const run = () => {
+    step();
+    tick = window.setInterval(step, 50);
+  };
+  if (pressed) return run(); // reloaded mid-way
+  if (v.flagShown) return hide(); // tapped earlier, from this phone before a reload that lost it
+  box.innerHTML = `<div><b>⏱ Extra hard</b><small>The flag shows for just ${seconds} s, after a 3, 2, 1.</small>
+    <button class="big show-flag-btn">Show the flag</button></div>`;
+  note.textContent = '';
+  box.querySelector<HTMLButtonElement>('.show-flag-btn')!.onclick = () => {
+    pressed = Date.now();
+    sessionStorage.setItem(key, String(pressed));
+    socket.send({ t: 'show-flag' });
+    run();
+  };
 }
 
 /**
@@ -835,7 +876,7 @@ function hardToggle() {
     <small>The wrong choices look like the right flags. +${LOOK_ALIKE_BONUS} for each right part. <span class="hard-when"></span></small></span></label>
   <div class="hard-toggle-wrap"><label class="toggle hard-toggle"><input type="checkbox" class="hard-box"><span><b>⏱ Extra hard</b>
     <small>The flag only shows for a few seconds. Shorter = more points. <span class="hard-when"></span></small></span></label>
-    <div class="hard-levels">${EXTRA_HARD_LEVELS.map((l) => `<button class="hard-level" data-secs="${l.seconds}">${l.seconds} s · +${l.bonus}</button>`).join('')}</div></div>`;
+    <div class="hard-levels">${EXTRA_HARD_BONUS.map((b, i) => `<button class="hard-level" data-level="${i}">+${b}</button>`).join('')}</div></div>`;
 }
 
 function guessScreen(body: HTMLElement) {
@@ -847,7 +888,7 @@ function guessScreen(body: HTMLElement) {
     ${hintSwitches()}
     <p class="timeout-note" hidden>Not finished? When time runs out, whatever you've picked so far counts.</p>
     <div class="guess-area"></div>`;
-  if (v.extraHard) extraHardFlag(body.querySelector<HTMLElement>('.fused')!, v.extraHard);
+  if (v.extraHard) extraHardFlag(body.querySelector<HTMLElement>('.fused')!, v.extraHard, v.extraHardLevel ?? 0);
   const area = body.querySelector<HTMLElement>('.guess-area')!;
   const hints = v.hints ?? {};
   if (v.settings.typing) typingGuess(area, hints);
@@ -975,7 +1016,7 @@ function revealScreen(body: HTMLElement) {
   const headline = isMaker
     ? 'Your flag: here is how everyone did'
     : mine?.picks
-      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.hard ? (mine.peeked ? ' <small>👀 shown again: no extra hard bonus, right parts +1</small>' : ` <small>⏱ extra hard +${extraHardBonus(mine.hardSeconds)} a part</small>`) : ''}${mine.lookAlike ? ` <small>🎯 hard options +${LOOK_ALIKE_BONUS} a part</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
+      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.hard ? (mine.peeked ? ' <small>👀 shown again: no extra hard bonus, right parts +1</small>' : ` <small>⏱ extra hard +${extraHardBonus(mine.hardLevel)} a part</small>`) : ''}${mine.lookAlike ? ` <small>🎯 hard options +${LOOK_ALIKE_BONUS} a part</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
       : 'No guess this time';
 
   body.innerHTML = `
@@ -1020,7 +1061,7 @@ function revealScreen(body: HTMLElement) {
       <thead><tr><th></th>${ROLES.map((r) => `<th>${ROLE_NAME[r]}</th>`).join('')}<th>+</th></tr></thead>
       <tbody>${rv.rows
         .map(
-          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? (row.peeked ? ' <span class="hard-tag" title="Extra hard, shown again: no bonus, right parts +1">👀</span>' : ` <span class="hard-tag" title="Extra hard ${row.hardSeconds} s: +${extraHardBonus(row.hardSeconds)} a right part">⏱+${extraHardBonus(row.hardSeconds)}</span>`) : ''}${row.lookAlike ? ` <span class="hard-tag look-tag" title="Hard options: +${LOOK_ALIKE_BONUS} a right part">🎯+${LOOK_ALIKE_BONUS}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
+          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? (row.peeked ? ' <span class="hard-tag" title="Extra hard, shown again: no bonus, right parts +1">👀</span>' : ` <span class="hard-tag" title="Extra hard ${row.hardSeconds} s: +${extraHardBonus(row.hardLevel)} a right part">⏱+${extraHardBonus(row.hardLevel)}</span>`) : ''}${row.lookAlike ? ` <span class="hard-tag look-tag" title="Hard options: +${LOOK_ALIKE_BONUS} a right part">🎯+${LOOK_ALIKE_BONUS}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
             (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(row.picks[r] || '–')}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: half points for this part">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${worth(row, r, FIRST_PART_POINT)}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${worth(row, r, STREAK_POINTS)}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
           ).join('')}<td><b>${row.points}</b></td></tr>`,
         )
@@ -1144,7 +1185,8 @@ function endScreen(body: HTMLElement) {
       view!.gallery?.length
         ? `<h3>The flags</h3>
     <p class="vote-summary">${voteSummary(view!.gallery, view!.voteResult)}</p>
-    <div class="gallery revealed">${galleryOrder(view!.gallery).map((g, i) => galleryCard(g, i)).join('')}</div>`
+    <div class="host-actions center-actions"><button class="save-all">💾 Download all flags (one picture)</button></div>
+    <div class="gallery revealed">${galleryOrder(view!.gallery).map((g, i) => galleryCard(g, i, { save: true })).join('')}</div>`
         : ''
     }`;
   // Not straight away: a tap meant for the vote shouldn't start a new game.
@@ -1152,6 +1194,26 @@ function endScreen(body: HTMLElement) {
   again.disabled = true;
   setTimeout(() => (again.disabled = false), (view!.millisUntilAgain ?? 0) + 300);
   again.onclick = () => socket.send({ t: 'again' });
+  // Save the flags, like the host can: each one, or all of them on one picture.
+  const items = view!.gallery ?? [];
+  const saveAll = body.querySelector<HTMLButtonElement>('.save-all');
+  saveAll?.addEventListener('click', async () => {
+    saveAll.disabled = true;
+    try {
+      await saveGallery(items);
+    } catch {
+      toast('Could not save the flags.');
+    }
+    saveAll.disabled = false;
+  });
+  body.querySelectorAll<HTMLElement>('.g-save').forEach((b) => {
+    const save = () => {
+      const item = items.find((g) => g.id === b.closest<HTMLElement>('.g-card')!.dataset.id);
+      if (item) saveFlag(item).catch(() => toast('Could not save that flag.'));
+    };
+    b.onclick = save;
+    b.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && save();
+  });
 }
 
 /** My current streak for a part, as a small 🔥 badge (2+ in a row). */
