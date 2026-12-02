@@ -56,10 +56,10 @@ function showMenu() {
   const menu = el(`
     <div class="menu">
       <h1>Flag <span>Fusion</span></h1>
-      <p class="tag">Make a flag from three others. Can your friends tell which?</p>
+      <p class="tag">Fuse 3 flags into one.</p>
       <div class="main-choices">
-        <a class="big choice" href="host.html">Host<small>Start a game on this screen</small></a>
-        <a class="big choice" href="party.html">Join<small>Play on your phone with a room code</small></a>
+        <a class="big choice" href="host.html">Host</a>
+        <a class="big choice" href="party.html">Join</a>
       </div>
       <button class="big build secondary">Build<small>Make your own flag</small></button>
       <p class="extras">

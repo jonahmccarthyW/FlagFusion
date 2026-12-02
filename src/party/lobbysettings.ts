@@ -11,10 +11,7 @@ export const modeSetting = () => `
     <div><b>Game mode</b><small class="guess-only">Take turns making a flag; everyone else guesses the countries.</small><small class="art-only">Everyone makes a flag at the same time, just to look cool. Then everyone votes.</small></div>
     <div class="seg" data-setting="mode"><button data-v="guess">🕵️ Guess the flag</button><button data-v="art">🎨 Flag art</button></div>
   </div>
-  <div class="setting art-only">
-    <div><b>Hand size</b><small>Flags to pick from for each part (base, colours, emblems).</small></div>
-    <div class="stepper" data-setting="artHand"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
-  </div>`;
+`;
 
 export const roundSteppers = () => `
   <div class="setting">
@@ -57,7 +54,7 @@ export function wireSettings(box: Element, view: () => View | null, send: (m: Cl
     st.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.onclick = () => {
         const v = view();
-        const k = st.dataset.setting as 'rounds' | 'artHand';
+        const k = st.dataset.setting as 'rounds';
         if (v) set({ [k]: v.settings[k] + Number(b.dataset.d) });
       };
     });
@@ -94,7 +91,7 @@ export function refreshSettings(box: Element, v: View) {
     seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === val));
   });
   box.querySelectorAll<HTMLElement>('.stepper[data-setting]').forEach((st) => {
-    st.querySelector('span')!.textContent = String(s[st.dataset.setting as 'rounds' | 'artHand']);
+    st.querySelector('span')!.textContent = String(s[st.dataset.setting as 'rounds']);
   });
   box.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
   box.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));

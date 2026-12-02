@@ -315,7 +315,7 @@ function howToPlay(v: View) {
     return `
     <ol class="rules">
       <li><b>Flag art:</b> nobody guesses. Just make the coolest-looking flag you can.</li>
-      <li>Everyone makes a flag at the same time, from their own hand: ${s.artHand} flags for each part.</li>
+      <li>Everyone makes a flag at the same time, from their own hand: 3 flags for each part.</li>
       <li>Pick a <b>base</b> and <b>colours</b>, and as many <b>emblems</b> as you like (tap one to add it, tap again to take it off).</li>
       <li>${rounds}, one flag each per round${s.makeSeconds ? `, ${s.makeSeconds} s to make it` : ''}. The flags stay secret until the vote.</li>
     </ol>

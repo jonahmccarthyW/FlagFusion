@@ -190,7 +190,7 @@ export class PartyGame {
   private dealArtHand(p: Player) {
     if (!this.art || this.stage !== 'making' || this.hands.has(p.id) || this.artDone.has(p.id)) return;
     try {
-      this.hands.set(p.id, this.deal(this.settings.artHand));
+      this.hands.set(p.id, this.deal());
     } catch {
       // not enough flags (shouldn't happen: start() checked); they sit this round out
     }
@@ -285,7 +285,6 @@ export class PartyGame {
     const c = this.settings;
     const next: Settings = {
       mode: s.mode === 'art' || s.mode === 'guess' ? s.mode : c.mode,
-      artHand: n(s.artHand, 3, 10, c.artHand),
       // three times, each 0.05 to 10 s (2 decimals), kept slowest first so shorter always pays more
       hardSeconds:
         Array.isArray(s.hardSeconds) && s.hardSeconds.length === EXTRA_HARD_BONUS.length && s.hardSeconds.every((x) => typeof x === 'number' && Number.isFinite(x))
@@ -382,7 +381,7 @@ export class PartyGame {
     // Too few flags (e.g. only South America)? Say so now, before the game starts. Dealing is
     // random, so try several hands: a pool that only sometimes works would run out mid-game.
     try {
-      for (let i = 0; i < 10; i++) this.deal(this.art ? this.settings.artHand : HAND_SIZE);
+      for (let i = 0; i < 10; i++) this.deal();
     } catch {
       throw new GameError('Not enough flags to deal with these settings. Switch on more continents or flag sets.');
     } finally {

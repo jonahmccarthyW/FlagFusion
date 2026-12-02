@@ -61,11 +61,9 @@ export const REACTIONS = ['👍', '😂', '😮', '🔥', '👏', '😢', '❤�
 
 /** Guess the flag (the normal game: one maker, everyone guesses) or Flag art (everyone makes at once, then a vote). */
 export type GameMode = 'guess' | 'art';
-export const ART_HAND_DEFAULT = 6; // Flag art: flags dealt per part (the host picks 3 to 10)
 
 export interface Settings {
   mode: GameMode;
-  artHand: number; // Flag art: flags dealt for each part
   hardSeconds: number[]; // extra hard: how long the flag shows at each level (slowest first), host only
   // Each round = one turn as maker for every player. Easy rounds are played first, then hard.
   // Hard rounds give multiple-choice options that look like the real answers.
@@ -89,7 +87,6 @@ export const PLAYER_SETTINGS = ['rounds', 'emblemTransforms', 'territories', 're
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'guess',
-  artHand: ART_HAND_DEFAULT,
   hardSeconds: [...DEFAULT_HARD_SECONDS],
   rounds: 2,
   typing: false,

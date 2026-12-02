@@ -1494,13 +1494,13 @@ describe('Flag art mode', () => {
     return s;
   }
 
-  it('deals everyone their own hand of the chosen size, all at once', () => {
-    const { g, players } = artGame(['Ana', 'Ben', 'Cy'], { artHand: 8 });
+  it('deals everyone their own hand of 3 per part, all at once', () => {
+    const { g, players } = artGame(['Ana', 'Ben', 'Cy']);
     assert.equal(g.stage, 'making');
     assert.equal(g.round, 1);
     assert.equal(g.makerId, null);
     for (const p of players) {
-      for (const r of ROLES) assert.equal(g.hands.get(p.id)![r].length, 8);
+      for (const r of ROLES) assert.equal(g.hands.get(p.id)![r].length, 3);
       assert.ok(g.viewFor(p.id).hand, 'each phone gets its hand');
     }
     assert.equal(g.viewFor(null).hand, undefined);
@@ -1559,7 +1559,7 @@ describe('Flag art mode', () => {
   it('someone who joins mid-round gets a hand straight away', () => {
     const { g } = artGame(['Ana', 'Ben']);
     const late = g.join('Late');
-    assert.equal(g.hands.get(late.id)!.base.length, 6);
+    assert.equal(g.hands.get(late.id)!.base.length, 3);
   });
 
   it('guess mode still has one maker with a hand of 3', () => {
