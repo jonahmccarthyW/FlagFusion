@@ -6,7 +6,7 @@
 // wrong answers, hard rounds: wrong answers that look like the real ones), or by typing the names.
 
 import { randomBytes } from 'node:crypto';
-import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
+import { composeParty, defaultPlacements, emblemGroups, mergeEmblems, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_DEFAULT_SECONDS, EXTRA_HARD_LEVELS, extraHardBonus, LOOK_ALIKE_BONUS, PEEK_SHARE, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
@@ -77,8 +77,25 @@ interface Shot {
   round: number;
   svg: string;
   title: string;
-  answer: Record<Role, string>;
+  answer: Record<Role, string>; // Flag art: emblem is the first emblem flag ('' for none)
+  emblems?: string[]; // Flag art: every emblem flag used
   votes: number;
+}
+
+/** What a maker has on their phone so far (sent if the make timer runs out). */
+interface MakeDraft {
+  base?: string;
+  colors?: string;
+  emblem?: string | string[];
+  places?: Placement[];
+  title?: string;
+}
+
+/** A flag to make: Flag art takes any number of emblem flags. */
+export interface MakeChoice {
+  base: string;
+  colors: string;
+  emblem: string | string[];
 }
 
 interface Guess {
@@ -109,13 +126,14 @@ export class PartyGame {
   turn = 0;
   round = 0;
   makerId: string | null = null;
-  hand: Record<Role, string[]> | null = null;
+  hands = new Map<string, Record<Role, string[]>>(); // the maker's hand (Flag art: everyone's)
+  artDone = new Set<string>(); // Flag art: players who have sent this round's flag
   made: Made | null = null;
   guesses = new Map<string, Guess>();
   drafts = new Map<string, Guess>(); // picks so far, for players who haven't locked in
   guessDeadline: number | null = null;
   makeDeadline: number | null = null;
-  private makeDraft: { base?: string; colors?: string; emblem?: string; places?: Placement[]; title?: string } | null = null; // the maker's flag so far
+  private makeDrafts = new Map<string, MakeDraft>(); // each maker's flag so far
   revealedAt = 0;
   nextPresses = new Set<string>(); // players who tapped Next on this reveal
   endedAt = 0;
@@ -158,11 +176,31 @@ export class PartyGame {
     this.version++;
   }
 
+  /** The maker's hand (guess mode), or null. */
+  get hand(): Record<Role, string[]> | null {
+    return (this.makerId && this.hands.get(this.makerId)) || null;
+  }
+
+  private get art(): boolean {
+    return this.settings.mode === 'art';
+  }
+
+  /** Flag art: someone here during a round without a hand (joined or came back) gets one. */
+  private dealArtHand(p: Player) {
+    if (!this.art || this.stage !== 'making' || this.hands.has(p.id) || this.artDone.has(p.id)) return;
+    try {
+      this.hands.set(p.id, this.deal(this.settings.artHand));
+    } catch {
+      // not enough flags (shouldn't happen: start() checked); they sit this round out
+    }
+  }
+
   // ------------------------------------------------------------ players
 
   join(name: string, token?: string, device?: string): Player {
     const back = (p: Player) => {
       p.connected = true;
+      this.dealArtHand(p);
       this.bump();
       return p;
     };
@@ -182,6 +220,7 @@ export class PartyGame {
     if (this.players.length >= 12) throw new GameError('This game is full (12 players).');
     const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), hintsOn: { base: false, colors: false, emblem: false }, half: false, hard: false, hardSeconds: EXTRA_HARD_DEFAULT_SECONDS, lookAlike: false };
     this.players.push(p);
+    this.dealArtHand(p);
     this.bump();
     return p;
   }
@@ -192,6 +231,7 @@ export class PartyGame {
     p.connected = connected;
     this.bump();
     if (!connected) {
+      this.checkArtRound();
       this.checkAllGuessed();
       this.checkAllVoted();
       this.checkNext();
@@ -206,6 +246,9 @@ export class PartyGame {
     this.guesses.delete(id);
     this.madeThisRound.delete(id);
     this.nextPresses.delete(id);
+    this.hands.delete(id);
+    this.makeDrafts.delete(id);
+    this.artDone.delete(id);
     this.bump();
     if (this.stage === 'lobby' || this.stage === 'end') return;
     this.votes.delete(id);
@@ -223,6 +266,7 @@ export class PartyGame {
       this.nextTurn(); // the maker's flag can't be scored without them
       return;
     }
+    this.checkArtRound();
     this.checkAllGuessed();
     this.checkNext();
   }
@@ -239,6 +283,8 @@ export class PartyGame {
     const b = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
     const c = this.settings;
     const next: Settings = {
+      mode: s.mode === 'art' || s.mode === 'guess' ? s.mode : c.mode,
+      artHand: n(s.artHand, 3, 10, c.artHand),
       rounds: n(s.rounds, 1, 10, c.rounds),
       typing: b(s.typing, c.typing),
       territories: b(s.territories, c.territories),
@@ -323,7 +369,7 @@ export class PartyGame {
     // Too few flags (e.g. only South America)? Say so now, before the game starts. Dealing is
     // random, so try several hands: a pool that only sometimes works would run out mid-game.
     try {
-      for (let i = 0; i < 10; i++) this.deal();
+      for (let i = 0; i < 10; i++) this.deal(this.art ? this.settings.artHand : HAND_SIZE);
     } catch {
       throw new GameError('Not enough flags to deal with these settings. Switch on more continents or flag sets.');
     } finally {
@@ -331,7 +377,7 @@ export class PartyGame {
     }
     this.players.forEach((p) => ((p.score = 0), (p.streaks = noStreaks())));
     this.clearGallery();
-    this.round = 1;
+    this.round = this.art ? 0 : 1; // Flag art: nextTurn starts round 1
     this.turn = 0;
     this.madeThisRound.clear();
     this.recent = [];
@@ -378,7 +424,7 @@ export class PartyGame {
 
   /** The best-flag vote would be played now: it's on, there are 2+ flags, and someone can vote. */
   private voteComing(): boolean {
-    return this.settings.bestFlagVote && this.gallery.length >= 2 && this.players.some((p) => p.connected && this.votesEach(p.id) > 0);
+    return (this.settings.bestFlagVote || this.art) && this.gallery.length >= 2 && this.players.some((p) => p.connected && this.votesEach(p.id) > 0);
   }
 
   private clearGallery() {
@@ -391,13 +437,14 @@ export class PartyGame {
   }
 
   private clearTurn() {
-    this.hand = null;
+    this.hands.clear();
+    this.artDone.clear();
     this.made = null;
     this.guesses.clear();
     this.drafts.clear();
     this.guessDeadline = null;
     this.makeDeadline = null;
-    this.makeDraft = null;
+    this.makeDrafts.clear();
     this.reveal = null;
     this.turnHints.clear();
     this.nextPresses.clear();
@@ -408,7 +455,7 @@ export class PartyGame {
   /** Host skips the current turn (maker gone quiet, etc). */
   skip() {
     if (this.stage !== 'making' && this.stage !== 'guessing') throw new GameError('Nothing to skip right now.');
-    this.nextTurn();
+    this.nextTurn(); // Flag art: ends the round (flags not sent yet are left out)
   }
 
   /**
@@ -425,6 +472,10 @@ export class PartyGame {
   }
 
   private nextTurn() {
+    if (this.art) {
+      this.nextArtRound();
+      return;
+    }
     const { maker, newRound } = this.upNext();
     if (this.makerId) this.madeThisRound.add(this.makerId);
     this.clearTurn();
@@ -442,10 +493,33 @@ export class PartyGame {
     }
     this.turn++;
     this.makerId = maker.id;
-    this.hand = this.deal();
+    this.hands.set(maker.id, this.deal());
     this.stage = 'making';
     this.makeDeadline = this.settings.makeSeconds > 0 ? this.now() + this.settings.makeSeconds * 1000 : null;
     this.bump();
+  }
+
+  /** Flag art: everyone here gets a hand and makes a flag at the same time; after the last round, the vote. */
+  private nextArtRound() {
+    this.clearTurn();
+    this.makerId = null;
+    this.round++;
+    if (this.round > this.totalRounds) {
+      this.endGame();
+      return;
+    }
+    this.turn++;
+    this.stage = 'making';
+    for (const p of this.players) if (p.connected) this.dealArtHand(p);
+    this.makeDeadline = this.settings.makeSeconds > 0 ? this.now() + this.settings.makeSeconds * 1000 : null;
+    this.bump();
+  }
+
+  /** Flag art: the round is over once everyone here has sent their flag. */
+  private checkArtRound() {
+    if (!this.art || this.stage !== 'making') return;
+    const waiting = this.players.filter((p) => p.connected && this.hands.has(p.id) && !this.artDone.has(p.id));
+    if (waiting.length === 0 && this.artDone.size > 0) this.nextTurn();
   }
 
   /** A flag's drawing, without the country names on its emblems when the host hides them. */
@@ -473,7 +547,9 @@ export class PartyGame {
   }
 
   /** HAND_SIZE flags for each role. Prefers flags whose part is easy to tell apart from other flags. */
-  private deal(): Record<Role, string[]> {
+  private deal(size = HAND_SIZE): Record<Role, string[]> {
+    // Flag art: nobody guesses, so look-alikes don't matter (and big hands need more flags).
+    const art = this.art;
     const pool = this.pool();
     const inPool = new Set(pool.map((m) => m.code));
     const fresh = pool.filter((m) => !this.recent.includes(m.code));
@@ -491,7 +567,7 @@ export class PartyGame {
     const fits: Record<Role, (m: FlagMeta) => boolean> = {
       // A base's pattern (emblems off, any colours) must belong to no other flag in play,
       // or guessers couldn't tell France from Italy, Belgium...
-      base: (m) => m.fieldColors >= 2 && (colorFlags.get(m.fieldColors) ?? 0) >= 4 && samePattern(m).length === 0,
+      base: (m) => m.fieldColors >= 2 && (colorFlags.get(m.fieldColors) ?? 0) >= 4 && (art || samePattern(m).length === 0),
       colors: (m) => colorCount(m) >= 2 && hand.base.some((b) => this.byCode.get(b)!.fieldColors === colorCount(m)),
       emblem: (m) => !!m.emblem && boxArea(m.emblem) >= 0.01,
     };
@@ -502,10 +578,10 @@ export class PartyGame {
     };
 
     const taken: FlagMeta[] = [];
-    const clash = (m: FlagMeta) => taken.some((t) => t.code === m.code || t.twins.includes(m.code) || m.twins.includes(t.code));
+    const clash = (m: FlagMeta) => taken.some((t) => t.code === m.code || (!art && (t.twins.includes(m.code) || m.twins.includes(t.code))));
     // Emblems first (the scarcest), then bases, then colours to match the bases.
     for (const role of ['emblem', 'base', 'colors'] as Role[]) {
-      const good = this.shuffle(src.filter((m) => fits[role](m) && distinct[role](m)));
+      const good = this.shuffle(src.filter((m) => fits[role](m) && (art || distinct[role](m))));
       const ok = this.shuffle(pool.filter((m) => fits[role](m)));
       const order = [...good, ...ok];
       const take = (m: FlagMeta) => {
@@ -520,10 +596,10 @@ export class PartyGame {
         }
       }
       for (const m of order) {
-        if (hand[role].length >= HAND_SIZE) break;
+        if (hand[role].length >= size) break;
         if (!clash(m)) take(m);
       }
-      if (hand[role].length < HAND_SIZE) throw new GameError('Not enough flags to deal. Switch on more flag sets.');
+      if (hand[role].length < size) throw new GameError('Not enough flags to deal. Switch on more flag sets.');
     }
     this.recent.push(...taken.map((m) => m.code));
     while (this.recent.length > 60) this.recent.shift();
@@ -531,14 +607,23 @@ export class PartyGame {
   }
 
   /** The maker sends their flag. */
-  make(id: string, choice: Record<Role, string>, places: Placement[], title?: string) {
-    if (this.stage !== 'making' || id !== this.makerId || !this.hand) throw new GameError("It isn't your turn to make a flag.");
-    for (const r of ROLES) if (!this.hand[r].includes(choice[r])) throw new GameError('Pick one flag for each role from your hand.');
+  make(id: string, choice: MakeChoice, places: Placement[], title?: string) {
+    const art = this.art;
+    const hand = this.hands.get(id);
+    if (this.stage === 'making' && art && this.artDone.has(id)) throw new GameError("You've already sent your flag this round.");
+    if (this.stage !== 'making' || !hand || (!art && id !== this.makerId)) throw new GameError("It isn't your turn to make a flag.");
+    const emblems = typeof choice.emblem === 'string' ? [choice.emblem] : Array.isArray(choice.emblem) ? choice.emblem : [];
+    if (!art && emblems.length !== 1) throw new GameError('Pick one flag for each role from your hand.');
+    if (new Set(emblems).size !== emblems.length) throw new GameError('Pick each emblem only once.');
+    if (!hand.base.includes(choice.base) || !hand.colors.includes(choice.colors) || !emblems.every((c) => hand.emblem.includes(c)))
+      throw new GameError('Pick one flag for each role from your hand.');
     const baseMeta = this.byCode.get(choice.base)!, colorsMeta = this.byCode.get(choice.colors)!;
     if (majorColors(colorsMeta.palette).length !== baseMeta.fieldColors)
       throw new GameError(`${baseMeta.name} has ${baseMeta.fieldColors} colours, so pick colours from a flag with ${baseMeta.fieldColors} colours.`);
 
-    const [base, colors, emblem] = ROLES.map((r) => this.flag(choice[r]));
+    const base = this.flag(choice.base), colors = this.flag(choice.colors);
+    // Flag art: any number of emblem flags, as one stand-in emblem flag (the phone does the same).
+    const emblem = art ? mergeEmblems(emblems.map((c) => this.flag(c))) : this.flag(emblems[0]);
     const n = emblemGroups(emblem).length;
     const ok = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
     if (!Array.isArray(places) || places.length !== n) throw new GameError('Place every emblem.');
@@ -557,15 +642,30 @@ export class PartyGame {
     if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, turned[k], area)))
       throw new GameError('Keep every emblem on the flag (the host has switched that on).');
     const svg = scrubIds(composeParty(base, colors, emblem, turned));
+    const names = (codes: string[]) => codes.map((c) => this.byCode.get(c)!.name);
+    if (art) {
+      const p = this.player(id)!;
+      const t = cleanTitle(title) || funnyTitle(names([choice.base, choice.colors, emblems[0] ?? choice.colors]), this.rand);
+      this.gallery.push({
+        id: this.makeId(), makerId: id, maker: p.name, round: this.round, svg, title: t,
+        answer: { base: choice.base, colors: choice.colors, emblem: emblems[0] ?? '' }, emblems: [...emblems], votes: 0,
+      });
+      this.artDone.add(id);
+      this.makeDrafts.delete(id);
+      this.bump();
+      this.checkArtRound();
+      return;
+    }
+    const answer: Record<Role, string> = { base: choice.base, colors: choice.colors, emblem: emblems[0] };
     // Emblem hint: the same flag with the emblem where it sits on its own flag, its own size, unturned.
     const ownSpot = emblemGroups(emblem).map((gi): Placement => ({ x: emblem.groups[gi].b[0], y: emblem.groups[gi].b[1], s: 1 }));
     const hintSvg = scrubIds(composeParty(base, colors, emblem, ownSpot));
-    const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
-    const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
+    const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, answer[r])])) as Record<Role, Set<string>>;
+    const t = cleanTitle(title) || funnyTitle(names(ROLES.map((r) => answer[r])), this.rand);
     const hard = new Map(this.guessers().filter((p) => p.hard).map((p) => [p.id, p.hardSeconds]));
     const lookAlike = new Set(this.guessers().filter((p) => p.lookAlike).map((p) => p.id));
-    const options = this.settings.typing ? { easy: [], hard: [] } : { easy: this.options(choice, 'easy'), hard: this.options(choice, 'hard') };
-    this.made = { answer: { ...choice }, svg, title: t, options, lookAlike, accept, hard, peeked: new Set(), at: this.now(), hintSvg };
+    const options = this.settings.typing ? { easy: [], hard: [] } : { easy: this.options(answer, 'easy'), hard: this.options(answer, 'hard') };
+    this.made = { answer, svg, title: t, options, lookAlike, accept, hard, peeked: new Set(), at: this.now(), hintSvg };
     this.guesses.clear();
     this.turnHints.clear();
     for (const p of this.guessers()) {
@@ -750,49 +850,69 @@ export class PartyGame {
    * with anything missing or unusable filled in (see autoMake). Checked properly only then.
    */
   setMakeDraft(id: string, d: { base?: unknown; colors?: unknown; emblem?: unknown; places?: unknown; title?: unknown }) {
-    if (this.stage !== 'making' || id !== this.makerId) return;
+    if (this.stage !== 'making' || !this.hands.has(id) || (this.art ? this.artDone.has(id) : id !== this.makerId)) return;
     const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 100) : undefined);
-    this.makeDraft = {
+    this.makeDrafts.set(id, {
       base: str(d.base),
       colors: str(d.colors),
-      emblem: str(d.emblem),
+      emblem: Array.isArray(d.emblem) ? d.emblem.slice(0, 20).map(str).filter((c): c is string => !!c) : str(d.emblem),
       places: Array.isArray(d.places) ? (d.places.slice(0, 50) as Placement[]) : undefined,
       title: str(d.title),
-    };
+    });
   }
 
   /**
    * The make timer ran out: the maker's flag is sent as it is. Parts not picked yet are picked at
    * random (colours to match the base), and emblems that can't be used go to their usual spots.
    */
-  private autoMake() {
-    const hand = this.hand!, d = this.makeDraft ?? {};
-    const mine = (r: Role) => (d[r] && hand[r].includes(d[r]!) ? d[r]! : undefined);
+  private autoMake(id: string) {
+    const hand = this.hands.get(id)!, d = this.makeDrafts.get(id) ?? {};
+    const mine = (r: 'base' | 'colors') => (d[r] && hand[r].includes(d[r]!) ? d[r]! : undefined);
     const fits = (base: string) => (c: string) => majorColorCount(this.byCode.get(c)!.palette) === this.byCode.get(base)!.fieldColors;
     // The maker's base if it has matching colours in the hand, else any base that does.
     const bases = [...new Set([mine('base'), ...this.shuffle(hand.base)].filter((b): b is string => !!b))];
     const base = bases.find((b) => hand.colors.some(fits(b)));
     if (!base) {
-      this.nextTurn(); // no flag can be made from this hand (shouldn't happen): skip the turn
+      // no flag can be made from this hand (shouldn't happen): skip the turn (Flag art: just this player)
+      if (this.art) this.artDone.add(id);
+      else this.nextTurn();
       return;
     }
     const colors = mine('colors') && fits(base)(mine('colors')!) ? mine('colors')! : this.shuffle(hand.colors.filter(fits(base)))[0];
-    const emblem = mine('emblem') ?? this.shuffle(hand.emblem)[0];
-    const choice = { base, colors, emblem };
-    const spots = defaultPlacements(this.flag(base), this.flag(emblem));
-    const same = d.base === base && d.emblem === emblem && Array.isArray(d.places);
+    // Emblems: the ones they picked (Flag art: any number, even none), else one at random.
+    const picked = (Array.isArray(d.emblem) ? d.emblem : d.emblem ? [d.emblem] : null)?.filter((c, i, a) => hand.emblem.includes(c) && a.indexOf(c) === i);
+    const emblems = picked && (this.art || picked.length === 1) ? picked : [this.shuffle(hand.emblem)[0]];
+    const choice: MakeChoice = { base, colors, emblem: this.art ? emblems : emblems[0] };
+    const emblemFlag = this.art ? mergeEmblems(emblems.map((c) => this.flag(c))) : this.flag(emblems[0]);
+    const spots = defaultPlacements(this.flag(base), emblemFlag);
+    const same = d.base === base && JSON.stringify(picked) === JSON.stringify(emblems) && Array.isArray(d.places);
     try {
-      this.make(this.makerId!, choice, same ? d.places! : spots, d.title);
+      this.make(id, choice, same ? d.places! : spots, d.title);
     } catch {
-      this.make(this.makerId!, choice, spots, d.title); // their emblem spots didn't work out
+      this.make(id, choice, spots, d.title); // their emblem spots didn't work out
     }
   }
 
   /** Call regularly; sends the flag when the make timer runs out, reveals when the guess timer does, and ends the vote when its timer does. */
   tick() {
+    if (this.stage === 'making' && this.makeDeadline !== null && this.now() >= this.makeDeadline && this.art) {
+      // Flag art: everyone still making has their flag sent as it is, then the next round.
+      const turn = this.turn;
+      this.makeDeadline = null;
+      for (const id of [...this.hands.keys()]) {
+        if (this.turn !== turn) break;
+        if (this.artDone.has(id) || !this.player(id)) continue;
+        try {
+          this.autoMake(id);
+        } catch {
+          this.artDone.add(id); // couldn't be made: they sit this round out
+        }
+      }
+      if (this.turn === turn && this.stage === 'making') this.nextTurn();
+    }
     if (this.stage === 'making' && this.makeDeadline !== null && this.now() >= this.makeDeadline) {
       try {
-        this.autoMake();
+        this.autoMake(this.makerId!);
       } catch (e) {
         this.makeDeadline = null; // stop trying (the host can still skip the turn)
         this.bump();
@@ -1073,6 +1193,11 @@ export class PartyGame {
     const isMaker = you !== null && you === this.makerId;
     const name = (code: string) => this.byCode.get(code)!.name;
     const ref = (code: string): FlagRef => ({ code, name: name(code) });
+    // A gallery flag's parts (Flag art: every emblem flag, any number).
+    const partsOf = (s: Shot): Pick<GalleryItem, 'parts' | 'emblems'> => ({
+      parts: Object.fromEntries(ROLES.map((r) => [r, r === 'emblem' && !s.answer.emblem ? { code: '', name: 'No emblem' } : ref(s.answer[r])])) as Record<Role, FlagRef>,
+      ...(s.emblems ? { emblems: s.emblems.map(ref) } : {}),
+    });
     const players: PlayerView[] = this.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -1109,10 +1234,12 @@ export class PartyGame {
       }
       v.continentCounts = counts;
     }
-    if (this.stage === 'making' && isMaker && this.hand) {
+    const myHand = you ? this.hands.get(you) : undefined;
+    if (this.stage === 'making' && myHand && (this.art ? !this.artDone.has(you!) : isMaker)) {
       const count = (r: Role, c: string) => (r === 'base' ? this.byCode.get(c)!.fieldColors : r === 'colors' ? majorColors(this.byCode.get(c)!.palette).length : undefined);
-      v.hand = Object.fromEntries(ROLES.map((r) => [r, this.hand![r].map((c) => ({ ...ref(c), colors: count(r, c) }))])) as Record<Role, FlagRef[]>;
+      v.hand = Object.fromEntries(ROLES.map((r) => [r, myHand[r].map((c) => ({ ...ref(c), colors: count(r, c) }))])) as Record<Role, FlagRef[]>;
     }
+    if (this.stage === 'making' && this.art) v.artDone = [...this.artDone];
     if ((this.stage === 'guessing' || this.stage === 'reveal') && this.made) {
       v.svg = this.made.svg;
       // Extra hard: the phone hides the flag after a few seconds. Once that's long past (allowing for
@@ -1157,10 +1284,10 @@ export class PartyGame {
       v.next = next;
     }
     // Waiting while someone makes a flag: the flags made so far, to look through.
-    if (this.stage === 'making' && you && !isMaker)
+    if (this.stage === 'making' && you && !isMaker && !this.art)
       v.gallery = this.gallery.map((s): GalleryItem => ({
         id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, ...shaped(s.svg), yours: s.makerId === you, maker: s.maker,
-        parts: Object.fromEntries(ROLES.map((r) => [r, ref(s.answer[r])])) as Record<Role, FlagRef>,
+        ...partsOf(s),
       }));
     if (this.stage === 'vote' || this.stage === 'end') {
       const voting = this.stage === 'vote';
@@ -1170,7 +1297,7 @@ export class PartyGame {
         if (!voting) {
           item.maker = s.maker;
           if (this.player(s.makerId)?.half) item.makerHalf = true;
-          item.parts = Object.fromEntries(ROLES.map((r) => [r, ref(s.answer[r])])) as Record<Role, FlagRef>;
+          Object.assign(item, partsOf(s));
           if (this.voteResult) {
             item.votes = s.votes;
             item.winner = winners.has(s.id);

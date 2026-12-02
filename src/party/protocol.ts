@@ -59,7 +59,13 @@ export const MAX_CHAT = 200; // a chat message
 /** Emoji anyone can send during reveals, the vote and the final scores (same as the trivia quiz). */
 export const REACTIONS = ['👍', '😂', '😮', '🔥', '👏', '😢', '❤️', '🤯'];
 
+/** Guess the flag (the normal game: one maker, everyone guesses) or Flag art (everyone makes at once, then a vote). */
+export type GameMode = 'guess' | 'art';
+export const ART_HAND_DEFAULT = 6; // Flag art: flags dealt per part (the host picks 3 to 10)
+
 export interface Settings {
+  mode: GameMode;
+  artHand: number; // Flag art: flags dealt for each part
   // Each round = one turn as maker for every player. Easy rounds are played first, then hard.
   // Hard rounds give multiple-choice options that look like the real answers.
   rounds: number; // each player makes one flag per round
@@ -81,6 +87,8 @@ export interface Settings {
 export const PLAYER_SETTINGS = ['rounds', 'emblemTransforms', 'territories', 'regions', 'orgs', 'bestFlagVote', 'voteOwnFlag'] as const satisfies readonly (keyof Settings)[];
 
 export const DEFAULT_SETTINGS: Settings = {
+  mode: 'guess',
+  artHand: ART_HAND_DEFAULT,
   rounds: 2,
   typing: false,
   territories: false,
@@ -162,6 +170,7 @@ export interface GalleryItem {
   maker?: string; // name; hidden during the vote
   makerHalf?: boolean; // the maker has the half-points handicap (end only)
   parts?: Record<Role, FlagRef>; // hidden during the vote
+  emblems?: FlagRef[]; // Flag art: every emblem flag used (any number), instead of parts.emblem
   votes?: number; // after the vote
   winner?: boolean;
 }
@@ -214,7 +223,8 @@ export interface View {
   players: PlayerView[];
   you: string | null; // player id, null for the host
   makerId: string | null;
-  hand?: Record<Role, FlagRef[]>; // maker only, while making
+  hand?: Record<Role, FlagRef[]>; // maker only, while making (Flag art: every player who hasn't sent their flag yet)
+  artDone?: string[]; // Flag art, while making: players who have sent this round's flag
   svg?: string; // the fused flag (guessing and reveal)
   options?: string[]; // country names to pick from (not in typing mode)
   yourPicks?: Picks | null;
@@ -254,10 +264,10 @@ export type ClientMsg =
   | { t: 'end' }
   | { t: 'again' }
   | { t: 'join'; code: string; name: string; token?: string; device?: string }
-  | { t: 'make'; base: string; colors: string; emblem: string; places: Placement[]; title?: string } // one place per emblem
+  | { t: 'make'; base: string; colors: string; emblem: string | string[]; places: Placement[]; title?: string } // one place per emblem (Flag art: a list of emblem flags, any number)
   | { t: 'guess'; picks?: Picks; typed?: Typed }
   | { t: 'draft'; picks?: Partial<Picks>; typed?: Partial<Typed> } // picks so far, used if time runs out
-  | { t: 'make-draft'; base?: string; colors?: string; emblem?: string; places?: Placement[]; title?: string } // the maker's flag so far, sent if time runs out
+  | { t: 'make-draft'; base?: string; colors?: string; emblem?: string | string[]; places?: Placement[]; title?: string } // the maker's flag so far, sent if time runs out
   | { t: 'next' }
   | { t: 'vote'; ids: string[] } // the flags you're voting for so far
   | { t: 'vote-done' }

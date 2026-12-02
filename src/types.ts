@@ -31,6 +31,8 @@ export interface FlagData {
   canton: { b: Box; bg: string | null; leaves: number[] } | null;
   palette: PaletteEntry[];
   fieldPalette: PaletteEntry[]; // colours left once all its emblems are taken off (what a new colour scheme repaints)
+  emblemList?: number[]; // several emblem flags merged into one (mergeEmblems): exactly these groups are its emblems
+  emblemSets?: number[]; // ...and how many of them came from each flag, in order
 }
 
 export interface FlagMeta {

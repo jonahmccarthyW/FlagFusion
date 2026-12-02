@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { composeParty, defaultPlacements, majorColors } from '../src/fusion';
+import { composeParty, defaultPlacements, majorColors, mergeEmblems } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, extraHardBonus, PEEK_SHARE as PK, LOOK_ALIKE_BONUS as LB, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
@@ -1444,5 +1444,98 @@ describe('flags that are not rectangles (Nepal)', () => {
     const cut = { ...small, x: 250 - sw / 2, y: 300 - sh / 2 };
     assert.ok(onFlag(em, gi, cut, { box: area.box }) && !onFlag(em, gi, cut, area));
     assert.ok(onFlag(em, gi, keepOnFlag(em, gi, cut, area), area));
+  });
+});
+
+describe('Flag art mode', () => {
+  /** A player's flag from their own hand: the first base, matching colours, these emblems (default spots). */
+  function artMake(g: PartyGame, id: string, emblemCount = 1) {
+    const hand = g.hands.get(id)!;
+    const base = hand.base.find((b) => hand.colors.some((c) => colorCount(c) === meta(b).fieldColors))!;
+    const colors = hand.colors.find((c) => colorCount(c) === meta(base).fieldColors)!;
+    const emblem = hand.emblem.slice(0, emblemCount);
+    g.make(id, { base, colors, emblem }, defaultPlacements(loadFlag(base), mergeEmblems(emblem.map(loadFlag))));
+  }
+
+  function artGame(names = ['Ana', 'Ben', 'Cy'], settings: Partial<import('../src/party/protocol').Settings> = {}) {
+    const s = setup(names);
+    s.g.updateSettings({ mode: 'art', ...settings });
+    s.g.start();
+    return s;
+  }
+
+  it('deals everyone their own hand of the chosen size, all at once', () => {
+    const { g, players } = artGame(['Ana', 'Ben', 'Cy'], { artHand: 8 });
+    assert.equal(g.stage, 'making');
+    assert.equal(g.round, 1);
+    assert.equal(g.makerId, null);
+    for (const p of players) {
+      for (const r of ROLES) assert.equal(g.hands.get(p.id)![r].length, 8);
+      assert.ok(g.viewFor(p.id).hand, 'each phone gets its hand');
+    }
+    assert.equal(g.viewFor(null).hand, undefined);
+  });
+
+  it('takes any number of emblems, from the hand, each once', () => {
+    const { g, players } = artGame(['Ana', 'Ben', 'Cy', 'Dee']);
+    const [a, b, c, d] = players;
+    artMake(g, a.id, 0);
+    artMake(g, b.id, 2);
+    const hand = g.hands.get(c.id)!;
+    const base = hand.base.find((x) => hand.colors.some((y) => colorCount(y) === meta(x).fieldColors))!;
+    const colors = hand.colors.find((y) => colorCount(y) === meta(base).fieldColors)!;
+    const notMine = index.find((m) => m.emblem && !hand.emblem.includes(m.code))!.code;
+    assert.throws(() => g.make(c.id, { base, colors, emblem: [notMine] }, []), GameError);
+    assert.throws(() => g.make(c.id, { base, colors, emblem: [hand.emblem[0], hand.emblem[0]] }, []), GameError);
+    artMake(g, c.id, hand.emblem.length);
+    assert.throws(() => artMake(g, a.id), /already sent/);
+    assert.deepEqual(g.viewFor(a.id).artDone!.sort(), [a.id, b.id, c.id].sort());
+    assert.equal(g.viewFor(a.id).hand, undefined, 'no hand once sent');
+    assert.equal(g.gallery.length, 3);
+    assert.deepEqual(g.gallery[0].emblems, []);
+    assert.equal(g.gallery[1].emblems!.length, 2);
+    assert.equal(g.round, 1, 'still waiting for Dee');
+    artMake(g, d.id);
+    assert.equal(g.round, 2, 'everyone done: next round');
+  });
+
+  it('the make timer sends what each phone had, then the next round', () => {
+    const { g, players, clock } = artGame(['Ana', 'Ben'], { makeSeconds: 30 });
+    const [a, b] = players;
+    artMake(g, a.id);
+    const hand = g.hands.get(b.id)!;
+    g.setMakeDraft(b.id, { emblem: hand.emblem.slice(0, 3) });
+    clock.advance(31_000);
+    g.tick();
+    assert.equal(g.round, 2);
+    const bs = g.gallery.find((s) => s.makerId === b.id)!;
+    assert.deepEqual(bs.emblems, hand.emblem.slice(0, 3));
+  });
+
+  it('after the last round everyone votes on every flag (even with the vote setting off)', () => {
+    const { g, players } = artGame(['Ana', 'Ben', 'Cy'], { rounds: 2, bestFlagVote: false });
+    for (let round = 0; round < 2; round++) for (const p of players) artMake(g, p.id);
+    assert.equal(g.stage, 'vote');
+    assert.equal(g.gallery.length, 6);
+    const theirs = g.gallery.find((s) => s.makerId === players[1].id)!;
+    g.vote(players[0].id, [theirs.id]);
+    for (const p of players) g.doneVoting(p.id);
+    assert.equal(g.stage, 'end');
+    assert.ok(players[1].score > 0);
+    const item = g.viewFor(players[0].id).gallery!.find((x) => x.id === theirs.id)!;
+    assert.equal(item.emblems!.length, 1);
+  });
+
+  it('someone who joins mid-round gets a hand straight away', () => {
+    const { g } = artGame(['Ana', 'Ben']);
+    const late = g.join('Late');
+    assert.equal(g.hands.get(late.id)!.base.length, 6);
+  });
+
+  it('guess mode still has one maker with a hand of 3', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.start();
+    assert.equal(g.hands.size, 1);
+    assert.equal(g.hand!.base.length, 3);
   });
 });

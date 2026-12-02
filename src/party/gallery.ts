@@ -14,8 +14,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** One card. Before the vote ends there's no maker or votes on it (so nobody votes for a friend). */
 export function galleryCard(item: GalleryItem, i: number, opts: { button?: boolean; save?: boolean } = {}): string {
   const tag = opts.button ? 'button' : 'div';
+  // Flag art: every emblem flag used (any number) after the base and colours.
+  const refs = item.parts ? (item.emblems ? [item.parts.base, item.parts.colors, ...item.emblems] : ROLES.map((r) => item.parts![r])) : [];
   const parts = item.parts
-    ? `<div class="g-parts">${ROLES.map((r) => `<img src="flags/${item.parts![r].code}.svg" alt="" title="${esc(item.parts![r].name)}">`).join('')}</div>`
+    ? `<div class="g-parts">${refs.filter((f) => f.code).map((f) => `<img src="flags/${f.code}.svg" alt="" title="${esc(f.name)}">`).join('')}</div>`
     : '';
   return `
     <${tag} class="g-card${item.winner ? ' winner' : ''}${item.yours ? ' yours' : ''}" data-id="${item.id}" style="--i:${i}">

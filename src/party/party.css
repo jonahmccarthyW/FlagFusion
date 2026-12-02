@@ -250,7 +250,7 @@ h1 span { color: var(--accent); }
 #host .g-title { font-size: 17px; }
 .g-maker, .g-votes { font-size: 12px; color: var(--muted); }
 .g-votes { color: var(--text); font-weight: 700; }
-.g-parts { display: flex; gap: 4px; }
+.g-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .g-parts img { width: 26px; aspect-ratio: 4 / 3; border-radius: 2px; }
 .g-check { display: none; position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #1a1405; font-weight: 900; place-items: center; font-size: 18px; box-shadow: 0 2px 8px #0008; }
 .g-card.voted { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }

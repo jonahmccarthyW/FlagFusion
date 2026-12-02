@@ -6,7 +6,7 @@
 
 import './party.css';
 import { loadFlag } from '../data';
-import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagArea, keepOnFlag, onFlag, type Placement, snapToCorner, withoutWriting } from '../fusion';
+import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagArea, keepOnFlag, mergeEmblems, onFlag, type Placement, snapToCorner, withoutWriting } from '../fusion';
 import type { FlagData } from '../types';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
@@ -186,7 +186,8 @@ function render() {
   const v = view;
   const isMaker = v.makerId === me.id;
   const locked = !!(v.yourPicks || v.yourTyped);
-  const key = `${v.stage}:${v.turn}:${isMaker}:${v.stage === 'guessing' ? locked : ''}:${v.vote?.done ?? ''}:${v.vote?.tieBreak ?? ''}`;
+  const art = v.settings.mode === 'art';
+  const key = `${v.stage}:${v.turn}:${isMaker}:${art && v.stage === 'making' ? !!v.hand : ''}:${v.stage === 'guessing' ? locked : ''}:${v.vote?.done ?? ''}:${v.vote?.tieBreak ?? ''}`;
   if (key !== screenKey) {
     screenKey = key;
     root.innerHTML = '';
@@ -195,7 +196,7 @@ function render() {
     body.className = 'phone';
     root.append(body);
     if (v.stage === 'lobby') lobbyScreen(body);
-    else if (v.stage === 'making') isMaker ? makeScreen(body) : waitScreen(body);
+    else if (v.stage === 'making') art ? (v.hand ? makeScreen(body) : artWaitScreen(body)) : isMaker ? makeScreen(body) : waitScreen(body);
     else if (v.stage === 'guessing') !isMaker && !locked ? guessScreen(body) : lockedScreen(body);
     else if (v.stage === 'reveal') revealScreen(body);
     else if (v.stage === 'vote') !v.vote!.done && v.vote!.votesEach > 0 ? voteScreen(body) : voteWaitScreen(body);
@@ -250,7 +251,25 @@ function patch() {
     fused.dataset.svg = v.svg;
   }
   set('.my-score', `${mine?.score ?? 0} pts`);
-  set('.round-info', v.stage === 'lobby' || v.stage === 'end' ? `Room ${v.code}` : v.stage === 'vote' ? 'Voting round' : `Round ${v.round}/${v.rounds}${v.settings.typing ? ' <span class="diff-tag typing">typing</span>' : ''}`);
+  const art = v.settings.mode === 'art';
+  set(
+    '.round-info',
+    v.stage === 'lobby' || v.stage === 'end'
+      ? `Room ${v.code}`
+      : v.stage === 'vote'
+        ? 'Voting round'
+        : `Round ${v.round}/${v.rounds}${art ? ' <span class="diff-tag typing">🎨 art</span>' : v.settings.typing ? ' <span class="diff-tag typing">typing</span>' : ''}`,
+  );
+  // Flag art hides what's only for guessing (hints, extra hard, hard options), and the reverse.
+  root.querySelectorAll<HTMLElement>('.guess-only').forEach((e) => (e.hidden = art));
+  root.querySelectorAll<HTMLElement>('.art-only').forEach((e) => (e.hidden = !art));
+  set('.mode-line', art ? '🎨 <b>Flag art</b>: everyone makes a flag at the same time, then you vote for the coolest.' : '🕵️ <b>Guess the flag</b>: take turns making a flag, everyone else guesses.');
+  if (art && v.stage === 'making') {
+    const done = new Set(v.artDone ?? []);
+    const makers = v.players.filter((p) => p.connected || done.has(p.id));
+    set('.art-count', `${makers.filter((p) => done.has(p.id)).length} of ${makers.length} done`);
+    set('.art-list', makers.map((p) => `<li class="${done.has(p.id) ? 'done' : ''}">${done.has(p.id) ? '✓' : '✏️'} ${esc(p.name)}</li>`).join(''));
+  }
   if (v.stage === 'lobby') {
     set('.continent-chips', continentChips(v));
     set('.flag-total', `${v.flagCount} flags in play`);
@@ -288,6 +307,20 @@ function howToPlay(v: View) {
   const s = v.settings;
   const rounds = `${s.rounds} round${s.rounds === 1 ? '' : 's'}`;
   const row = (icon: string, what: string, pts: string) => `<li><span>${icon}</span><span>${what}</span><b>${pts}</b></li>`;
+  if (s.mode === 'art')
+    return `
+    <ol class="rules">
+      <li><b>Flag art:</b> nobody guesses. Just make the coolest-looking flag you can.</li>
+      <li>Everyone makes a flag at the same time, from their own hand: ${s.artHand} flags for each part.</li>
+      <li>Pick a <b>base</b> and <b>colours</b>, and as many <b>emblems</b> as you like (tap one to add it, tap again to take it off).</li>
+      <li>${rounds}, one flag each per round${s.makeSeconds ? `, ${s.makeSeconds} s to make it` : ''}. The flags stay secret until the vote.</li>
+    </ol>
+    <p class="tip">Drag an emblem to move it, drag its corner to resize.</p>
+    <h3>Points</h3>
+    <ul class="points">
+      ${row('🗳️', 'Each vote your flag gets', `+${VOTE_POINT}`)}
+      ${row('👑', 'The flag with the most votes', `+${WINNER_POINTS}`)}
+    </ul>`;
   return `
     <ol class="rules">
       <li>Take turns making a flag: pick a <b>base</b>, <b>colours</b> and <b>emblem</b>, then place the emblem.</li>
@@ -352,11 +385,14 @@ function lobbyScreen(body: HTMLElement) {
     <div class="center-msg">
       <h2>You're in!</h2>
       <p class="muted">Waiting for the host to start the game.</p>
+      <p class="mode-line small"></p>
     </div>
     <h3>Players</h3>
     <ul class="player-names chips"></ul>
-    ${hardToggle()}
-    ${hintSwitches()}
+    <div class="guess-only">
+      ${hardToggle()}
+      ${hintSwitches()}
+    </div>
     ${howToFold()}
     <details class="fold">
       <summary>Game settings <small class="muted">anyone can change these · <span class="flag-total"></span></small></summary>
@@ -414,6 +450,22 @@ function waitScreen(body: HTMLElement) {
     <div class="score-chart"></div>`;
 }
 
+/** Flag art: your flag is sent, the others are still making theirs. */
+function artWaitScreen(body: HTMLElement) {
+  const sent = view!.artDone?.includes(me!.id);
+  body.innerHTML = `
+    <div class="center-msg">
+      <div class="spinner"></div>
+      <h2>${sent ? 'Flag sent! Waiting for the others…' : 'Waiting for the next round…'}</h2>
+      <p class="timer" hidden></p>
+      <p class="muted art-count"></p>
+    </div>
+    <ul class="locked-list art-list"></ul>
+    ${howToFold()}
+    <h3>Scores</h3>
+    <div class="score-chart"></div>`;
+}
+
 // ---------------------------------------------------------------- making (your turn)
 
 function makeScreen(body: HTMLElement) {
@@ -425,14 +477,18 @@ function makeScreen(body: HTMLElement) {
     colors: (matching(hand.base[0].code)[0] ?? hand.colors[0]).code,
     emblem: hand.emblem[0].code,
   };
+  // Flag art: any number of emblem flags (tap to add or take off), drawn as one merged emblem flag.
+  const art = view!.settings.mode === 'art';
+  let emblems: string[] = [hand.emblem[0].code];
+  let merged: FlagData | null = null; // the emblems picked, merged (rebuilt when they change)
   const flags = new Map<string, FlagData>();
   let places: Placement[] | null = null; // one per emblem of the emblem flag
   let sel = 0; // which emblem the resize handle is on
 
-  const sub: Record<Role, string> = { base: 'the pattern', colors: 'paints the base', emblem: 'goes on top' };
+  const sub: Record<Role, string> = { base: 'the pattern', colors: 'paints the base', emblem: art ? 'tap to add or take off, as many as you like' : 'goes on top' };
   body.innerHTML = `
-    <div class="guess-head"><h2 class="turn-title">Your turn! Make a flag</h2><span class="timer" hidden></span></div>
-    <p class="muted small">Pick one flag for each part. Drag an emblem to move it, drag its corner to resize.</p>
+    <div class="guess-head"><h2 class="turn-title">${art ? 'Make the coolest flag' : 'Your turn! Make a flag'}</h2><span class="timer" hidden></span></div>
+    <p class="muted small">${art ? 'Pick a base and colours, and any emblems you like.' : 'Pick one flag for each part.'} Drag an emblem to move it, drag its corner to resize.</p>
     <div class="preview"><div class="loading">Loading flags…</div></div>
     <div class="preview-tools"><span class="multi-hint muted small"></span><button class="reset-emblem">Reset emblems</button></div>
     <div class="turn-tools" hidden>
@@ -444,7 +500,7 @@ function makeScreen(body: HTMLElement) {
       <button data-do="straight" title="Undo mirror, rotate and stretch">Straighten</button>
     </div>
     <section class="name-pick">
-      <h3>Name your flag <small>shown after everyone has guessed</small></h3>
+      <h3>Name your flag <small>${art ? 'shown in the vote' : 'shown after everyone has guessed'}</small></h3>
       <div class="name-row"><input class="title-input" maxlength="${MAX_TITLE}" autocomplete="off" placeholder="Type a name, or tap the dice"><button class="reroll" title="Another funny name" aria-label="Another funny name">🎲</button></div>
     </section>
     ${ROLES.map(
@@ -470,7 +526,10 @@ function makeScreen(body: HTMLElement) {
   // The flag's name: a funny one made from the picked countries, until the maker types their own.
   const titleInput = body.querySelector<HTMLInputElement>('.title-input')!;
   let customTitle = false;
-  const countryNames = () => ROLES.map((r) => hand[r].find((f) => f.code === choice[r])?.name ?? '');
+  const countryNames = () =>
+    ROLES.map((r) => hand[r].find((f) => f.code === (r === 'emblem' && art ? (emblems[0] ?? choice.colors) : choice[r]))?.name ?? hand.colors.find((f) => f.code === choice.colors)?.name ?? '');
+  /** What goes to the server: Flag art sends the list of emblem flags. */
+  const picked = () => ({ ...choice, emblem: art ? [...emblems] : choice.emblem });
   const newTitle = () => {
     titleInput.value = funnyTitle(countryNames());
     customTitle = false;
@@ -479,7 +538,7 @@ function makeScreen(body: HTMLElement) {
   let draftTimer = 0;
   const saveDraft = () => {
     clearTimeout(draftTimer);
-    draftTimer = window.setTimeout(() => socket.send({ t: 'make-draft', ...choice, places: places ?? undefined, title: cleanTitle(titleInput.value) }), 400);
+    draftTimer = window.setTimeout(() => socket.send({ t: 'make-draft', ...picked(), places: places ?? undefined, title: cleanTitle(titleInput.value) }), 400);
   };
   titleInput.oninput = () => {
     customTitle = titleInput.value.trim() !== '';
@@ -497,21 +556,26 @@ function makeScreen(body: HTMLElement) {
     body.querySelectorAll<HTMLElement>('.role-pick').forEach((sec) => {
       const r = sec.dataset.role as Role;
       sec.querySelectorAll<HTMLButtonElement>('.flag-card').forEach((c) => {
-        c.classList.toggle('chosen', c.dataset.code === choice[r]);
+        c.classList.toggle('chosen', r === 'emblem' && art ? emblems.includes(c.dataset.code!) : c.dataset.code === choice[r]);
         if (r === 'colors') c.disabled = countOf('colors', c.dataset.code!) !== need;
       });
       if (r === 'colors') sec.querySelector('.match-hint')!.textContent = `The base has ${need} colours, so pick a flag with ${need} colours.`;
     });
   };
 
-  const emblemFlag = () => flags.get(choice.emblem)!;
+  const emblemFlag = () => {
+    if (!art) return flags.get(choice.emblem)!;
+    merged ??= mergeEmblems(emblems.map((c) => flags.get(c)!));
+    return merged;
+  };
   const groupsOf = () => emblemGroups(emblemFlag());
 
   const draw = () => {
-    const [b, c, e] = ROLES.map((r) => flags.get(choice[r]));
-    if (!b || !c || !e) return;
+    const [b, c] = [flags.get(choice.base), flags.get(choice.colors)];
+    if (!b || !c || !(art ? emblems.every((x) => flags.has(x)) : flags.has(choice.emblem))) return;
+    const e = emblemFlag();
     places ??= defaultPlacements(b, e);
-    sel = Math.min(sel, places.length - 1);
+    sel = Math.max(0, Math.min(sel, places.length - 1));
     preview.innerHTML = composeParty(b, c, e, places);
     const svg = preview.querySelector('svg')!;
     svg.removeAttribute('width');
@@ -519,7 +583,8 @@ function makeScreen(body: HTMLElement) {
     svg.insertAdjacentHTML('beforeend', '<g class="handles"></g>');
     drawHandles();
     const n = places.length;
-    body.querySelector('.multi-hint')!.textContent = n > 1 ? `This emblem has ${n} parts. Tap one to move or resize it.` : '';
+    body.querySelector('.multi-hint')!.textContent =
+      n > 1 ? `${art && emblems.length > 1 ? 'These emblems have' : 'This emblem has'} ${n} parts. Tap one to move or resize it.` : art && !n ? 'No emblem: tap one below to add it.' : '';
     sendBtn.disabled = false;
     saveDraft();
   };
@@ -535,6 +600,10 @@ function makeScreen(body: HTMLElement) {
   const drawHandles = () => {
     const h = preview.querySelector('.handles');
     if (!h || !places) return;
+    if (!places.length) {
+      h.innerHTML = '';
+      return;
+    }
     let out = '';
     places.forEach((_, k) => {
       const { x, y, w, h: ht, r } = boxOf(k);
@@ -645,7 +714,7 @@ function makeScreen(body: HTMLElement) {
     turnTools.hidden = !view!.settings.emblemTransforms;
     turnTools.onclick = (e) => {
       const b = (e.target as Element).closest<HTMLButtonElement>('button[data-do]');
-      if (!b || !places) return;
+      if (!b || !places?.length) return;
       const p = places[sel];
       const { w, h } = boxOf(sel);
       const [cx, cy] = [p.x + w / 2, p.y + h / 2]; // changes keep the emblem's centre where it is
@@ -667,6 +736,18 @@ function makeScreen(body: HTMLElement) {
     const r = sec.dataset.role as Role;
     sec.querySelectorAll<HTMLButtonElement>('.flag-card').forEach((btn) => {
       btn.onclick = () => {
+        if (r === 'emblem' && art) {
+          // Flag art: add or take off this emblem (any number, even none).
+          const c = btn.dataset.code!;
+          emblems = emblems.includes(c) ? emblems.filter((x) => x !== c) : [...emblems, c];
+          merged = null;
+          places = null;
+          sel = 0;
+          if (!customTitle) newTitle();
+          marks();
+          draw();
+          return;
+        }
         if (choice[r] === btn.dataset.code) return;
         choice[r] = btn.dataset.code!;
         if (r === 'base' && countOf('colors', choice.colors) !== countOf('base', choice.base)) {
@@ -688,7 +769,7 @@ function makeScreen(body: HTMLElement) {
     if (!places) return;
     sendBtn.disabled = true;
     sendBtn.dataset.busy = '1';
-    socket.send({ t: 'make', ...choice, places, title: cleanTitle(titleInput.value) });
+    socket.send({ t: 'make', ...picked(), places, title: cleanTitle(titleInput.value) });
   };
 
   marks();

@@ -392,7 +392,7 @@ async function handle(conn: Conn, msg: ClientMsg) {
       g!.playAgain();
       break;
     case 'make':
-      g!.make(needPlayer(), { base: String(msg.base), colors: String(msg.colors), emblem: String(msg.emblem) }, msg.places, msg.title);
+      g!.make(needPlayer(), { base: String(msg.base), colors: String(msg.colors), emblem: Array.isArray(msg.emblem) ? msg.emblem.map(String) : String(msg.emblem) }, msg.places, msg.title);
       break;
     case 'guess':
       g!.guess(needPlayer(), msg.picks, msg.typed);

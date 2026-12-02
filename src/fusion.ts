@@ -295,7 +295,43 @@ export function withoutWriting(F: FlagData): FlagData {
 }
 
 export function emblemGroups(F: FlagData): number[] {
-  return emblemGroupsOf(F.groups, F.leaves, F.primary);
+  return F.emblemList ?? emblemGroupsOf(F.groups, F.leaves, F.primary);
+}
+
+/**
+ * Several emblem flags as one stand-in emblem flag (Flag art mode: as many emblems as you like):
+ * the emblems of each, in order, and nothing else. Everything that places, draws or checks one
+ * emblem flag's emblems works on it unchanged. Defs ids are already unique per flag (us-a, mx-b...).
+ */
+export function mergeEmblems(flags: FlagData[]): FlagData {
+  const leaves: Leaf[] = [];
+  const groups: Group[] = [];
+  const sets: number[] = [];
+  for (const F of flags) {
+    const gis = emblemGroups(F);
+    sets.push(gis.length);
+    for (const gi of gis) {
+      const g = F.groups[gi];
+      const ids = g.leaves.map((i) => {
+        leaves.push({ ...F.leaves[i], g: groups.length, c: false });
+        return leaves.length - 1;
+      });
+      groups.push({ ...g, leaves: ids });
+    }
+  }
+  return {
+    code: flags.map((F) => F.code).join('+'),
+    name: flags.map((F) => F.name).join(' + '),
+    defs: flags.map((F) => F.defs).join(''),
+    leaves,
+    groups,
+    primary: groups.length ? 0 : -1,
+    canton: null,
+    palette: flags.flatMap((F) => F.palette),
+    fieldPalette: [],
+    emblemList: groups.map((_, gi) => gi),
+    emblemSets: sets,
+  };
 }
 
 /** Box around all of a flag's emblems. */
@@ -358,6 +394,7 @@ export function placedBounds(F: FlagData, gi: number, p: Placement): [number, nu
  * other; if the base has no emblem they keep their own spots.
  */
 export function defaultPlacements(base: FlagData, emblem: FlagData): Placement[] {
+  if (emblem.emblemSets && emblem.emblemSets.filter((n) => n > 0).length > 1) return spreadPlacements(base, emblem);
   const all = emblemsBox(emblem);
   const target = base.primary >= 0 ? emblemsBox(base) : all;
   const s = Math.min(target[2] / all[2], target[3] / all[3]);
@@ -366,6 +403,37 @@ export function defaultPlacements(base: FlagData, emblem: FlagData): Placement[]
     const b = emblem.groups[gi].b;
     return { x: ox + (b[0] - all[0]) * s, y: oy + (b[1] - all[1]) * s, s };
   });
+}
+
+/**
+ * Several emblem flags merged (mergeEmblems): each flag's emblems side by side across the base's
+ * emblem spot (or the middle of the flag), so they don't all land on top of each other.
+ */
+function spreadPlacements(base: FlagData, emblem: FlagData): Placement[] {
+  const sets = emblem.emblemSets!;
+  const used = sets.filter((n) => n > 0).length;
+  const own = base.primary >= 0 ? emblemsBox(base) : null;
+  // The base's spot if it's big enough to share, else the middle of the flag.
+  const target: Box = own && own[2] * own[3] >= W * H * 0.15 ? own : [W * 0.1, H * 0.2, W * 0.8, H * 0.6];
+  const cols = Math.min(used, 3), rows = Math.ceil(used / cols);
+  const cw = target[2] / cols, ch = target[3] / rows;
+  const out: Placement[] = [];
+  let start = 0, slot = 0;
+  for (const n of sets) {
+    const gis = emblem.emblemList!.slice(start, start + n);
+    start += n;
+    if (!n) continue;
+    const boxes = gis.map((gi) => emblem.groups[gi].b);
+    const x0 = Math.min(...boxes.map((b) => b[0])), y0 = Math.min(...boxes.map((b) => b[1]));
+    const w = Math.max(...boxes.map((b) => b[0] + b[2])) - x0, h = Math.max(...boxes.map((b) => b[1] + b[3])) - y0;
+    const row = Math.floor(slot / cols), inRow = Math.min(cols, used - row * cols); // a short last row is centred
+    const sx = target[0] + (slot % cols) * cw + ((cols - inRow) * cw) / 2, sy = target[1] + row * ch;
+    const s = Math.min((cw * 0.9) / w, (ch * 0.9) / h);
+    const ox = sx + (cw - w * s) / 2, oy = sy + (ch - h * s) / 2;
+    for (const b of boxes) out.push({ x: ox + (b[0] - x0) * s, y: oy + (b[1] - y0) * s, s });
+    slot++;
+  }
+  return out;
 }
 
 /** Is emblem group `gi` of flag F, placed at p, inside the flag's area (within `slack` units)? A shaped base's area is flagArea(base). */

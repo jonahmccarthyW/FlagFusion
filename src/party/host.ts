@@ -6,8 +6,8 @@ import './party.css';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
-import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView } from './protocol';
+import { extraFlagToggles, modeSetting, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
+import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction } from './reactions';
 import { type PlayerButton, scoreBars } from './scorebars';
 import { esc, playerBadges, PartySocket, standings, toast } from './socket';
@@ -30,6 +30,8 @@ const PLAYER_BUTTONS: PlayerButton[] = [
   { label: 'Hard options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'Look-alike names to pick from, from the next flag: +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
   { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : 'Switch all their hints on (half points for each part; they can change them)'), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
 ];
+/** Flag art: nobody guesses, so only ½ points is left. */
+const buttonsFor = (v: View) => (v.settings.mode === 'art' ? PLAYER_BUTTONS.slice(0, 1) : PLAYER_BUTTONS);
 
 // Main menu links: during a game, ask first (coming back to the host page carries on with this game).
 document.addEventListener('click', (e) => {
@@ -151,7 +153,8 @@ function lobbyHtml() {
         <ul class="player-list"></ul>
 
         <h2>Game</h2>
-        <div class="setting">
+        ${modeSetting()}
+        <div class="setting guess-only">
           <div><b>Answers</b><small>How guessers answer</small></div>
           <div class="seg" data-setting="typing">
             <button data-v="false">Multiple choice</button><button data-v="true">Type the names</button>
@@ -164,13 +167,13 @@ function lobbyHtml() {
         <label class="toggle"><input type="checkbox" data-setting="hideNames"><span><b>Hide names on emblems</b>
           <small>Country names written on emblems (REPÚBLICA DEL PARAGUAY, MAYOTTE, EAC...) are left out, so they don't give the answer away.</small></span></label>
         <div class="setting">
-          <div><b>Make timer</b><small>When time runs out the flag is sent as it is on the maker's phone.</small></div>
+          <div><b>Make timer</b><small>When time runs out the flag is sent as it is on the maker's phone.<span class="art-only"> In Flag art everyone makes at once.</span></small></div>
           <select data-setting="makeSeconds">
             <option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option>
             <option value="60">60 s</option><option value="90">90 s</option><option value="120">2 min</option><option value="180">3 min</option>
           </select>
         </div>
-        <div class="setting">
+        <div class="setting guess-only">
           <div><b>Guess timer</b><small>Picks so far count when time runs out</small></div>
           <select data-setting="guessSeconds">
             <option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option>
@@ -185,7 +188,8 @@ function lobbyHtml() {
         <div class="continent-chips"></div>
 
         <h2>Scoring</h2>
-        <p class="muted small">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (when 2+ people guess), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 a hint halves that part's points. Makers score from votes only.</p>
+        <p class="muted small art-only">🎨 Flag art: points only come from the vote. +${VOTE_POINT} for each vote your flag gets, +${WINNER_POINTS} for the flag with the most votes.</p>
+        <p class="muted small guess-only">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (when 2+ people guess), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 a hint halves that part's points. Makers score from votes only.</p>
         ${voteToggles()}
 
         <button class="big start">Start game</button>
@@ -269,7 +273,8 @@ function wire() {
     socket.send({ t: 'start' });
   });
   root.querySelector<HTMLButtonElement>('.skip')?.addEventListener('click', () => {
-    if (confirm('Skip this turn? Nobody scores for it.')) socket.send({ t: 'skip' });
+    const art = view?.settings.mode === 'art';
+    if (confirm(art ? "End this round now? Flags not sent yet are left out." : 'Skip this turn? Nobody scores for it.')) socket.send({ t: 'skip' });
   });
   root.querySelector<HTMLButtonElement>('.end')?.addEventListener('click', () => {
     if (confirm('End the game now and show the final scores?')) socket.send({ t: 'end' });
@@ -341,7 +346,7 @@ function update() {
           .map(
             (p) =>
               `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${playerBadges(p)}${p.connected ? '' : ' <small>(away)</small>'}</span>` +
-              PLAYER_BUTTONS.map((pb, k) => `<button class="half-btn${pb.on(p) ? ' on' : ''}" data-id="${p.id}" data-k="${k}" title="${esc(pb.title(p))}">${pb.label}</button>`).join('') +
+              buttonsFor(v).map((pb, k) => `<button class="half-btn${pb.on(p) ? ' on' : ''}" data-id="${p.id}" data-k="${k}" title="${esc(pb.title(p))}">${pb.label}</button>`).join('') +
               `<button class="kick" data-id="${p.id}" title="Remove">&times;</button></li>`,
           )
           .join('')
@@ -349,7 +354,7 @@ function update() {
     list.querySelectorAll<HTMLButtonElement>('.half-btn').forEach((b) => {
       b.onclick = () => {
         const p = v.players.find((x) => x.id === b.dataset.id);
-        if (p) PLAYER_BUTTONS[Number(b.dataset.k)].click(p);
+        if (p) buttonsFor(v)[Number(b.dataset.k)].click(p);
       };
     });
     list.querySelectorAll<HTMLButtonElement>('.kick').forEach((b) => {
@@ -366,7 +371,9 @@ function update() {
     start.disabled = connected.length < 2;
     const total = s.rounds;
     root.querySelector('.start-hint')!.textContent =
-      connected.length < 2 ? 'Need at least 2 players.' : `${total} round${total === 1 ? '' : 's'} × ${connected.length} players = ${total * connected.length} flags to make.`;
+      connected.length < 2
+        ? 'Need at least 2 players.'
+        : `${total} round${total === 1 ? '' : 's'} × ${connected.length} players = ${total * connected.length} flags to make${s.mode === 'art' ? ', everyone at the same time, then the vote' : ''}.`;
   }
 
   // game
@@ -374,21 +381,29 @@ function update() {
   if (line) {
     const maker = v.players.find((p) => p.id === v.makerId);
     root.querySelector('.round')!.textContent = `Round ${v.round} of ${v.rounds}`;
+    const art = s.mode === 'art';
     const tag = root.querySelector<HTMLElement>('.diff-tag')!;
-    tag.textContent = 'typing';
+    tag.textContent = art ? '🎨 Flag art' : 'typing';
     tag.className = 'diff-tag typing';
-    tag.hidden = !s.typing;
+    tag.hidden = !s.typing && !art;
     const guessers = v.players.filter((p) => p.id !== v.makerId && p.connected);
     const locked = guessers.filter((p) => p.locked).length;
-    line.textContent =
-      v.stage === 'making' ? `${maker?.name ?? 'Someone'} is making a flag` : v.stage === 'guessing' ? 'Everyone is guessing' : 'Reveal';
-    root.querySelector('.stage-sub')!.textContent =
-      v.stage === 'guessing'
+    // Flag art: everyone makes at once; who's done (the flags stay hidden until the vote).
+    const done = new Set(v.artDone ?? []);
+    const makers = v.players.filter((p) => p.connected || done.has(p.id));
+    line.textContent = art
+      ? "Everyone's making a flag"
+      : v.stage === 'making' ? `${maker?.name ?? 'Someone'} is making a flag` : v.stage === 'guessing' ? 'Everyone is guessing' : 'Reveal';
+    root.querySelector('.stage-sub')!.textContent = art
+      ? `${makers.filter((p) => done.has(p.id)).length} of ${makers.length} done: ${makers.map((p) => `${done.has(p.id) ? '✓' : '✏️'} ${p.name}`).join(', ')}. The flags stay secret until the vote.`
+      : v.stage === 'guessing'
         ? `${locked} of ${guessers.length} locked in`
         : v.stage === 'reveal'
           ? `“${v.reveal?.title ?? ''}”. ${nextLine(v)}`
           : 'Watch your phones!';
-    root.querySelector<HTMLButtonElement>('.skip')!.disabled = v.stage === 'reveal';
+    const skip = root.querySelector<HTMLButtonElement>('.skip')!;
+    skip.disabled = v.stage === 'reveal';
+    skip.textContent = art ? 'End this round' : 'Skip this turn';
   }
 
   // vote
@@ -406,7 +421,7 @@ function update() {
       makerId: playing ? v.makerId : null,
       streaks: playing,
       onKick: playing ? (p) => confirm(`Remove ${p.name} from the game?`) && socket.send({ t: 'kick', id: p.id }) : undefined,
-      buttons: playing ? PLAYER_BUTTONS : undefined,
+      buttons: playing ? buttonsFor(v) : undefined,
     });
   }
   const winner = root.querySelector('.winner');
