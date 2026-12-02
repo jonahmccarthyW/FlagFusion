@@ -523,3 +523,10 @@ body.playing { overflow: hidden; }
 .hard-levels button { flex: 1; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 14px; }
 .hard-levels button.on { border-color: #a970ff; color: #cfb2ff; background: color-mix(in srgb, #a970ff 18%, var(--bg)); font-weight: 700; }
 .peek-btn { margin-top: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 14px; }
+
+/* link back to the main menu (party pages) */
+.menu-link { color: var(--muted); text-decoration: none; font-size: 14px; }
+.menu-link:hover { color: var(--text); }
+.join .menu-link, .join-card .menu-link, .host-end .menu-link { display: inline-block; margin-bottom: 8px; }
+.phone-bar .menu-link { font-size: 18px; padding: 0 6px 0 0; }
+.host-bar .menu-link { font-size: 20px; margin-right: 6px; }

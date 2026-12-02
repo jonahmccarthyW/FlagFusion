@@ -426,7 +426,8 @@ function wikimediaFlagSvg(code: string): string {
  */
 export function hybridSvg(code: string, fiSrc: string, ov: Overrides[string] = {}): string {
   // flag-icons pieces, to know where its emblem is and which pieces are field
-  const fi = extractFlag(code, code, { ...ov, wikimediaEmblem: false }).data;
+  // piece-number overrides are for the final pieces (with the Wikimedia emblem), not these
+  const fi = extractFlag(code, code, { ...ov, wikimediaEmblem: false, field: undefined, emblem: undefined, groups: undefined, writing: undefined }).data;
   const emb = new Set(emblemGroupsOf(fi.groups, fi.leaves, fi.primary));
   if (!emb.size) return fiSrc;
   const T = emb.size ? [...emb].map((gi) => fi.groups[gi].b).reduce(union) : null;
@@ -584,8 +585,8 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
     let field = (touchesAny && big) || boxArea(lf.b) >= 0.5;
     if (ov.emblemBox) field = !inside(lf.b, ov.emblemBox as Box);
     if (ov.allField) field = true;
-    if (!ov.wikimediaEmblem && ov.field?.includes(i)) field = true;
-    if (!ov.wikimediaEmblem && ov.emblem?.includes(i)) field = false;
+    if (ov.field?.includes(i)) field = true;
+    if (ov.emblem?.includes(i)) field = false;
     lf.k = field ? 'f' : 'e';
   });
 

@@ -397,7 +397,19 @@ describe('when the timer runs out', () => {
     g.tick();
     const row = g.reveal!.rows.find((r) => r.id === b.id)!;
     assert.equal(row.auto, false);
-    assert.equal(row.points, 3 * G + 3 * F); // all right, and first on all three
+    assert.equal(row.points, 3 * G); // all right, but nobody else guessed: no "first"
+  });
+
+  it('no "first" points when only one person guessed', () => {
+    const { g } = setup(['Ana', 'Ben', 'Cy']);
+    g.start();
+    makeFirst(g);
+    const [b, c] = g.players.filter((p) => p.id !== g.makerId);
+    g.guess(b.id, picksFor(g));
+    g.remove(c.id);
+    const row = g.reveal!.rows.find((r) => r.id === b.id)!;
+    assert.deepEqual(row.first, []);
+    assert.equal(row.points, 3 * G);
   });
 
   it('uses typed text so far in typing mode', () => {

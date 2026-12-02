@@ -23,10 +23,24 @@
       280,
       235
     ],
-    "note": "green/orange bands, the maroon panel and the bo leaves are field; only the lion is the emblem",
+    "note": "green/orange bands and the maroon panel are field; the lion is the main emblem, the four corner bo leaves are another",
     "wikimediaEmblem": true,
     "wikimediaDrop": [
       "M424 206h720v488H424z"
+    ],
+    "emblem": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "groups": [
+      [
+        4,
+        5,
+        6,
+        7
+      ]
     ]
   },
   "ai": {
@@ -760,10 +774,21 @@
   },
   "yt": {
     "wikimediaFlag": true,
-    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia; name written on the emblem: MAYOTTE",
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia; name written on the emblem: MAYOTTE; the letters of MAYOTTE are one part",
     "writing": [
       [
         1,
+        7
+      ]
+    ],
+    "groups": [
+      [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
         7
       ]
     ]
@@ -915,12 +940,12 @@
     "note": "name written on the emblem: REPUBLICA DOMINICANA"
   },
   "vi": {
+    "note": "name written on the emblem: the V and I (Virgin Islands)",
     "writing": [
       [
         91,
         92
       ]
-    ],
-    "note": "name written on the emblem: the V and I"
+    ]
   }
 }

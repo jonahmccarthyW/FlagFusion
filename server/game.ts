@@ -826,8 +826,8 @@ export class PartyGame {
     }
     const locked = [...this.guesses.entries()].filter(([id, g]) => this.player(id) && !g.auto).sort((a, b) => a[1].at - b[1].at);
     // Each part has its own "first": whoever locked in earliest with that part right.
-    // Not with a single guesser (a 2-player game): they'd always be first.
-    const race = this.guessers().length >= 2;
+    // Only when at least two people guessed (locked in or not): a lone guesser would always be first.
+    const race = [...this.guesses.keys()].filter((id) => this.player(id)).length >= 2;
     const firstOn = Object.fromEntries(ROLES.map((r) => [r, race ? locked.find(([id, g]) => isRight(id, g, r))?.[0] : undefined])) as Record<Role, string | undefined>;
 
     // Which flag each pick means, so a wrong guess can be shown as a flag too.
@@ -868,6 +868,7 @@ export class PartyGame {
         hardSeconds: hardSecs ?? p.hardSeconds,
         peeked,
         lookAlike: made.lookAlike.has(p.id),
+        half: p.half,
       };
     });
 

@@ -31,6 +31,13 @@ const PLAYER_BUTTONS: PlayerButton[] = [
   { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : 'Switch all their hints on (half points for each part; they can change them)'), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
 ];
 
+// Main menu links: during a game, ask first (coming back to the host page carries on with this game).
+document.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest?.('.menu-link');
+  if (!a || !view || view.stage === 'lobby' || view.stage === 'end') return;
+  if (!confirm('Go to the main menu? The game keeps going: open the host page again to carry on.')) e.preventDefault();
+});
+
 const socket = new PartySocket(
   () => {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null');
@@ -130,6 +137,7 @@ function lobbyHtml() {
   return `
     <div class="host-lobby">
       <section class="join-card">
+        <a class="menu-link" href="./">← Main menu</a>
         <h1>Flag <span>Fusion</span> Party</h1>
         <p class="muted">Join on your phone (same Wi-Fi)</p>
         <div class="qr">${hosting!.qrSvg}</div>
@@ -177,7 +185,7 @@ function lobbyHtml() {
         <div class="continent-chips"></div>
 
         <h2>Scoring</h2>
-        <p class="muted small">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (3+ players), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 a hint halves that part's points. Makers score from votes only.</p>
+        <p class="muted small">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (when 2+ people guess), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 a hint halves that part's points. Makers score from votes only.</p>
         ${voteToggles()}
 
         <button class="big start">Start game</button>
@@ -192,7 +200,7 @@ function gameHtml() {
   return `
     <div class="host-game">
       <header class="host-bar">
-        <div><span class="round"></span> <span class="diff-tag"></span></div>
+        <div><a class="menu-link" href="./" title="Main menu">⌂</a> <span class="round"></span> <span class="diff-tag"></span></div>
         <div class="room-small">Room <b>${hosting!.code}</b></div>
       </header>
       <div class="host-game-main">
@@ -218,7 +226,7 @@ function voteHtml() {
   return `
     <div class="host-vote">
       <header class="host-bar">
-        <div>${v.vote?.tieBreak ? "It's a tie! Vote again for the coolest flag" : 'Vote for the coolest flag!'} <span class="muted">(on your phones)</span></div>
+        <div><a class="menu-link" href="./" title="Main menu">⌂</a> ${v.vote?.tieBreak ? "It's a tie! Vote again for the coolest flag" : 'Vote for the coolest flag!'} <span class="muted">(on your phones)</span></div>
         <div class="room-small">Room <b>${hosting!.code}</b></div>
       </header>
       ${voteRules(!!v.vote?.tieBreak)}
@@ -233,6 +241,7 @@ function endHtml() {
   const items = galleryOrder(v.gallery ?? []);
   return `
     <div class="host-end">
+      <a class="menu-link" href="./">← Main menu</a>
       <h1>Final scores</h1>
       <div class="winner"></div>
       <div class="score-chart big-chart"></div>

@@ -22,6 +22,12 @@ import { cleanTitle, funnyTitle } from './titles';
 const CORNER_SNAP = 20; // flag units: how close to a corner an emblem snaps into it (a bit more than build mode, for fingers)
 
 const root = document.getElementById('player')!;
+// Main menu links: during a game, ask first (join again with the same code and name to carry on).
+root.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest?.('.menu-link');
+  if (!a || !view || view.stage === 'lobby' || view.stage === 'end') return;
+  if (!confirm(`Go to the main menu? You can come back: join room ${view.code} again with the same name.`)) e.preventDefault();
+});
 // Extra hard level buttons (switch it on at that level) and "show the flag again".
 root.addEventListener('click', (e) => {
   const t = e.target as Element;
@@ -128,6 +134,7 @@ function showJoin(error = '') {
   chat.show(false);
   root.innerHTML = `
     <div class="join">
+      <a class="menu-link" href="./">← Main menu</a>
       <h1>Flag <span>Fusion</span> Party</h1>
       <form class="join-form">
         <label>Room code<input name="code" maxlength="5" autocomplete="off" autocapitalize="characters" value="${esc(code)}" required></label>
@@ -203,7 +210,7 @@ function render() {
 function topBar() {
   const bar = document.createElement('header');
   bar.className = 'phone-bar';
-  bar.innerHTML = `<span class="who"></span><span class="round-info"></span><span class="my-score"></span>`;
+  bar.innerHTML = `<a class="menu-link" href="./" title="Main menu">⌂</a><span class="who"></span><span class="round-info"></span><span class="my-score"></span>`;
   return bar;
 }
 
@@ -291,7 +298,7 @@ function howToPlay(v: View) {
     <h3>Points</h3>
     <ul class="points">
       ${row('✓', 'Right part', `+${GUESS_POINT}`)}
-      ${row('⚡', 'First to lock in a right part (3+ players)', `+${FIRST_PART_POINT}`)}
+      ${row('⚡', 'First to lock in a right part (when 2+ people guess)', `+${FIRST_PART_POINT}`)}
       ${row('🔥', `Same part right ${STREAK_LENGTH}+ in a row`, `+${STREAK_POINTS}`)}
       ${row('💡', 'Used a hint? That part is worth half', `+${GUESS_POINT * HINT_SHARE} instead of +${GUESS_POINT}`)}
       ${row('🎨', 'Making a flag', s.bestFlagVote ? 'points from votes' : '0')}
@@ -880,6 +887,9 @@ function revealScreen(body: HTMLElement) {
   const maker = v.players.find((p) => p.id === v.makerId);
   const mine = rv.rows.find((r) => r.id === me!.id);
   const mark = (ok: boolean) => (ok ? '<span class="ok">✓</span>' : '<span class="no">✗</span>');
+  // What a first or streak point was really worth: halved by a hint on that part and by ½ points.
+  const worth = (row: { hinted: Role[]; half: boolean }, r: Role, pts: number) =>
+    Math.round(pts * (row.hinted.includes(r) ? HINT_SHARE : 1) * (row.half ? 0.5 : 1) * 100) / 100;
 
   const headline = isMaker
     ? 'Your flag: here is how everyone did'
@@ -903,9 +913,9 @@ function revealScreen(body: HTMLElement) {
       const hinted = !!mine?.hinted.includes(r);
       const extras = [
         hinted ? `<span class="hint-tag">${HINT_ICON[r]} hint: ½ points</span>` : '',
-        mine?.first.includes(r) ? `<span class="first-tag">⚡ first +${hinted ? FIRST_PART_POINT * HINT_SHARE : FIRST_PART_POINT}</span>` : '',
+        mine?.first.includes(r) ? `<span class="first-tag">⚡ first +${worth(mine, r, FIRST_PART_POINT)}</span>` : '',
         mine?.streakBonus.includes(r)
-          ? `<span class="fire big-fire">🔥 ${mine.streaks[r]} in a row +${STREAK_POINTS}</span>`
+          ? `<span class="fire big-fire">🔥 ${mine.streaks[r]} in a row +${worth(mine, r, STREAK_POINTS)}</span>`
           : mine && mine.streaks[r] >= 2
             ? `<span class="fire">🔥${mine.streaks[r]}</span>`
             : '',
@@ -930,7 +940,7 @@ function revealScreen(body: HTMLElement) {
       <tbody>${rv.rows
         .map(
           (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? (row.peeked ? ' <span class="hard-tag" title="Extra hard, shown again: no bonus, right parts +1">👀</span>' : ` <span class="hard-tag" title="Extra hard ${row.hardSeconds} s: +${extraHardBonus(row.hardSeconds)} a right part">⏱+${extraHardBonus(row.hardSeconds)}</span>`) : ''}${row.lookAlike ? ` <span class="hard-tag look-tag" title="Hard options: +${LOOK_ALIKE_BONUS} a right part">🎯+${LOOK_ALIKE_BONUS}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
-            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(row.picks[r] || '–')}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: half points for this part">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${row.hinted.includes(r) ? FIRST_PART_POINT * HINT_SHARE : FIRST_PART_POINT}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${STREAK_POINTS}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
+            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(row.picks[r] || '–')}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: half points for this part">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${worth(row, r, FIRST_PART_POINT)}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${worth(row, r, STREAK_POINTS)}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
           ).join('')}<td><b>${row.points}</b></td></tr>`,
         )
         .join('')}

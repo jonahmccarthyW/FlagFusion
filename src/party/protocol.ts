@@ -12,7 +12,7 @@ export const ROLE_NAME: Record<Role, string> = { base: 'Base', colors: 'Colours'
 // Points. A right part is worth 2, so halving it (a hint, showing the flag again) stays whole;
 // first and streak points are 1 (halved by a hint they're 0.5).
 export const GUESS_POINT = 2; // per part right
-export const FIRST_PART_POINT = 1; // first to lock in a right answer for that part (3+ players)
+export const FIRST_PART_POINT = 1; // first to lock in a right answer for that part (when 2+ people guessed)
 
 /**
  * Streaks, like the trivia game but per part: once you've got the same part (say, the emblem)
@@ -142,6 +142,7 @@ export interface RevealRow {
   hardSeconds: number; // at this level
   peeked: boolean; // showed the flag again (no extra hard bonus, right parts worth half)
   lookAlike: boolean; // guessed this flag with hard (look-alike) options (bonus already in points)
+  half: boolean; // had the half-points handicap when this flag was scored (already in points)
 }
 
 export interface RevealView {
