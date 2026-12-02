@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { EXTRA_FLAGS } from '../src/extraflags';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'sources/wikimedia');
@@ -113,6 +114,9 @@ export const COMMONS: Record<string, string> = {
   pm: 'Flag of Saint-Pierre and Miquelon.svg',
   wf: 'Flag of Wallis and Futuna.svg',
 };
+
+// The flags flag-icons doesn't have at all (src/extraflags.ts): war flags, space, more organisations...
+for (const f of EXTRA_FLAGS) COMMONS[f.code] = f.commons;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

@@ -196,7 +196,7 @@ function lobbyHtml() {
           </select>
         </div>
 
-        <h2>Extra flags <small class="muted flag-count"></small></h2>
+        <h2>Flags in play <small class="muted flag-count"></small></h2>
         ${extraFlagToggles()}
 
         <h2>Continents <small class="muted">players can change these too</small></h2>

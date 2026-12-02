@@ -579,3 +579,21 @@ body.playing { overflow: hidden; }
 .hard-secs-row { display: flex; gap: 8px; }
 .hard-secs-row label { display: flex; align-items: center; gap: 4px; }
 .hard-secs { width: 3.6em; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; text-align: right; }
+
+/* ------------------------------------------------------------ tidier wrapping */
+/* Lines break evenly instead of leaving one word alone, and words never break in the middle. */
+h1, h2, h3, p, button, .flag-card span, .answer b, .g-title, .setting > :first-child, .toggle span { text-wrap: balance; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.flag-card span, .answer b, .option { line-height: 1.2; }
+.pair .flag-card span { font-size: 12px; }
+/* Tags, badges, buttons in a row and the top bar stay on one line. */
+.diff-tag, .mode-tag, .half-tag, .hard-tag, .seg button, .hint-btn, .phone-bar > *, .timer, .scoreboard b, .stepper { white-space: nowrap; }
+.phone-bar .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The part buttons: the part's name, its hint and 🔥 on one line. */
+.role-tabs button small { display: flex; justify-content: center; align-items: center; gap: 2px; white-space: nowrap; letter-spacing: 0.2px; }
+/* A setting whose control doesn't fit beside its label drops below it rather than squashing it. */
+.setting { flex-wrap: wrap; row-gap: 8px; }
+.setting > :first-child { flex: 1 1 160px; }
+.hint-btn { font-size: 14px; padding: 9px 4px; }
+
+/* Flags in play: the six kinds side by side */
+.set-toggles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 16px; }

@@ -1227,6 +1227,45 @@ describe('extra hard mode', () => {
     g.guess(x.id, picksFor(g));
     assert.ok(g.viewFor(x.id).svg, 'back once locked in');
   });
+
+  it('the emblem hint after the flash shows the flag again with the emblem moved, once', () => {
+    const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ guessSeconds: 0 });
+    g.start();
+    const [x] = g.players.filter((p) => p.id !== g.makerId);
+    g.setHard(x.id, true, x.id, 0);
+    makeFirst(g);
+    g.showFlag(x.id);
+    g.setHint(x.id, 'base', true); // during the 3, 2, 1: changes nothing about the flash
+    clock.advance(60_000);
+    assert.equal(g.viewFor(x.id).svg, undefined, 'flash long over');
+    g.setHint(x.id, 'emblem', true);
+    const v = g.viewFor(x.id);
+    assert.ok(v.hints?.emblem);
+    assert.ok(v.svg, 'sent again for a new flash');
+    clock.advance(60_000);
+    assert.equal(g.viewFor(x.id).svg, undefined, 'and gone again after it');
+    g.setHint(x.id, 'emblem', false);
+    g.setHint(x.id, 'emblem', true);
+    assert.equal(g.viewFor(x.id).svg, undefined, 'only the first time');
+  });
+
+  it('the emblem hint during the countdown does not cut it short', () => {
+    const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ guessSeconds: 0 });
+    g.start();
+    const [x] = g.players.filter((p) => p.id !== g.makerId);
+    g.setHard(x.id, true, x.id, 0);
+    makeFirst(g);
+    g.showFlag(x.id);
+    clock.advance(1000);
+    g.setHint(x.id, 'emblem', true);
+    // sent until 3 + 1 + 7 s grace = 11 s after the tap (a reset would have stopped it at 9 s)
+    clock.advance(9000);
+    assert.ok(g.viewFor(x.id).svg, 'still the first flash');
+    clock.advance(1500);
+    assert.equal(g.viewFor(x.id).svg, undefined);
+  });
 });
 
 describe('Next on the reveal', () => {

@@ -292,9 +292,12 @@ export class PartyGame {
           : c.hardSeconds,
       rounds: n(s.rounds, 1, 10, c.rounds),
       typing: b(s.typing, c.typing),
+      countries: b(s.countries, c.countries),
       territories: b(s.territories, c.territories),
       regions: b(s.regions, c.regions),
       orgs: b(s.orgs, c.orgs),
+      war: b(s.war, c.war),
+      space: b(s.space, c.space),
       guessSeconds: n(s.guessSeconds, 0, 300, c.guessSeconds),
       makeSeconds: n(s.makeSeconds, 0, 600, c.makeSeconds),
       bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
@@ -305,6 +308,8 @@ export class PartyGame {
       continentsOff: Array.isArray(s.continentsOff) ? CONTINENTS.filter((k) => s.continentsOff!.includes(k)) : c.continentsOff,
     };
     if (next.continentsOff.length === CONTINENTS.length) next.continentsOff = c.continentsOff;
+    // at least one kind of flag stays on
+    if (!FLAG_SETS.some((k) => next[k])) for (const k of FLAG_SETS) next[k] = c[k];
     this.settings = next;
     this.bump();
   }
@@ -542,7 +547,7 @@ export class PartyGame {
 
   /** Flags allowed by the chosen sets, one of each look-alike group. */
   pool(): FlagMeta[] {
-    const key = `${this.settings.territories}${this.settings.regions}${this.settings.orgs}${this.settings.continentsOff.join()}`;
+    const key = `${FLAG_SETS.map((k) => this.settings[k]).join()}${this.settings.continentsOff.join()}`;
     if (this.poolCache?.key !== key)
       this.poolCache = { key, list: this.deps.index.filter((m) => setAllowed(m.code, this.settings) && isCanonical(m, this.byCode)) };
     return this.poolCache.list;
@@ -811,6 +816,12 @@ export class PartyGame {
     p.hintsOn[r] = on;
     if (on && this.stage === 'guessing' && id !== this.makerId && !this.guesses.has(id)) {
       const used = this.turnHints.get(id) ?? new Set<Role>();
+      // Extra hard, flag already flashed: the emblem hint moves the emblem on a flag they can't see
+      // any more, so it flashes again (no 3, 2, 1) with the emblem moved.
+      const made = this.made;
+      const flashEnd = made?.hard.has(id) && made.shown.has(id) ? made.shown.get(id)! + (EXTRA_HARD_COUNTDOWN + made.hard.get(id)!.secs) * 1000 : Infinity;
+      if (r === 'emblem' && !used.has('emblem') && this.now() >= flashEnd && !made!.peeked.has(id))
+        made!.shown.set(id, this.now() - EXTRA_HARD_COUNTDOWN * 1000);
       used.add(r);
       this.turnHints.set(id, used);
     }
@@ -1345,6 +1356,9 @@ export class PartyGame {
 
 /** Extra hard: how long after the flag goes out it may still be sent to a phone that (re)loads (slow phones, a dropped connection). */
 const HARD_GRACE_SECONDS = 7;
+
+/** The lobby's flag set switches. */
+const FLAG_SETS = ['countries', 'territories', 'regions', 'orgs', 'war', 'space'] as const;
 
 /** The share of points a player keeps: half with the host's handicap, else all. */
 function pointShare(p: Player): number {

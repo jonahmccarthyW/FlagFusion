@@ -12,6 +12,7 @@ import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
 import { HINT_ICON, HINT_WHAT, miniHint } from './hints';
+import { shortName } from './names';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
 import { EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, extraHardBonus, FIRST_PART_POINT, PEEK_SHARE, LOOK_ALIKE_BONUS, GUESS_POINT, HINT_SHARE, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
@@ -249,6 +250,10 @@ function patch() {
   });
   set('.hint-when', guessing ? 'tap one to see it now' : 'stays on until you tap it off');
   root.querySelectorAll<HTMLElement>('.mini-slot').forEach((slot) => (slot.innerHTML = miniHint(v.hints ?? {}, slot.dataset.role as Role)));
+  if (guessing && v.extraHard && v.hints?.emblem && !emblemHintSeen) {
+    emblemHintSeen = true;
+    hardReplay?.();
+  }
   const fused = root.querySelector<HTMLElement>('.fused');
   if (guessing && fused && v.svg && !fused.classList.contains('flag-gone') && fused.dataset.svg !== v.svg) {
     if (fused.dataset.svg !== undefined) fused.innerHTML = v.svg.replace(/ width="\d+" height="\d+"/, '');
@@ -408,7 +413,7 @@ function lobbyScreen(body: HTMLElement) {
           ${roundSteppers()}
           ${transformsToggle()}
           ${voteToggles()}
-          <h3>Extra flags</h3>
+          <h3>Flags in play</h3>
           ${extraFlagToggles()}
         </section>
       </div>
@@ -514,7 +519,7 @@ function makeScreen(body: HTMLElement) {
         <p class="match-hint muted small"></p>
         <div class="pair">${hand[r]
           .map(
-            (f) => `<button class="flag-card" data-code="${f.code}"><img src="flags/${f.code}.svg" alt=""><span>${esc(f.name)}</span>${
+            (f) => `<button class="flag-card" data-code="${f.code}"><img src="flags/${f.code}.svg" alt=""><span title="${esc(f.name)}">${esc(shortName(f.name))}</span>${
               f.colors ? `<em class="count">${f.colors} colours</em>` : ''
             }</button>`,
           )
@@ -793,6 +798,10 @@ function flagBox(svg: string) {
   return `<div class="fused">${svg.replace(/ width="\d+" height="\d+"/, '')}</div>`;
 }
 
+/** Extra hard: replays the flash (set by extraHardFlag), and whether the emblem hint was on already. */
+let hardReplay: (() => void) | null = null;
+let emblemHintSeen = false;
+
 /**
  * Extra hard mode: the flag isn't shown straight away. The player taps Show the flag, a 3, 2, 1 counts
  * down, then it shows for `seconds` (their level) and hides. The tap time is remembered for the tab, so
@@ -800,8 +809,13 @@ function flagBox(svg: string) {
  */
 function extraHardFlag(box: HTMLElement, seconds: number, level: number) {
   const v = view!;
+  hardReplay = null;
+  emblemHintSeen = !!v.hints?.emblem;
   if (v.peeked) return; // already shown again: it stays
   const key = `ff-hard-${v.code}-${v.turn}-${me!.id}`;
+  // A saved tap only counts if the server knows about it: turn numbers start again in a new game,
+  // and an old tap from the last game would skip straight to "Flag hidden" with no Show button.
+  if (!v.flagShown) sessionStorage.removeItem(key);
   let pressed = Number(sessionStorage.getItem(key)) || 0;
   const note = document.createElement('p');
   note.className = 'hard-note center';
@@ -845,8 +859,18 @@ function extraHardFlag(box: HTMLElement, seconds: number, level: number) {
     note.textContent = `Look quick! ${(left / 1000).toFixed(1)} s`;
   };
   const run = () => {
+    clearInterval(tick);
     step();
     tick = window.setInterval(step, 50);
+  };
+  // The emblem hint switched on after the flash: show the flag again (no 3, 2, 1) with the emblem moved.
+  hardReplay = () => {
+    if (!pressed || !box.isConnected || Date.now() - pressed < (EXTRA_HARD_COUNTDOWN + seconds) * 1000) return; // not over yet
+    pressed = Date.now() - EXTRA_HARD_COUNTDOWN * 1000;
+    sessionStorage.setItem(key, String(pressed));
+    showing = false;
+    if (!note.isConnected) box.after(note);
+    run();
   };
   if (pressed) return run(); // reloaded mid-way
   if (v.flagShown) return hide(); // tapped earlier, from this phone before a reload that lost it
@@ -902,7 +926,7 @@ function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
   area.innerHTML = `
     <div class="role-tabs">${ROLES.map((r) => `<button data-role="${r}"><small>${ROLE_NAME[r]}<span class="mini-slot" data-role="${r}">${miniHint(hints, r)}</span>${myStreak(r)}</small><span class="pick-name">?</span></button>`).join('')}</div>
     <p class="muted small pick-hint"></p>
-    <div class="options">${options.map((o, i) => `<button class="option" data-i="${i}"><span class="tag"></span>${esc(o)}</button>`).join('')}</div>
+    <div class="options">${options.map((o, i) => `<button class="option" data-i="${i}"><span class="tag"></span>${esc(shortName(o))}</button>`).join('')}</div>
     <button class="big lock" disabled>Lock in</button>`;
   const lock = area.querySelector<HTMLButtonElement>('.lock')!;
 
@@ -911,7 +935,7 @@ function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
       const r = b.dataset.role as Role;
       b.classList.toggle('active', r === active);
       b.classList.toggle('filled', picks[r] !== undefined);
-      b.querySelector('.pick-name')!.textContent = picks[r] !== undefined ? options[picks[r]!] : '?'; // not the first span: hint and 🔥 badges are spans too
+      b.querySelector('.pick-name')!.textContent = picks[r] !== undefined ? shortName(options[picks[r]!]) : '?'; // not the first span: hint and 🔥 badges are spans too
     });
     area.querySelectorAll<HTMLButtonElement>('.option').forEach((b) => {
       const i = Number(b.dataset.i);
@@ -1047,11 +1071,11 @@ function revealScreen(body: HTMLElement) {
       <div class="answer ${guessed ? (right ? 'right' : 'wrong') : ''}">
         <small>${ROLE_NAME[r]} ${guessed ? mark(right) : ''}</small>
         <img src="flags/${rv.answers[r].code}.svg" alt="">
-        <b>${esc(rv.answers[r].name)}</b>
+        <b title="${esc(rv.answers[r].name)}">${esc(shortName(rv.answers[r].name))}</b>
         ${extras ? `<div class="answer-extras">${extras}</div>` : ''}
         ${
           guessed && !right
-            ? `<div class="your-wrong"><small>You said</small>${yourFlag}<span>${esc(mine!.picks![r] || 'nothing')}</span></div>`
+            ? `<div class="your-wrong"><small>You said</small>${yourFlag}<span>${esc(shortName(mine!.picks![r] || 'nothing'))}</span></div>`
             : ''
         }
       </div>`;
@@ -1062,7 +1086,7 @@ function revealScreen(body: HTMLElement) {
       <tbody>${rv.rows
         .map(
           (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? (row.peeked ? ' <span class="hard-tag" title="Extra hard, shown again: no bonus, right parts +1">👀</span>' : ` <span class="hard-tag" title="Extra hard ${row.hardSeconds} s: +${extraHardBonus(row.hardLevel)} a right part">⏱+${extraHardBonus(row.hardLevel)}</span>`) : ''}${row.lookAlike ? ` <span class="hard-tag look-tag" title="Hard options: +${LOOK_ALIKE_BONUS} a right part">🎯+${LOOK_ALIKE_BONUS}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
-            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(row.picks[r] || '–')}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: half points for this part">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${worth(row, r, FIRST_PART_POINT)}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${worth(row, r, STREAK_POINTS)}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
+            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(shortName(row.picks[r] || '–'))}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: half points for this part">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${worth(row, r, FIRST_PART_POINT)}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${worth(row, r, STREAK_POINTS)}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
           ).join('')}<td><b>${row.points}</b></td></tr>`,
         )
         .join('')}

@@ -1,9 +1,9 @@
 import { type Continent, continentOf } from './continents';
+import { EXTRA_BY_CODE } from './extraflags';
 
-// Which kind of flag each code is. In the party game countries are always in and the rest can be
-// switched on; build mode can switch countries off too.
+// Which kind of flag each code is. Each set can be switched on or off (the party lobby, build mode).
 
-export type FlagSet = 'country' | 'territory' | 'region' | 'org';
+export type FlagSet = 'country' | 'territory' | 'region' | 'org' | 'war' | 'space';
 
 const ORGS = new Set(['asean', 'cefta', 'eac', 'eu', 'arab', 'pc', 'un']);
 const REGIONS = new Set(['es-pv', 'es-ct', 'es-ga', 'gb-eng', 'gb-nir', 'gb-sct', 'gb-wls', 'ic']);
@@ -15,6 +15,8 @@ const TERRITORIES = new Set([
 ]);
 
 export function flagSet(code: string): FlagSet {
+  const extra = EXTRA_BY_CODE.get(code);
+  if (extra) return extra.set;
   if (ORGS.has(code)) return 'org';
   if (REGIONS.has(code)) return 'region';
   if (TERRITORIES.has(code)) return 'territory';
@@ -22,7 +24,9 @@ export function flagSet(code: string): FlagSet {
 }
 
 export interface SetChoice {
-  countries?: boolean; // only build mode switches these off (missing = on)
+  countries?: boolean; // missing = on
+  war?: boolean; // missing = off
+  space?: boolean; // missing = off
   continentsOff?: Continent[]; // party game: flags from these continents are left out
   territories: boolean;
   regions: boolean;
@@ -33,5 +37,5 @@ export function setAllowed(code: string, s: SetChoice): boolean {
   const c = continentOf(code);
   if (c && s.continentsOff?.includes(c)) return false;
   const k = flagSet(code);
-  return (k === 'country' && s.countries !== false) || (k === 'territory' && s.territories) || (k === 'region' && s.regions) || (k === 'org' && s.orgs);
+  return (k === 'country' && s.countries !== false) || (k === 'territory' && s.territories) || (k === 'region' && s.regions) || (k === 'org' && s.orgs) || (k === 'war' && !!s.war) || (k === 'space' && !!s.space);
 }

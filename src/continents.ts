@@ -3,6 +3,8 @@
 // America and the Caribbean count as North America. Organisations go with their region; the UN has
 // none (it's in whenever organisations are).
 
+import { EXTRA_BY_CODE } from './extraflags';
+
 export type Continent = 'africa' | 'asia' | 'europe' | 'northAmerica' | 'southAmerica' | 'oceania' | 'antarctica';
 
 export const CONTINENTS: Continent[] = ['africa', 'asia', 'europe', 'northAmerica', 'southAmerica', 'oceania', 'antarctica'];
@@ -39,5 +41,5 @@ for (const c of CONTINENTS) for (const code of LISTS[c].split(' ')) BY_CODE.set(
 
 /** The flag's continent, or null for one that has none (the UN). */
 export function continentOf(code: string): Continent | null {
-  return BY_CODE.get(code) ?? null;
+  return BY_CODE.get(code) ?? EXTRA_BY_CODE.get(code)?.continent ?? null;
 }

@@ -473,7 +473,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   let tab: 'base' | 'colors' | 'emblems' = 'base';
   // Which kinds of flag the lists show. Remembered between visits.
   const SETS_KEY = 'ff-build-sets';
-  const sets: SetChoice = { countries: true, territories: true, regions: true, orgs: true, ...JSON.parse(localStorage.getItem(SETS_KEY) ?? '{}') };
+  const sets: SetChoice = { countries: true, territories: true, regions: true, orgs: true, war: true, space: true, ...JSON.parse(localStorage.getItem(SETS_KEY) ?? '{}') };
   let query = '';
   function openTab(t: typeof tab) {
     tab = t;
@@ -508,7 +508,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
           ? `<p class="muted">Paint the base flag in another flag's colours.</p>
              <p class="current">${state.colors ? `Now using the colours of <b>${esc(state.colors.name)}</b> <button class="clear-colors">Back to original colours</button>` : 'Now using the <b>original colours</b>.'}</p>`
           : `<p class="muted">Click an emblem to add it at its original spot, or drag it onto the flag.</p>`;
-    const counts = { country: 0, territory: 0, region: 0, org: 0 } as Record<string, number>;
+    const counts = { country: 0, territory: 0, region: 0, org: 0, war: 0, space: 0 } as Record<string, number>;
     index.forEach((m) => (counts[flagSet(m.code)] = (counts[flagSet(m.code)] ?? 0) + 1));
     // Rebuilding the panel would jump the page (and the list) back to the top: keep both where they were.
     const pageY = window.scrollY;
@@ -520,11 +520,13 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
         <label><input type="checkbox" data-set="territories"${sets.territories ? ' checked' : ''}> Territories <small>${counts.territory}</small></label>
         <label><input type="checkbox" data-set="regions"${sets.regions ? ' checked' : ''}> Regions <small>${counts.region}</small></label>
         <label><input type="checkbox" data-set="orgs"${sets.orgs ? ' checked' : ''}> Organisations <small>${counts.org}</small></label>
+        <label><input type="checkbox" data-set="war"${sets.war ? ' checked' : ''}> War flags <small>${counts.war}</small></label>
+        <label><input type="checkbox" data-set="space"${sets.space ? ' checked' : ''}> Space <small>${counts.space}</small></label>
       </div>
       <input class="search" placeholder="Search flags" value="${esc(query)}"><div class="flag-grid"></div>`;
     tabBody.querySelectorAll<HTMLInputElement>('.set-filter input').forEach((c) => {
       c.onchange = () => {
-        sets[c.dataset.set as 'countries' | 'territories' | 'regions' | 'orgs'] = c.checked;
+        sets[c.dataset.set as 'countries' | 'territories' | 'regions' | 'orgs' | 'war' | 'space'] = c.checked;
         localStorage.setItem(SETS_KEY, JSON.stringify(sets));
         fillGrid();
       };

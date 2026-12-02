@@ -30,10 +30,16 @@ export const transformsToggle = () => `
   <label class="toggle"><input type="checkbox" data-setting="emblemTransforms"><span><b>Mirror, rotate and stretch emblems</b>
     <small>Makers get buttons to flip, turn and stretch the emblem.</small></span></label>`;
 
+/** Which kinds of flag are in play: any mix (at least one). */
 export const extraFlagToggles = () => `
-  <label class="toggle"><input type="checkbox" data-setting="territories"><span><b>Territories</b><small>Greenland, Puerto Rico, Hong Kong, Bermuda…</small></span></label>
-  <label class="toggle"><input type="checkbox" data-setting="regions"><span><b>Regions</b><small>England, Scotland, Wales, Catalonia, Basque Country…</small></span></label>
-  <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>Organisations</b><small>EU, UN, ASEAN, Arab League…</small></span></label>`;
+  <div class="set-toggles">
+  <label class="toggle"><input type="checkbox" data-setting="countries"><span><b>🌍 Countries</b><small>France, Japan, Brazil…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="territories"><span><b>🏝️ Territories</b><small>Greenland, Puerto Rico, Zanzibar…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="regions"><span><b>🏰 Regions</b><small>Scotland, Bavaria, Texas, Quebec…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>🤝 Organisations</b><small>EU, UN, NATO, Olympics…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="war"><span><b>⚓ War flags</b><small>Navy ensigns, US Army, Marines…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="space"><span><b>🚀 Space flags</b><small>NASA, ESA, Shuttles, Mars, Moon…</small></span></label>
+  </div>`;
 
 export const voteToggles = () => `
   <label class="toggle guess-only"><input type="checkbox" data-setting="bestFlagVote"><span><b>Coolest flag vote</b>

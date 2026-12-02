@@ -52,6 +52,57 @@ const ALIASES: Record<string, string[]> = {
   'gb-nir': ['northern ireland', 'ulster'],
   'es-ct': ['catalonia', 'catalunya'],
   'es-pv': ['basque country', 'basque', 'euskadi'],
+  // war flags
+  'jp-navy': ['japanese navy', 'rising sun', 'japan naval ensign'],
+  'jp-sdf': ['jsdf', 'japanese self defense forces', 'self defense forces'],
+  'gb-navy': ['royal navy', 'white ensign', 'british navy', 'united kingdom navy'],
+  'de-navy': ['german navy'],
+  'ru-navy': ['russian navy', 'saint andrews flag'],
+  'ua-navy': ['ukrainian navy'],
+  'pl-navy': ['polish navy'],
+  'it-navy': ['italian navy'],
+  'lt-navy': ['lithuanian navy'],
+  'be-navy': ['belgian navy'],
+  'bg-navy': ['bulgarian navy'],
+  'th-navy': ['thai navy'],
+  'cn-navy': ['chinese navy', 'plan'],
+  'in-navy': ['indian navy'],
+  'pk-navy': ['pakistani navy'],
+  'bd-navy': ['bangladeshi navy'],
+  'lk-navy': ['sri lankan navy'],
+  'my-navy': ['malaysian navy'],
+  'sg-navy': ['singaporean navy'],
+  'il-navy': ['israeli navy'],
+  'au-navy': ['australian navy', 'royal australian navy'],
+  'nz-navy': ['royal new zealand navy'],
+  'ca-navy': ['canadian navy', 'royal canadian navy'],
+  'us-navy': ['united states navy', 'american navy'],
+  'us-army': ['united states army', 'american army'],
+  'us-marines': ['usmc', 'marine corps', 'marines', 'united states marine corps'],
+  'us-airforce': ['usaf', 'united states air force', 'air force'],
+  'za-navy': ['south african navy'],
+  'ng-navy': ['nigerian navy'],
+  'ke-navy': ['kenyan navy'],
+  'gh-navy': ['ghanaian navy'],
+  // space
+  nasa: ['nasa'],
+  'shuttle-columbia': ['columbia'],
+  'shuttle-discovery': ['discovery'],
+  'shuttle-atlantis': ['atlantis'],
+  esa: ['european space agency'],
+  roscosmos: ['russian space agency'],
+  jaxa: ['japanese space agency', 'japan space agency'],
+  cnsa: ['chinese space agency', 'china national space administration'],
+  isro: ['indian space agency', 'indian space research organisation'],
+  earth: ['planet earth', 'world'],
+  // organisations, territories, regions
+  afrunion: ['au', 'african union'],
+  olympics: ['olympic', 'olympic flag', 'olympic games'],
+  redcross: ['icrc'],
+  oas: ['oas'],
+  who: ['who'],
+  'cl-rapanui': ['rapa nui'],
+  'bq-se': ['statia'],
 };
 
 export function normalize(s: string): string {
@@ -109,4 +160,32 @@ export class NameMatcher {
     }
     return best?.code ?? null;
   }
+}
+
+/** Shorter names for showing in tight spots (cards, buttons). Typing still matches the full names. */
+const SHORT: Record<string, string> = {
+  'South Georgia and the South Sandwich Islands': 'South Georgia',
+  'Association of Southeast Asian Nations': 'ASEAN',
+  'Central European Free Trade Agreement': 'CEFTA',
+  'Democratic Republic of the Congo': 'DR Congo',
+  'Republic of the Congo': 'Congo',
+  'Federated States of Micronesia': 'Micronesia',
+  'British Indian Ocean Territory': 'Br. Indian Ocean',
+  'French Southern Territories': 'French Southern',
+  'Virgin Islands (British)': 'British Virgin Is.',
+  'Virgin Islands (U.S.)': 'US Virgin Is.',
+  'United States of America': 'USA',
+  'United Arab Emirates': 'UAE',
+  'Northern Mariana Islands': 'N. Mariana Is.',
+  'Central African Republic': 'C. African Rep.',
+  'Cocos (Keeling) Islands': 'Cocos Islands',
+  'East African Community': 'EAC',
+  'League of Arab States': 'Arab League',
+  'Bosnia and Herzegovina': 'Bosnia',
+  'Sao Tome and Principe': 'São Tomé',
+};
+
+export function shortName(name: string): string {
+  if (SHORT[name]) return SHORT[name];
+  return name.replace(/^Saint /, 'St ').replace(/ and /g, ' & ');
 }

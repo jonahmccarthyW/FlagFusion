@@ -809,7 +809,13 @@
   },
   "pm": {
     "wikimediaFlag": true,
-    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia. Only the ship is the emblem: the Basque/Breton/Norman panel and the waves are field",
+    "emblemBox": [
+      190,
+      30,
+      430,
+      362
+    ]
   },
   "wf": {
     "wikimediaFlag": true,
@@ -947,5 +953,14 @@
         92
       ]
     ]
+  },
+  "er": {
+    "recolor": {
+      "#b4d7f4": "#4189dd",
+      "#f3e295": "#ffc726",
+      "#239e46": "#12ad2b",
+      "#be0027": "#ea0437"
+    },
+    "note": "flag-icons uses washed-out blue and yellow; official colours"
   }
 }

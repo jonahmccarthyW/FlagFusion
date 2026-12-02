@@ -1,3 +1,4 @@
+import { flagSet } from './sets';
 import './style.css';
 import { showBuild } from './build';
 import { goodFusion } from './check';
@@ -32,6 +33,7 @@ const state = {
 };
 
 let index: FlagMeta[] = [];
+let allFlags: FlagMeta[] = [];
 const byCode = new Map<string, FlagMeta>();
 const pairs: Record<FusionKind, [number, number][]> = { colors: [], emblem: [], canton: [] };
 const recent: string[] = [];
@@ -40,8 +42,10 @@ const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
 
 async function init() {
   app.innerHTML = '<div class="loading">Loading flags…</div>';
-  index = await loadIndex();
-  index.forEach((m) => byCode.set(m.code, m));
+  allFlags = await loadIndex();
+  // Solo rounds use the classic sets; war and space flags are for the party game and build mode.
+  index = allFlags.filter((m) => flagSet(m.code) !== 'war' && flagSet(m.code) !== 'space');
+  allFlags.forEach((m) => byCode.set(m.code, m));
   for (const { kind } of KINDS)
     for (let i = 0; i < index.length; i++)
       for (let j = 0; j < index.length; j++)
@@ -69,7 +73,7 @@ function showMenu() {
       <p class="stats">${index.length} flags</p>
     </div>`);
   menu.querySelector<HTMLButtonElement>('.play')!.onclick = () => startPlay();
-  menu.querySelector<HTMLButtonElement>('.build')!.onclick = () => showBuild(app, index, showMenu);
+  menu.querySelector<HTMLButtonElement>('.build')!.onclick = () => showBuild(app, allFlags, showMenu);
   app.append(menu);
 }
 

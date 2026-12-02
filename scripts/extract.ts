@@ -21,6 +21,7 @@ import { normalizeColor } from './colors';
 import { roughBox, splitPath } from './pathdata';
 import type { Box, FlagData, FlagMeta, Group, Leaf } from '../src/types';
 import { emblemGroupsOf, majorColors } from '../src/fusion';
+import { EXTRA_BY_CODE, EXTRA_FLAGS } from '../src/extraflags';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SRC = path.join(ROOT, 'node_modules/flag-icons/flags/4x3');
@@ -367,7 +368,8 @@ function splitCompoundPaths(root: Element, inNonRender = false) {
 /** The flag-icons SVG, with any colour fixes from overrides.json applied, and the detailed
  *  Wikimedia emblem swapped in when the override asks for it. */
 function sourceSvg(code: string, ov: Overrides[string] = {}): string {
-  let src = ov.wikimediaFlag ? wikimediaFlagSvg(code) : fs.readFileSync(path.join(SRC, `${code}.svg`), 'utf8');
+  const extra = EXTRA_BY_CODE.get(code); // not in flag-icons: the Wikimedia drawing (a logo goes on a plain field)
+  let src = extra?.logoOn ? logoFlagSvg(code, extra.logoOn) : ov.wikimediaFlag || extra ? wikimediaFlagSvg(code) : fs.readFileSync(path.join(SRC, `${code}.svg`), 'utf8');
   for (const [from, to] of Object.entries(ov.recolor ?? {})) src = src.replace(new RegExp(from, 'gi'), to);
   for (const [from, to] of ov.replace ?? []) {
     if (!src.includes(from)) throw new Error(`${code}: override "replace" text not found: ${from}`);
@@ -412,6 +414,15 @@ function readWikimedia(code: string, stretch: boolean): { normalized: string; fw
     .join('');
   const normalized = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} viewBox="0 0 ${W} ${H}"><g transform="scale(${sx} ${sy}) translate(${-vb[0]} ${-vb[1]})"${presentation}>${inner}</g></svg>`;
   return { normalized, fw, fh };
+}
+
+/** A logo (a space agency's): centred on a plain 4:3 field, 70% of the flag's height at most. */
+function logoFlagSvg(code: string, field: string): string {
+  const { normalized, fw, fh } = readWikimedia(code, false);
+  const k = Math.min((0.7 * H) / fh, (0.8 * W) / fw);
+  const inner = normalized.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  const open = normalized.match(/^<svg[^>]*>/)![0];
+  return `${open}<rect width="${W}" height="${H}" fill="${field}"/><g transform="translate(${(W - fw * k) / 2} ${(H - fh * k) / 2}) scale(${k})">${inner}</g></svg>`;
 }
 
 /** The whole Wikimedia flag, stretched to 4:3 like flag-icons' flags. */
@@ -884,7 +895,10 @@ const reviveBuffers = (_k: string, v: unknown) =>
     : v;
 
 function loadInputs() {
-  const countries: { code: string; name: string }[] = JSON.parse(fs.readFileSync(COUNTRIES, 'utf8'));
+  const countries: { code: string; name: string }[] = [
+    ...JSON.parse(fs.readFileSync(COUNTRIES, 'utf8')),
+    ...EXTRA_FLAGS.map((f) => ({ code: f.code, name: f.name })),
+  ];
   const overrides: Overrides = fs.existsSync(OVERRIDES) ? JSON.parse(fs.readFileSync(OVERRIDES, 'utf8')) : {};
   return { countries, overrides };
 }
@@ -918,7 +932,7 @@ function worker(dir: string, codes: string[]) {
 function main() {
   const { countries, overrides } = loadInputs();
   const only = process.argv.slice(2);
-  const todo = countries.filter((c) => fs.existsSync(path.join(SRC, `${c.code}.svg`)) && (!only.length || only.includes(c.code)) && !overrides[c.code]?.exclude);
+  const todo = countries.filter((c) => fs.existsSync(path.join(EXTRA_BY_CODE.has(c.code) ? WIKI : SRC, `${c.code}.svg`)) && (!only.length || only.includes(c.code)) && !overrides[c.code]?.exclude);
 
   fs.mkdirSync(path.join(OUT_DATA, 'flags'), { recursive: true });
   fs.mkdirSync(OUT_FLAGS, { recursive: true });
