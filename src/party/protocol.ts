@@ -9,10 +9,10 @@ export type Role = 'base' | 'colors' | 'emblem';
 export const ROLES: Role[] = ['base', 'colors', 'emblem'];
 export const ROLE_NAME: Record<Role, string> = { base: 'Base', colors: 'Colours', emblem: 'Emblem' };
 
-// Points. Everything is doubled from 1-point units so that the half point for being first with a
-// hint, and the winner bonus split between 2, 3 or 6 tied flags, come out as whole numbers.
+// Points. A right part is worth 2, so halving it (a hint, showing the flag again) stays whole;
+// first and streak points are 1 (halved by a hint they're 0.5).
 export const GUESS_POINT = 2; // per part right
-export const FIRST_PART_POINT = 2; // first to lock in a right answer for that part (3+ players)
+export const FIRST_PART_POINT = 1; // first to lock in a right answer for that part (3+ players)
 
 /**
  * Streaks, like the trivia game but per part: once you've got the same part (say, the emblem)
@@ -20,7 +20,7 @@ export const FIRST_PART_POINT = 2; // first to lock in a right answer for that p
  * extra. Getting that part wrong (or not guessing) resets it; other parts don't matter.
  */
 export const STREAK_LENGTH = 3;
-export const STREAK_POINTS = 2;
+export const STREAK_POINTS = 1;
 
 /**
  * Hints, per part, whenever a player wants them: switched on in the lobby, while waiting, or while

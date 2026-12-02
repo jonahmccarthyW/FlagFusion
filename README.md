@@ -55,8 +55,8 @@ Builds the game and starts the party server on port 8080. On the laptop open htt
 - **Make timer** (host setting, 60 s by default, can be off): the maker sees it count down, and so do the others while they wait. When it runs out, the flag is sent as it is on the maker's phone: the parts showing (the first of each row until they tap another), the emblem where it was put and the name typed. If the phone never sent anything (it didn't load), random parts from the hand are used.
 - On your turn you get 3 flags for each part (base, colours, emblem). Pick one of each, move and resize the emblem, and send it.
 - Everyone else guesses which country gave each part: from 8 names (random, or look-alikes for players with hard options on), or by typing names (spelling is forgiving, look-alikes count).
-- Points are in steps of 2, so ties and hints rarely give decimals (all values are in `src/party/protocol.ts`).
-- Guessers: +2 per part right, ⚡ +2 for the first to lock in the right answer on each part (only with 3+ players, since with 2 there is just one guesser), 🔥 +2 per part on a streak of 3+ in a row (per part). No bonus for all three.
+- All point values are in `src/party/protocol.ts`.
+- Guessers: +2 per part right, ⚡ +1 for the first to lock in the right answer on each part (only with 3+ players, since with 2 there is just one guesser), 🔥 +1 per part on a streak of 3+ in a row (per part). No bonus for all three.
 - Maker: 0 for the flag itself (they can earn points from the coolest flag vote at the end).
 - **💡 Hints** (`src/party/hints.ts`): stuck on a part? Tap its hint button, any time (lobby, waiting, reveal, or while guessing, when it shows straight away). Using a hint halves the points for that part: colours right with the colours hint is +1 instead of +2 (its ⚡ and 🔥 bonuses are halved too). The other parts aren't affected. A hint stays on for every flag until you tap it off, and once you've seen it on a flag it counts for that flag. Only your own phone gets your hints.
   - **🥧 Colours**: a pie chart of the colours flag's real colours, showing how much of the flag each covers.
