@@ -7,7 +7,7 @@ import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
 import { extraFlagToggles, modeSetting, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_LEVELS, extraHardBonus, FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction } from './reactions';
 import { type PlayerButton, scoreBars } from './scorebars';
 import { esc, playerBadges, PartySocket, standings, toast } from './socket';
@@ -23,10 +23,29 @@ let screen = '';
  * The host's switches next to each player (lobby list and score bars). The player can change Extra hard,
  * Hard options and their hints themselves too; ½ points is the host's alone.
  */
+/** The host's Extra hard button: off → 3 s → 2 s → 1 s → off. null = off next. */
+const nextHard = (p: PlayerView): number | null => {
+  const secs = EXTRA_HARD_LEVELS.map((l) => l.seconds); // 3, 2, 1
+  if (!p.hard) return secs[0];
+  const i = secs.indexOf(p.hardSeconds);
+  return i >= 0 && i < secs.length - 1 ? secs[i + 1] : null;
+};
 const allHints = (p: PlayerView) => Object.values(p.hintsOn ?? {}).every(Boolean);
 const PLAYER_BUTTONS: PlayerButton[] = [
   { label: '½ points', on: (p) => p.half, title: (p) => (p.half ? 'Back to full points' : 'Give half points from now on (handicap)'), click: (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) },
-  { label: 'Extra hard', on: (p) => p.hard, title: (p) => (p.hard ? 'Back to normal (from the next flag)' : `Extra hard from the next flag: the flag shows for ${p.hardSeconds} s (their choice), then a bonus per right part`), click: (p) => socket.send({ t: 'hard', id: p.id, on: !p.hard }) },
+  // Extra hard: each tap goes off → 3 s → 2 s → 1 s → off (the player can change their level too).
+  {
+    label: (p) => (p.hard ? `Extra hard ${p.hardSeconds} s` : 'Extra hard'),
+    on: (p) => p.hard,
+    title: (p) => {
+      const next = nextHard(p);
+      return next === null ? 'Back to normal (from the next flag)' : `From the next flag: the flag shows for ${next} s, +${extraHardBonus(next)} per right part (tap again for shorter)`;
+    },
+    click: (p) => {
+      const next = nextHard(p);
+      socket.send(next === null ? { t: 'hard', id: p.id, on: false } : { t: 'hard', id: p.id, on: true, seconds: next });
+    },
+  },
   { label: 'Hard options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'From the next flag: the wrong choices look like the right flags, +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
   { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : 'Switch all their hints on (half points for each part; they can change them)'), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
 ];
@@ -346,7 +365,7 @@ function update() {
           .map(
             (p) =>
               `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${playerBadges(p)}${p.connected ? '' : ' <small>(away)</small>'}</span>` +
-              buttonsFor(v).map((pb, k) => `<button class="half-btn${pb.on(p) ? ' on' : ''}" data-id="${p.id}" data-k="${k}" title="${esc(pb.title(p))}">${pb.label}</button>`).join('') +
+              buttonsFor(v).map((pb, k) => `<button class="half-btn${pb.on(p) ? ' on' : ''}" data-id="${p.id}" data-k="${k}" title="${esc(pb.title(p))}">${typeof pb.label === 'function' ? pb.label(p) : pb.label}</button>`).join('') +
               `<button class="kick" data-id="${p.id}" title="Remove">&times;</button></li>`,
           )
           .join('')

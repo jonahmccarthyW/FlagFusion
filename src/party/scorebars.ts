@@ -20,7 +20,7 @@ interface Row {
 
 /** A per-player switch button (host: ½ points, Extra hard, Hard options, Hints). */
 export interface PlayerButton {
-  label: string;
+  label: string | ((p: PlayerView) => string); // a function when it shows the player's setting (Extra hard 2 s)
   on: (p: PlayerView) => boolean;
   title: (p: PlayerView) => string;
   click: (p: PlayerView) => void;
@@ -62,7 +62,6 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
       const buttons = (opts.buttons ?? []).map((pb) => {
         const b = document.createElement('button');
         b.className = 'half-btn';
-        b.textContent = pb.label;
         node.append(b);
         return b;
       });
@@ -102,6 +101,7 @@ export function scoreBars(box: HTMLElement, players: PlayerView[], opts: BarOpti
       const b = r.buttons[k];
       if (!b) return;
       b.classList.toggle('on', pb.on(p));
+      b.textContent = typeof pb.label === 'function' ? pb.label(p) : pb.label;
       b.title = pb.title(p);
       b.onclick = () => pb.click(p);
     });

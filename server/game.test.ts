@@ -1125,8 +1125,11 @@ describe('extra hard mode', () => {
     g.start();
     const x = g.players.find((p) => p.id !== g.makerId)!;
     assert.equal(x.hardSeconds, 3, 'default');
+    g.setHard(x.id, true, null, 2); // the host can pick a level for them
+    assert.equal(x.hardSeconds, 2);
+    g.setHard(x.id, true, null); // or just switch it on, keeping their level
+    assert.equal(x.hardSeconds, 2);
     g.setHard(x.id, true, x.id, 1);
-    g.setHard(x.id, true, null, 2); // the host only switches it on or off
     g.setHard(x.id, true, x.id, 2.5); // not a level: unchanged
     assert.equal(x.hardSeconds, 1);
     makeFirst(g);

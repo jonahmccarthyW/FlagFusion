@@ -551,13 +551,19 @@ body.playing { overflow: hidden; }
 @keyframes mode-pulse { 50% { transform: scale(1.08); filter: brightness(1.25); } }
 @keyframes mode-shift { to { background-position: 300% 0; } }
 
-/* half points: a cracked, faded chip */
-.half-tag.cracked {
-  position: relative; background: #3a3d44; color: #b9bcc4; border: 1px solid #6a6e78; text-decoration: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M11 0 8 5l4 2-5 4 3 2-2 3' fill='none' stroke='%23111' stroke-width='1.4'/%3E%3Cpath d='M8 5 3 6M12 7l5-1' fill='none' stroke='%23111' stroke-width='.8'/%3E%3C/svg%3E");
-  background-size: 100% 100%; filter: saturate(0.4);
+/* half points: cursed. Dark purple, sickly green text, a slow flickering purple aura. */
+.half-tag.cursed {
+  background: radial-gradient(circle at 30% 40%, #3b0a57, #12001c 80%); color: #b6ff9e; border: 1px solid #7a2bb0;
+  text-shadow: 0 0 4px #6dff3d, 0 0 8px #6dff3d88; box-shadow: 0 0 8px #8a2be2aa, inset 0 0 6px #000;
+  animation: curse-flicker 3s ease-in-out infinite;
+}
+@keyframes curse-flicker {
+  0%, 100% { box-shadow: 0 0 8px #8a2be2aa, inset 0 0 6px #000; filter: none; }
+  45% { box-shadow: 0 0 14px #b44dffdd, 0 0 3px #6dff3d, inset 0 0 6px #000; }
+  50% { filter: brightness(0.6) hue-rotate(-20deg); }
+  53% { filter: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mode-tag.intense, .mode-tag.legend { animation: none; }
+  .mode-tag.intense, .mode-tag.legend, .half-tag.cursed { animation: none; }
 }

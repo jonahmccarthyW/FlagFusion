@@ -258,7 +258,7 @@ export type ClientMsg =
   | { t: 'hints-all'; id: string; on: boolean } // host: all of that player's hints on or off
   | { t: 'hint'; role: Role; on: boolean } // a player: their hint for that part on or off (on while guessing: shows at once)
   | { t: 'look-alike'; id: string; on: boolean } // host for anyone, a player for themselves: hard options from the next flag
-  | { t: 'hard'; id: string; on: boolean; seconds?: number } // host for anyone, a player for themselves: extra hard mode from the next flag; seconds: a player's own level (EXTRA_HARD_LEVELS)
+  | { t: 'hard'; id: string; on: boolean; seconds?: number } // host for anyone, a player for themselves: extra hard mode from the next flag; seconds: their level (EXTRA_HARD_LEVELS), set by the player or the host
   | { t: 'peek' } // extra hard, while guessing: show the flag again (no extra hard bonus, right parts worth half)
   | { t: 'skip' }
   | { t: 'end' }

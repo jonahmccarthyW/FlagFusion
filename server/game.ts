@@ -335,8 +335,8 @@ export class PartyGame {
     if (!p) throw new GameError("That player isn't in this game.");
     if (by !== null && by !== id) throw new GameError('You can only switch extra hard mode for yourself.');
     p.hard = on;
-    // a level only from the player themselves (the host just switches it on or off)
-    if (by === id && EXTRA_HARD_LEVELS.some((l) => l.seconds === seconds)) p.hardSeconds = seconds as number;
+    // the level: the player's own choice, or the host's for them
+    if (EXTRA_HARD_LEVELS.some((l) => l.seconds === seconds)) p.hardSeconds = seconds as number;
     this.bump();
   }
   /** Extra hard, while guessing: show the flag again. No extra hard bonus on this flag, and right parts are worth half. */
