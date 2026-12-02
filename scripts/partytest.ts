@@ -63,14 +63,14 @@ async function main() {
   await until('3 players', () => host.view?.players.length === 3);
 
   // Players can change some settings (rounds, extra flags...), not the host-only ones.
-  phones[1].send({ t: 'settings', settings: { hardRounds: 3, orgs: true } });
-  await until('player settings', () => host.view?.settings.hardRounds === 3 && host.view.settings.orgs);
-  phones[1].send({ t: 'settings', settings: { hardRounds: 2, guessSeconds: 5 } });
+  phones[1].send({ t: 'settings', settings: { rounds: 3, orgs: true } });
+  await until('player settings', () => host.view?.settings.rounds === 3 && host.view.settings.orgs);
+  phones[1].send({ t: 'settings', settings: { rounds: 2, guessSeconds: 5 } });
   await until('host-only refused', () => phones[1].errors.includes('Only the host can change that.'));
-  if (host.view!.settings.hardRounds !== 3 || host.view!.settings.guessSeconds === 5) throw new Error('a player changed a host-only setting');
+  if (host.view!.settings.rounds !== 3 || host.view!.settings.guessSeconds === 5) throw new Error('a player changed a host-only setting');
   phones[1].errors.length = 0;
-  host.send({ t: 'settings', settings: { easyRounds: 1, hardRounds: 1, guessSeconds: 0, typing, territories: true, orgs: false } });
-  await until('settings', () => host.view?.settings.hardRounds === 1);
+  host.send({ t: 'settings', settings: { rounds: 2, guessSeconds: 0, typing, territories: true, orgs: false } });
+  await until('settings', () => host.view?.settings.rounds === 2);
   host.send({ t: 'start' });
 
   let turns = 0;
@@ -114,7 +114,7 @@ async function main() {
     const rv = others[0].view!.reveal!;
     if (turns === 1 && rv.title !== 'Test Land') throw new Error('typed flag name not used');
     console.log(
-      `turn ${turns} (${host.view!.difficulty}) maker ${maker.label} "${rv.title}": ` +
+      `turn ${turns} maker ${maker.label} "${rv.title}": ` +
         ROLES.map((r) => `${r}=${rv.answers[r].name}`).join(', ') +
         ` | ${rv.rows.map((r) => `${r.name}+${r.points}`).join(' ')}`,
     );

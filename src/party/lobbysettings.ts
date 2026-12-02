@@ -5,12 +5,8 @@ import { type ClientMsg, type Settings, type View, VOTE_POINT, WINNER_POINTS } f
 
 export const roundSteppers = () => `
   <div class="setting">
-    <div><b>Easy rounds</b><small>Everyone makes one flag per round. Random alternative options.</small></div>
-    <div class="stepper" data-setting="easyRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
-  </div>
-  <div class="setting">
-    <div><b>Hard rounds</b><small>Look-alike alternative options. Played after the easy rounds.</small></div>
-    <div class="stepper" data-setting="hardRounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
+    <div><b>Rounds</b><small>Everyone makes one flag per round. Players pick hard options for themselves.</small></div>
+    <div class="stepper" data-setting="rounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
   </div>`;
 
 export const transformsToggle = () => `
@@ -40,7 +36,7 @@ export function wireSettings(box: Element, view: () => View | null, send: (m: Cl
     st.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.onclick = () => {
         const v = view();
-        const k = st.dataset.setting as 'easyRounds' | 'hardRounds';
+        const k = st.dataset.setting as 'rounds';
         if (v) set({ [k]: v.settings[k] + Number(b.dataset.d) });
       };
     });
@@ -75,7 +71,7 @@ export function refreshSettings(box: Element, v: View) {
     seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === val));
   });
   box.querySelectorAll<HTMLElement>('.stepper[data-setting]').forEach((st) => {
-    st.querySelector('span')!.textContent = String(s[st.dataset.setting as 'easyRounds' | 'hardRounds']);
+    st.querySelector('span')!.textContent = String(s[st.dataset.setting as 'rounds']);
   });
   box.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
   box.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));

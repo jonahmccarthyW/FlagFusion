@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { composeParty, defaultPlacements, emblemGroups, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_FACTOR, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_BONUS, LOOK_ALIKE_BONUS, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { type Continent, CONTINENTS, continentOf } from '../src/continents';
@@ -49,7 +49,8 @@ export interface Player {
   streaks: Record<Role, number>; // right in a row, per part (see STREAK_LENGTH)
   hintsOn: Record<Role, boolean>; // hints they've switched on (they stay on for every flag until switched off)
   half: boolean; // the host gave this player a handicap: every point they earn is halved
-  hard: boolean; // extra hard mode: the flag shows for a few seconds, guessing points count double (from the next flag on)
+  hard: boolean; // extra hard mode: the flag shows for a few seconds, +1 per right part (from the next flag on)
+  lookAlike: boolean; // hard options: look-alike multiple-choice names, +1 per right part (from the next flag on)
 }
 
 /** A guesser's hints for the current flag. */
@@ -58,9 +59,10 @@ interface Made {
   answer: Record<Role, string>; // codes
   svg: string;
   title: string; // funny name, only shown from the reveal on
-  options: string[]; // codes, shuffled; guessers only ever see names. Empty in typing mode.
+  options: { easy: string[]; hard: string[] }; // codes, shuffled (random and look-alike); guessers only ever see names. Empty in typing mode.
   accept: Record<Role, Set<string>>; // codes counted as right (typing mode: look-alikes too)
   hard: Set<string>; // guessers in extra hard mode when this flag went out (switching mid-flag counts from the next one)
+  lookAlike: Set<string>; // guessers with hard (look-alike) options when it went out
   hardSeconds: number; // how long it shows them (the setting when it went out)
   at: number; // when it went out
   hintSvg: string; // the same flag with the emblem on its own flag's spot, size and angle (emblem hint)
@@ -177,7 +179,7 @@ export class PartyGame {
       throw new GameError('Someone already has that name.');
     }
     if (this.players.length >= 12) throw new GameError('This game is full (12 players).');
-    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), hintsOn: { base: false, colors: false, emblem: false }, half: false, hard: false };
+    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), hintsOn: { base: false, colors: false, emblem: false }, half: false, hard: false, lookAlike: false };
     this.players.push(p);
     this.bump();
     return p;
@@ -236,8 +238,7 @@ export class PartyGame {
     const b = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
     const c = this.settings;
     const next: Settings = {
-      easyRounds: n(s.easyRounds, 0, 10, c.easyRounds),
-      hardRounds: n(s.hardRounds, 0, 10, c.hardRounds),
+      rounds: n(s.rounds, 1, 10, c.rounds),
       typing: b(s.typing, c.typing),
       territories: b(s.territories, c.territories),
       regions: b(s.regions, c.regions),
@@ -254,7 +255,6 @@ export class PartyGame {
       continentsOff: Array.isArray(s.continentsOff) ? CONTINENTS.filter((k) => s.continentsOff!.includes(k)) : c.continentsOff,
     };
     if (next.continentsOff.length === CONTINENTS.length) next.continentsOff = c.continentsOff;
-    if (next.easyRounds + next.hardRounds === 0) next.easyRounds = 1;
     this.settings = next;
     this.bump();
   }
@@ -268,9 +268,23 @@ export class PartyGame {
   }
 
   /**
-   * Extra hard mode for a player: the host can switch it for anyone, a player only for themselves
+   * Hard options (above) and extra hard mode (below) for a player: the host can switch them for anyone, a player only for themselves
    * (`by` is their id, null for the host). It counts from the next flag that goes out.
    */
+  setLookAlike(id: string, on: boolean, by: string | null) {
+    const p = this.player(id);
+    if (!p) throw new GameError("That player isn't in this game.");
+    if (by !== null && by !== id) throw new GameError('You can only switch hard options for yourself.');
+    p.lookAlike = on;
+    this.bump();
+  }
+
+  /** The multiple-choice names a guesser sees on this flag: look-alikes with hard options, else random. */
+  optionsFor(id: string): string[] {
+    const made = this.made!;
+    return made.lookAlike.has(id) ? made.options.hard : made.options.easy;
+  }
+
   setHard(id: string, on: boolean, by: string | null) {
     const p = this.player(id);
     if (!p) throw new GameError("That player isn't in this game.");
@@ -292,12 +306,7 @@ export class PartyGame {
   }
 
   get totalRounds() {
-    return this.settings.easyRounds + this.settings.hardRounds;
-  }
-
-  /** Easy rounds come first, then hard. */
-  get difficulty(): Difficulty {
-    return this.round > this.settings.easyRounds ? 'hard' : 'easy';
+    return this.settings.rounds;
   }
 
   start() {
@@ -546,7 +555,9 @@ export class PartyGame {
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, choice[r])])) as Record<Role, Set<string>>;
     const t = cleanTitle(title) || funnyTitle(ROLES.map((r) => this.byCode.get(choice[r])!.name), this.rand);
     const hard = new Set(this.guessers().filter((p) => p.hard).map((p) => p.id));
-    this.made = { answer: { ...choice }, svg, title: t, options: this.settings.typing ? [] : this.options(choice, this.difficulty), accept, hard, hardSeconds: this.settings.extraHardSeconds, at: this.now(), hintSvg };
+    const lookAlike = new Set(this.guessers().filter((p) => p.lookAlike).map((p) => p.id));
+    const options = this.settings.typing ? { easy: [], hard: [] } : { easy: this.options(choice, 'easy'), hard: this.options(choice, 'hard') };
+    this.made = { answer: { ...choice }, svg, title: t, options, lookAlike, accept, hard, hardSeconds: this.settings.extraHardSeconds, at: this.now(), hintSvg };
     this.guesses.clear();
     this.turnHints.clear();
     for (const p of this.guessers()) {
@@ -636,7 +647,7 @@ export class PartyGame {
       this.checkAllGuessed();
       return;
     }
-    const n = this.made.options.length;
+    const n = this.optionsFor(id).length;
     const vals = ROLES.map((r) => picks?.[r]);
     if (!vals.every((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n)) throw new GameError('Pick a country for each role.');
     if (new Set(vals).size !== 3) throw new GameError('Pick a different country for each role.');
@@ -656,7 +667,7 @@ export class PartyGame {
       this.drafts.set(id, { typed: { base: t[0], colors: t[1], emblem: t[2] }, at: Infinity, auto: true });
       return;
     }
-    const n = this.made.options.length;
+    const n = this.optionsFor(id).length;
     const clean: Partial<Picks> = {};
     for (const r of ROLES) {
       const v = picks?.[r];
@@ -684,6 +695,14 @@ export class PartyGame {
       this.turnHints.set(id, used);
     }
     this.bump();
+  }
+
+  /**
+   * Host: every hint on (or off) for a player at once, as if they'd switched each one themselves
+   * (so on while guessing shows them at once). The player can still change them after.
+   */
+  setAllHints(id: string, on: boolean) {
+    for (const r of ROLES) this.setHint(id, r, on);
   }
 
   /** Parts a guesser has a hint for on this flag, in ROLES order. */
@@ -784,13 +803,13 @@ export class PartyGame {
   private doReveal() {
     const made = this.made!;
     const name = (code: string) => this.byCode.get(code)!.name;
-    const isRight = (g: Guess, r: Role): boolean => {
+    const isRight = (id: string, g: Guess, r: Role): boolean => {
       if (g.typed) {
         const code = this.matcher.match(g.typed[r]);
         return !!code && made.accept[r].has(code);
       }
       const i = g.picks?.[r];
-      return i !== undefined && made.options[i] === made.answer[r];
+      return i !== undefined && this.optionsFor(id)[i] === made.answer[r];
     };
     // Didn't lock in? Whatever they had picked so far counts (but can't be first on a part).
     for (const [id, d] of this.drafts) {
@@ -801,35 +820,38 @@ export class PartyGame {
     // Each part has its own "first": whoever locked in earliest with that part right.
     // Not with a single guesser (a 2-player game): they'd always be first.
     const race = this.guessers().length >= 2;
-    const firstOn = Object.fromEntries(ROLES.map((r) => [r, race ? locked.find(([, g]) => isRight(g, r))?.[0] : undefined])) as Record<Role, string | undefined>;
+    const firstOn = Object.fromEntries(ROLES.map((r) => [r, race ? locked.find(([id, g]) => isRight(id, g, r))?.[0] : undefined])) as Record<Role, string | undefined>;
 
     // Which flag each pick means, so a wrong guess can be shown as a flag too.
-    const pickCodesOf = (g: Guess) =>
+    const pickCodesOf = (id: string, g: Guess) =>
       Object.fromEntries(
-        ROLES.map((r) => [r, g.typed ? this.matcher.match(g.typed[r]) : g.picks?.[r] === undefined ? null : made.options[g.picks[r]!]]),
+        ROLES.map((r) => [r, g.typed ? this.matcher.match(g.typed[r]) : g.picks?.[r] === undefined ? null : this.optionsFor(id)[g.picks[r]!]]),
       ) as Record<Role, string | null>;
     const rows: RevealRow[] = this.guessers().map((p) => {
       const g = this.guesses.get(p.id);
-      const correct = Object.fromEntries(ROLES.map((r) => [r, !!g && isRight(g, r)])) as Record<Role, boolean>;
+      const correct = Object.fromEntries(ROLES.map((r) => [r, !!g && isRight(p.id, g, r)])) as Record<Role, boolean>;
       const first = ROLES.filter((r) => firstOn[r] === p.id);
       const hinted = this.hintedParts(p.id);
       const picks = !g
         ? null
         : g.typed
           ? g.typed
-          : (Object.fromEntries(ROLES.map((r) => [r, g.picks?.[r] === undefined ? '' : name(made.options[g.picks[r]!])])) as Record<Role, string>);
+          : (Object.fromEntries(ROLES.map((r) => [r, g.picks?.[r] === undefined ? '' : name(this.optionsFor(p.id)[g.picks[r]!])])) as Record<Role, string>);
       // Streaks per part: carry on while that part is right, whatever happens to the others.
       const streaks = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? p.streaks[r] + 1 : 0])) as Record<Role, number>;
       const streakBonus = ROLES.filter((r) => streaks[r] >= STREAK_LENGTH);
       p.streaks = streaks;
-      // Per part: right, first and streak points, halved for a part they had a hint for.
+      // Per part: right (plus the extra hard and hard options bonuses), first and streak points, all
+      // halved for a part they had a hint for.
+      const bonus = (made.hard.has(p.id) ? EXTRA_HARD_BONUS : 0) + (made.lookAlike.has(p.id) ? LOOK_ALIKE_BONUS : 0);
       const partPoints = (r: Role) =>
-        ((correct[r] ? GUESS_POINT : 0) + (first.includes(r) ? FIRST_PART_POINT : 0) + (streakBonus.includes(r) ? STREAK_POINTS : 0)) * (hinted.includes(r) ? HINT_SHARE : 1);
+        ((correct[r] ? GUESS_POINT + bonus : 0) + (first.includes(r) ? FIRST_PART_POINT : 0) + (streakBonus.includes(r) ? STREAK_POINTS : 0)) * (hinted.includes(r) ? HINT_SHARE : 1);
       const points = ROLES.reduce((sum, r) => sum + partPoints(r), 0);
       return {
-        id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus, hinted,
-        points: round2(points * pointShare(p) * (made.hard.has(p.id) ? EXTRA_HARD_FACTOR : 1)),
+        id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(p.id, g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus, hinted,
+        points: round2(points * pointShare(p)),
         hard: made.hard.has(p.id),
+        lookAlike: made.lookAlike.has(p.id),
       };
     });
 
@@ -1040,6 +1062,8 @@ export class PartyGame {
       score: p.score,
       half: p.half,
       hard: p.hard,
+      lookAlike: p.lookAlike,
+      hintsOn: { ...p.hintsOn },
       connected: p.connected,
       locked: this.guesses.has(p.id),
       streaks: { ...p.streaks },
@@ -1051,7 +1075,6 @@ export class PartyGame {
       turn: this.turn,
       round: this.round,
       rounds: this.totalRounds,
-      difficulty: this.difficulty,
       settings: this.settings,
       players,
       you,
@@ -1080,7 +1103,7 @@ export class PartyGame {
         v.extraHard = this.made.hardSeconds;
         if (this.now() - this.made.at > (this.made.hardSeconds + HARD_GRACE_SECONDS) * 1000) delete v.svg;
       }
-      if (!this.settings.typing) v.options = this.made.options.map(name);
+      if (!this.settings.typing) v.options = (you && this.player(you) && you !== this.makerId ? this.optionsFor(you) : this.made.options.easy).map(name);
       const g = you ? this.guesses.get(you) : undefined;
       v.yourPicks = (g?.picks as Picks | undefined) ?? null; // locked-in guesses always have all three
       v.yourTyped = g?.typed ?? null;

@@ -35,10 +35,12 @@ export const HINT_SHARE = 0.5;
  * Best-flag vote (after the last round): everyone votes for the coolest-looking flags. A flag's
  * maker gets VOTE_POINT per vote, and the winner WINNER_POINTS (split evenly if flags tie).
  */
-// Extra hard mode (each player switches it for themselves while waiting, or the host does): the flag
-// shows for a few seconds (host setting extraHardSeconds), then hides, and every point from guessing
-// that flag counts double.
-export const EXTRA_HARD_FACTOR = 2;
+// Extra hard mode and hard options: each player switches them for themselves while waiting, or the
+// host does, and they count from the next flag. Extra hard: the flag shows for a few seconds (host
+// setting extraHardSeconds), then hides. Hard options: the multiple-choice names are look-alikes of
+// the answers instead of random. Each gives this much more per right part (they add up).
+export const EXTRA_HARD_BONUS = 1;
+export const LOOK_ALIKE_BONUS = 1;
 
 export const VOTE_POINT = 2;
 export const WINNER_POINTS = 6;
@@ -51,8 +53,7 @@ export const REACTIONS = ['👍', '😂', '😮', '🔥', '👏', '😢', '❤�
 export interface Settings {
   // Each round = one turn as maker for every player. Easy rounds are played first, then hard.
   // Hard rounds give multiple-choice options that look like the real answers.
-  easyRounds: number;
-  hardRounds: number;
+  rounds: number; // each player makes one flag per round
   typing: boolean; // no multiple choice: guessers type the country names
   territories: boolean;
   regions: boolean;
@@ -69,11 +70,10 @@ export interface Settings {
 }
 
 /** Settings anyone in the lobby can change, not only the host (continents too, with their own message). */
-export const PLAYER_SETTINGS = ['easyRounds', 'hardRounds', 'emblemTransforms', 'territories', 'regions', 'orgs', 'bestFlagVote', 'voteOwnFlag'] as const satisfies readonly (keyof Settings)[];
+export const PLAYER_SETTINGS = ['rounds', 'emblemTransforms', 'territories', 'regions', 'orgs', 'bestFlagVote', 'voteOwnFlag'] as const satisfies readonly (keyof Settings)[];
 
 export const DEFAULT_SETTINGS: Settings = {
-  easyRounds: 1,
-  hardRounds: 1,
+  rounds: 2,
   typing: false,
   territories: false,
   regions: false,
@@ -110,7 +110,9 @@ export interface PlayerView {
   locked: boolean; // has locked in a guess this turn
   streaks: Record<Role, number>; // right in a row, per part
   half: boolean; // handicap from the host: earns half points
-  hard: boolean; // extra hard mode: flag shows for a few seconds (settings.extraHardSeconds), guessing points count double (from the next flag on)
+  hard: boolean; // extra hard mode: flag shows for a few seconds (settings.extraHardSeconds), +EXTRA_HARD_BONUS per right part (from the next flag on)
+  lookAlike: boolean; // hard options: look-alike multiple-choice names, +LOOK_ALIKE_BONUS per right part (from the next flag on)
+  hintsOn: Record<Role, boolean>; // hints switched on (the host sees these for its Hints button)
 }
 
 export type Picks = Record<Role, number>; // option indexes (multiple choice)
@@ -128,7 +130,8 @@ export interface RevealRow {
   streaks: Record<Role, number>; // after this turn
   streakBonus: Role[]; // parts whose streak earned extra points this turn
   hinted: Role[]; // parts they had a hint for (those parts scored HINT_SHARE)
-  hard: boolean; // guessed this flag in extra hard mode (points already doubled)
+  hard: boolean; // guessed this flag in extra hard mode (bonus already in points)
+  lookAlike: boolean; // guessed this flag with hard (look-alike) options (bonus already in points)
 }
 
 export interface RevealView {
@@ -196,7 +199,6 @@ export interface View {
   turn: number; // counts up every turn, for spotting a new screen
   round: number;
   rounds: number; // total
-  difficulty: Difficulty;
   settings: Settings;
   players: PlayerView[];
   you: string | null; // player id, null for the host
@@ -231,7 +233,9 @@ export type ClientMsg =
   | { t: 'continent'; continent: Continent; on: boolean } // host or any player, in the lobby
   | { t: 'kick'; id: string }
   | { t: 'half'; id: string; on: boolean } // host: this player earns half points
+  | { t: 'hints-all'; id: string; on: boolean } // host: all of that player's hints on or off
   | { t: 'hint'; role: Role; on: boolean } // a player: their hint for that part on or off (on while guessing: shows at once)
+  | { t: 'look-alike'; id: string; on: boolean } // host for anyone, a player for themselves: hard options from the next flag
   | { t: 'hard'; id: string; on: boolean } // host for anyone, a player for themselves: extra hard mode from the next flag
   | { t: 'skip' }
   | { t: 'end' }

@@ -7,10 +7,10 @@ import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View } from './protocol';
+import { FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView } from './protocol';
 import { floatReaction } from './reactions';
-import { scoreBars } from './scorebars';
-import { esc, halfBadge, hardBadge, PartySocket, standings, toast } from './socket';
+import { type PlayerButton, scoreBars } from './scorebars';
+import { esc, playerBadges, PartySocket, standings, toast } from './socket';
 
 const root = document.getElementById('host')!;
 const STORE = 'ff-party-host';
@@ -18,6 +18,18 @@ const STORE = 'ff-party-host';
 let hosting: Extract<ServerMsg, { t: 'hosting' }> | null = null;
 let view: View | null = null;
 let screen = '';
+
+/**
+ * The host's switches next to each player (lobby list and score bars). The player can change Extra hard,
+ * Hard options and their hints themselves too; ½ points is the host's alone.
+ */
+const allHints = (p: PlayerView) => Object.values(p.hintsOn ?? {}).every(Boolean);
+const PLAYER_BUTTONS: PlayerButton[] = [
+  { label: '½ points', on: (p) => p.half, title: (p) => (p.half ? 'Back to full points' : 'Give half points from now on (handicap)'), click: (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) },
+  { label: 'Extra hard', on: (p) => p.hard, title: (p) => (p.hard ? 'Back to normal (from the next flag)' : 'Extra hard from the next flag: the flag shows for a few seconds, +1 per right part'), click: (p) => socket.send({ t: 'hard', id: p.id, on: !p.hard }) },
+  { label: 'Hard options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'Look-alike names to pick from, from the next flag: +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
+  { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : 'Switch all their hints on (half points for each part; they can change them)'), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
+];
 
 const socket = new PartySocket(
   () => {
@@ -151,7 +163,7 @@ function lobbyHtml() {
           </select>
         </div>
         <div class="setting">
-          <div><b>Extra hard: flag shows for</b><small>Seconds before the flag hides for players in extra hard mode (×2 points). Decimals work: 2.5. From 0.5 to 30.</small></div>
+          <div><b>Extra hard: flag shows for</b><small>Seconds before the flag hides for players in extra hard mode (+1 per right part). Decimals work: 2.5. From 0.5 to 30.</small></div>
           <label class="secs-box"><input type="text" inputmode="decimal" class="seconds-input" data-setting="extraHardSeconds" size="4" aria-label="Seconds the flag shows in extra hard mode"> s</label>
         </div>
         <div class="setting">
@@ -323,9 +335,8 @@ function update() {
       ? v.players
           .map(
             (p) =>
-              `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${halfBadge(p)}${hardBadge(p)}${p.connected ? '' : ' <small>(away)</small>'}</span>` +
-              `<button class="half-btn${p.half ? ' on' : ''}" data-id="${p.id}" title="${p.half ? 'Back to full points' : 'Give half points (handicap)'}">½ points</button>` +
-              `<button class="half-btn hard-btn${p.hard ? ' on' : ''}" data-id="${p.id}" title="${p.hard ? 'Back to normal' : 'Extra hard: the flag shows for a few seconds, guessing points count double'}">Extra hard</button>` +
+              `<li class="${p.connected ? '' : 'away'}"><span>${esc(p.name)}${playerBadges(p)}${p.connected ? '' : ' <small>(away)</small>'}</span>` +
+              PLAYER_BUTTONS.map((pb, k) => `<button class="half-btn${pb.on(p) ? ' on' : ''}" data-id="${p.id}" data-k="${k}" title="${esc(pb.title(p))}">${pb.label}</button>`).join('') +
               `<button class="kick" data-id="${p.id}" title="Remove">&times;</button></li>`,
           )
           .join('')
@@ -333,7 +344,7 @@ function update() {
     list.querySelectorAll<HTMLButtonElement>('.half-btn').forEach((b) => {
       b.onclick = () => {
         const p = v.players.find((x) => x.id === b.dataset.id);
-        if (p) socket.send(b.classList.contains('hard-btn') ? { t: 'hard', id: p.id, on: !p.hard } : { t: 'half', id: p.id, on: !p.half });
+        if (p) PLAYER_BUTTONS[Number(b.dataset.k)].click(p);
       };
     });
     list.querySelectorAll<HTMLButtonElement>('.kick').forEach((b) => {
@@ -348,7 +359,7 @@ function update() {
     root.querySelector('.continent-chips')!.innerHTML = continentChips(v);
     const start = root.querySelector<HTMLButtonElement>('.start')!;
     start.disabled = connected.length < 2;
-    const total = s.easyRounds + s.hardRounds;
+    const total = s.rounds;
     root.querySelector('.start-hint')!.textContent =
       connected.length < 2 ? 'Need at least 2 players.' : `${total} round${total === 1 ? '' : 's'} × ${connected.length} players = ${total * connected.length} flags to make.`;
   }
@@ -359,8 +370,9 @@ function update() {
     const maker = v.players.find((p) => p.id === v.makerId);
     root.querySelector('.round')!.textContent = `Round ${v.round} of ${v.rounds}`;
     const tag = root.querySelector<HTMLElement>('.diff-tag')!;
-    tag.textContent = s.typing ? 'typing' : v.difficulty;
-    tag.className = `diff-tag ${s.typing ? 'typing' : v.difficulty}`;
+    tag.textContent = 'typing';
+    tag.className = 'diff-tag typing';
+    tag.hidden = !s.typing;
     const guessers = v.players.filter((p) => p.id !== v.makerId && p.connected);
     const locked = guessers.filter((p) => p.locked).length;
     line.textContent =
@@ -389,8 +401,7 @@ function update() {
       makerId: playing ? v.makerId : null,
       streaks: playing,
       onKick: playing ? (p) => confirm(`Remove ${p.name} from the game?`) && socket.send({ t: 'kick', id: p.id }) : undefined,
-      onHalf: playing ? (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) : undefined,
-      onHard: playing ? (p) => socket.send({ t: 'hard', id: p.id, on: !p.hard }) : undefined,
+      buttons: playing ? PLAYER_BUTTONS : undefined,
     });
   }
   const winner = root.querySelector('.winner');

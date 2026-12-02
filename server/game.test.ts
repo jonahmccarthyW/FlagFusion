@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { composeParty, defaultPlacements, majorColors } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
+import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, EXTRA_HARD_BONUS as XB, LOOK_ALIKE_BONUS as LB, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
 import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, scrubIds } from './game';
 
@@ -63,14 +63,15 @@ function makeFirst(g: PartyGame) {
   return choice;
 }
 
-const picksFor = (g: PartyGame, wrong: Role[] = []) => {
-  const v = g.viewFor(null);
+/** Picks (option indexes) with `wrong` parts wrong, in the list `id` sees (the random list without an id). */
+const picksFor = (g: PartyGame, wrong: Role[] = [], id?: string) => {
+  const opts = id ? g.optionsFor(id) : g.made!.options.easy;
   const ans = g.made!.answer;
-  const idx = (code: string) => g.made!.options.indexOf(code);
+  const idx = (code: string) => opts.indexOf(code);
   const picks = Object.fromEntries(ROLES.map((r) => [r, idx(ans[r])])) as Record<Role, number>;
   // swap wrong roles onto unused options
   const used = new Set(Object.values(picks));
-  const spare = v.options!.map((_, i) => i).filter((i) => !used.has(i));
+  const spare = opts.map((_, i) => i).filter((i) => !used.has(i));
   for (const r of wrong) picks[r] = spare.shift()!;
   return picks;
 };
@@ -110,22 +111,20 @@ describe('lobby', () => {
 
   it('keeps at least one round', () => {
     const { g } = setup(['Ana', 'Ben']);
-    g.updateSettings({ easyRounds: 0, hardRounds: 0 });
+    g.updateSettings({ rounds: 0 });
     assert.equal(g.totalRounds, 1);
   });
 });
 
 describe('turns and rounds', () => {
-  it('gives everyone one turn per round, easy rounds first, then ends', () => {
+  it('gives everyone one turn per round, then ends', () => {
     const { g } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 1, guessSeconds: 0 });
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
     const makers: string[] = [];
-    const diffs: string[] = [];
     while (g.stage !== 'vote') {
       assert.equal(g.stage, 'making');
       makers.push(g.makerId!);
-      diffs.push(g.difficulty);
       makeFirst(g);
       for (const p of g.players) if (p.id !== g.makerId) g.guess(p.id, picksFor(g));
       assert.equal(g.stage, 'reveal');
@@ -134,7 +133,6 @@ describe('turns and rounds', () => {
     assert.equal(makers.length, 6);
     assert.equal(g.gallery.length, 6);
     assert.deepEqual(new Set(makers.slice(0, 3)).size, 3);
-    assert.deepEqual(diffs, ['easy', 'easy', 'easy', 'hard', 'hard', 'hard']);
   });
 
   it('deals 3 different flags for each role', () => {
@@ -247,16 +245,16 @@ describe('the fused flag sent to guessers', () => {
     assert.equal(out, '<svg><defs><clipPath id="i0"/></defs><g clip-path="url(#i0)"><use href="#i0"/></g></svg>');
   });
 
-  it('offers 8 different names including the 3 answers, easy and hard', () => {
-    for (const hard of [false, true]) {
-      const { g } = setup(['Ana', 'Ben'], { seed: hard ? 3 : 4 });
-      g.updateSettings({ easyRounds: hard ? 0 : 1, hardRounds: hard ? 1 : 0 });
+  it('offers 8 different names including the 3 answers, random and look-alike', () => {
+    for (const seed of [3, 4]) {
+      const { g } = setup(['Ana', 'Ben'], { seed });
       g.start();
       const choice = makeFirst(g);
-      const opts = g.made!.options;
-      assert.equal(opts.length, 8);
-      assert.equal(new Set(opts).size, 8);
-      for (const c of Object.values(choice)) assert.ok(opts.includes(c));
+      for (const opts of [g.made!.options.easy, g.made!.options.hard]) {
+        assert.equal(opts.length, 8);
+        assert.equal(new Set(opts).size, 8);
+        for (const c of Object.values(choice)) assert.ok(opts.includes(c));
+      }
     }
   });
 });
@@ -282,7 +280,7 @@ describe('scoring', () => {
     assert.equal(rows[c.id].points, 3 * G + F); // no bonus for getting all three
     // the flags they actually picked come along, so wrong guesses can be shown as flags
     const dPicks = g.guesses.get(d.id)!.picks!;
-    assert.equal(rows[d.id].pickCodes!.base, g.made!.options[dPicks.base!]);
+    assert.equal(rows[d.id].pickCodes!.base, g.made!.options.easy[dPicks.base!]);
     assert.notEqual(rows[d.id].pickCodes!.base, g.made!.answer.base);
     assert.equal(rows[d.id].pickCodes!.emblem, g.made!.answer.emblem);
   });
@@ -321,7 +319,7 @@ describe('streaks (per part, like the trivia game)', () => {
 
   it('keeps an emblem streak going while colours are wrong, and pays from the 3rd in a row', () => {
     const { g, players } = setup(['Ana', 'Ben']);
-    g.updateSettings({ easyRounds: 6, hardRounds: 0, guessSeconds: 0 });
+    g.updateSettings({ rounds: 6, guessSeconds: 0 });
     g.start();
     const ana = players[0].id;
     const rows = [];
@@ -345,7 +343,7 @@ describe('streaks (per part, like the trivia game)', () => {
 
   it('a missed part resets only that part', () => {
     const { g, players } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 3, guessSeconds: 0 });
+    g.updateSettings({ rounds: 3, guessSeconds: 0 });
     g.start();
     const ana = players[0].id;
     let row;
@@ -464,7 +462,7 @@ function playAll(g: PartyGame) {
 describe('gallery and coolest-flag vote', () => {
   const game = (names: string[], rounds = 1) => {
     const s = setup(names);
-    s.g.updateSettings({ easyRounds: rounds, hardRounds: 0, guessSeconds: 0, voteOwnFlag: false });
+    s.g.updateSettings({ rounds, guessSeconds: 0, voteOwnFlag: false });
     s.g.start();
     playAll(s.g);
     return s;
@@ -498,7 +496,7 @@ describe('gallery and coolest-flag vote', () => {
 
   it('shows the gallery at the end even with the vote switched off', () => {
     const s = setup(['Ana', 'Ben']);
-    s.g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0, bestFlagVote: false });
+    s.g.updateSettings({ rounds: 1, guessSeconds: 0, bestFlagVote: false });
     s.g.start();
     playAll(s.g);
     assert.equal(s.g.stage, 'end');
@@ -693,7 +691,7 @@ describe('hints (switched on by each player)', () => {
   /** A game with Ana guessing the first flag (Ben makes it). */
   const anaGuessing = (names = ['Ana', 'Ben']) => {
     const s = setup(names);
-    s.g.updateSettings({ easyRounds: 4, hardRounds: 0, guessSeconds: 0 });
+    s.g.updateSettings({ rounds: 4, guessSeconds: 0 });
     s.g.start();
     const ana = s.players[0].id;
     if (s.g.makerId === ana) {
@@ -797,7 +795,7 @@ describe('hints (switched on by each player)', () => {
 describe('voting for your own flag', () => {
   it('is allowed when the host switches it on, and counts', () => {
     const { g, players } = setup(['Ana', 'Ben']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0, voteOwnFlag: true });
+    g.updateSettings({ rounds: 1, guessSeconds: 0, voteOwnFlag: true });
     g.start();
     playAll(g);
     assert.equal(g.stage, 'vote');
@@ -971,7 +969,7 @@ describe('mirror, rotate and stretch emblems (host setting)', () => {
 describe('half points handicap (host)', () => {
   it('halves every point a marked player earns, and only theirs', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0, bestFlagVote: true });
+    g.updateSettings({ rounds: 1, guessSeconds: 0, bestFlagVote: true });
     g.start();
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
     g.setHalf(x.id, true);
@@ -991,7 +989,7 @@ describe('half points handicap (host)', () => {
 
   it('halves a marked maker and their vote points', () => {
     const { g, players } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.updateSettings({ rounds: 1, guessSeconds: 0 });
     g.start();
     const [ana, ben, cy] = players.map((p) => p.id);
     g.setHalf(ana, true);
@@ -1008,10 +1006,74 @@ describe('half points handicap (host)', () => {
   });
 });
 
+describe('hard options (per player)', () => {
+  it('shows look-alike names only to players who switched it on, and checks picks against their own list', () => {
+    const { g } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
+    g.start();
+    const [x, y] = g.players.filter((p) => p.id !== g.makerId);
+    g.setLookAlike(x.id, true, x.id);
+    assert.equal(g.viewFor(null).players.find((p) => p.id === x.id)!.lookAlike, true);
+    makeFirst(g);
+    const name = (c: string) => index.find((m) => m.code === c)!.name;
+    assert.deepEqual(g.viewFor(x.id).options, g.made!.options.hard.map(name));
+    assert.deepEqual(g.viewFor(y.id).options, g.made!.options.easy.map(name));
+    g.guess(x.id, picksFor(g, [], x.id));
+    g.guess(y.id, picksFor(g, [], y.id));
+    const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
+    assert.deepEqual(rows[x.id].correct, { base: true, colors: true, emblem: true });
+    assert.equal(rows[x.id].lookAlike, true);
+    assert.equal(rows[y.id].lookAlike, false);
+    assert.deepEqual(rows[x.id].pickCodes, g.made!.answer);
+  });
+
+  it('gives +1 per right part, adds up with extra hard, and a hint halves that part', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
+    g.start();
+    const x = g.players.find((p) => p.id !== g.makerId)!;
+    g.setLookAlike(x.id, true, null); // the host
+    g.setHard(x.id, true, x.id);
+    makeFirst(g);
+    g.setHint(x.id, 'colors', true);
+    g.guess(x.id, picksFor(g, ['emblem'], x.id));
+    const row = g.reveal!.rows.find((r) => r.id === x.id)!;
+    // base right: 2 + 1 + 1; colours right with a hint: half of that; emblem wrong: 0
+    assert.equal(row.points, G + XB + LB + (G + XB + LB) * HS);
+  });
+
+  it('counts a switch mid-flag from the next flag, and only for yourself', () => {
+    const { g, players } = setup(['Ana', 'Ben']);
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
+    g.start();
+    const x = g.players.find((p) => p.id !== g.makerId)!;
+    makeFirst(g);
+    g.setLookAlike(x.id, true, x.id);
+    assert.deepEqual(g.optionsFor(x.id), g.made!.options.easy, 'not for this flag');
+    assert.throws(() => g.setLookAlike(players[0].id, true, players[1].id), GameError);
+  });
+});
+
+describe('host: all hints on for a player', () => {
+  it('switches every hint on or off at once (shown at once while guessing)', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ guessSeconds: 0 });
+    g.start();
+    const x = g.players.find((p) => p.id !== g.makerId)!;
+    makeFirst(g);
+    g.setAllHints(x.id, true);
+    assert.deepEqual(g.viewFor(null).players.find((p) => p.id === x.id)!.hintsOn, { base: true, colors: true, emblem: true });
+    const h = g.viewFor(x.id).hints!;
+    assert.ok(h.base && h.colors && h.emblem);
+    g.setAllHints(x.id, false);
+    assert.deepEqual(x.hintsOn, { base: false, colors: false, emblem: false });
+  });
+});
+
 describe('extra hard mode', () => {
-  it('doubles the guessing points of a player who had it on when the flag went out', () => {
+  it('gives +1 per right part to a player who had it on when the flag went out', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 2, hardRounds: 0, guessSeconds: 0 });
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
     g.setHard(x.id, true, x.id); // a player for themselves
@@ -1021,7 +1083,7 @@ describe('extra hard mode', () => {
     clock.advance(10);
     g.guess(y.id, picksFor(g, ['base']));
     const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
-    assert.equal(rows[x.id].points, (3 * G + 3 * F) * 2);
+    assert.equal(rows[x.id].points, 3 * (G + XB) + 3 * F);
     assert.equal(rows[x.id].hard, true);
     assert.equal(rows[y.id].points, 2 * G);
     assert.equal(rows[y.id].hard, false);
@@ -1030,7 +1092,7 @@ describe('extra hard mode', () => {
 
   it('counts a switch made mid-flag from the next flag, with half points too', () => {
     const { g } = setup(['Ana', 'Ben']);
-    g.updateSettings({ easyRounds: 2, hardRounds: 0, guessSeconds: 0 });
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
     const x = g.players.find((p) => p.id !== g.makerId)!;
     makeFirst(g);
@@ -1101,7 +1163,7 @@ describe('Next on the reveal', () => {
 
   it('waits for 2 taps with 5 players, and says who makes next', () => {
     const { g, players } = setup(['Ana', 'Ben', 'Cy', 'Dee', 'Eve']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.updateSettings({ rounds: 1, guessSeconds: 0 });
     g.start();
     toReveal(g);
     const maker = g.makerId;
@@ -1124,7 +1186,7 @@ describe('Next on the reveal', () => {
 
   it('moves on when someone leaves and fewer taps are needed', () => {
     const { g, players } = setup(['Ana', 'Ben', 'Cy', 'Dee', 'Eve']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.updateSettings({ rounds: 1, guessSeconds: 0 });
     g.start();
     toReveal(g);
     g.next(players[0].id);
@@ -1135,7 +1197,7 @@ describe('Next on the reveal', () => {
 
   it('lets the host move on at once', () => {
     const { g } = setup(['Ana', 'Ben', 'Cy', 'Dee', 'Eve']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.updateSettings({ rounds: 1, guessSeconds: 0 });
     g.start();
     toReveal(g);
     g.next(null);
@@ -1144,7 +1206,7 @@ describe('Next on the reveal', () => {
 
   it('says when Next leads to a new round, the vote or the end', () => {
     const { g, players } = setup(['Ana', 'Ben']);
-    g.updateSettings({ easyRounds: 2, hardRounds: 0, guessSeconds: 0, bestFlagVote: true });
+    g.updateSettings({ rounds: 2, guessSeconds: 0, bestFlagVote: true });
     g.start();
     const seen: string[] = [];
     while (g.stage !== 'vote') {
@@ -1211,7 +1273,7 @@ describe('chat', () => {
 describe('flags made so far (while waiting)', () => {
   it("shows the others every flag made, with maker and parts, but not the maker's screen", () => {
     const { g, players } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ easyRounds: 1, hardRounds: 0, guessSeconds: 0 });
+    g.updateSettings({ rounds: 1, guessSeconds: 0 });
     g.start();
     assert.deepEqual(g.viewFor(players.find((p) => p.id !== g.makerId)!.id).gallery, []);
     const choice = makeFirst(g);

@@ -517,3 +517,6 @@ body.playing { overflow: hidden; }
 .hint-btn { flex: 1; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px; }
 .hint-btn.on { border-color: #ffe14d; color: #ffe14d; background: color-mix(in srgb, #ffe14d 14%, var(--bg)); font-weight: 700; }
 .hint-list li span:nth-child(2) { font-size: 14px; }
+
+/* hard options badge (next to the extra hard one) */
+.look-tag { background: color-mix(in srgb, #3fb8ff 25%, transparent); color: #9fdcff; }

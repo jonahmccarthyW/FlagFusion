@@ -106,9 +106,19 @@ export function halfBadge(p: { half?: boolean }): string {
   return p.half ? ' <span class="half-tag" title="Handicap: earns half points">½</span>' : '';
 }
 
-/** "×2" next to the name of a player in extra hard mode. */
+/** "⏱+1" next to the name of a player in extra hard mode. */
 export function hardBadge(p: { hard?: boolean }): string {
-  return p.hard ? ' <span class="hard-tag" title="Extra hard mode: the flag shows for a few seconds, guessing points count double">×2</span>' : '';
+  return p.hard ? ' <span class="hard-tag" title="Extra hard: the flag shows for a few seconds, +1 per right part">⏱+1</span>' : '';
+}
+
+/** "🎯+1" next to the name of a player with hard (look-alike) options. */
+export function lookAlikeBadge(p: { lookAlike?: boolean }): string {
+  return p.lookAlike ? ' <span class="hard-tag look-tag" title="Hard options: look-alike names to pick from, +1 per right part">🎯+1</span>' : '';
+}
+
+/** All the marks next to a player's name: ½ points, extra hard, hard options. */
+export function playerBadges(p: { half?: boolean; hard?: boolean; lookAlike?: boolean }): string {
+  return halfBadge(p) + hardBadge(p) + lookAlikeBadge(p);
 }
 
 /** Players sorted by score, with places (ties share a place). */
