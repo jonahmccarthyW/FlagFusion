@@ -293,7 +293,7 @@ export class PartyGame {
     if (by === id && EXTRA_HARD_LEVELS.some((l) => l.seconds === seconds)) p.hardSeconds = seconds as number;
     this.bump();
   }
-  /** Extra hard, while guessing: show the flag again. Their normal points for this flag are halved (bonus kept). */
+  /** Extra hard, while guessing: show the flag again. No extra hard bonus on this flag, and right parts are worth half. */
   peek(id: string) {
     if (this.stage !== 'guessing' || !this.made || !this.made.hard.has(id) || this.guesses.has(id)) throw new GameError('Nothing to show again.');
     this.made.peeked.add(id);
@@ -851,13 +851,14 @@ export class PartyGame {
       p.streaks = streaks;
       // Per part: right (plus the extra hard and hard options bonuses), first and streak points, all
       // halved for a part they had a hint for.
-      // Showing the flag again (extra hard) halves the normal points, not the bonus.
+      // Showing the flag again (extra hard): no extra hard bonus, and a right part is worth half
+      // (first and streak points stay as they are).
       const hardSecs = made.hard.get(p.id);
-      const bonus = (hardSecs !== undefined ? extraHardBonus(hardSecs) : 0) + (made.lookAlike.has(p.id) ? LOOK_ALIKE_BONUS : 0);
       const peeked = made.peeked.has(p.id);
+      const bonus = (hardSecs !== undefined && !peeked ? extraHardBonus(hardSecs) : 0) + (made.lookAlike.has(p.id) ? LOOK_ALIKE_BONUS : 0);
       const partPoints = (r: Role) => {
-        const normal = (correct[r] ? GUESS_POINT : 0) + (first.includes(r) ? FIRST_PART_POINT : 0) + (streakBonus.includes(r) ? STREAK_POINTS : 0);
-        return (normal * (peeked ? PEEK_SHARE : 1) + (correct[r] ? bonus : 0)) * (hinted.includes(r) ? HINT_SHARE : 1);
+        const right = correct[r] ? GUESS_POINT * (peeked ? PEEK_SHARE : 1) + bonus : 0;
+        return (right + (first.includes(r) ? FIRST_PART_POINT : 0) + (streakBonus.includes(r) ? STREAK_POINTS : 0)) * (hinted.includes(r) ? HINT_SHARE : 1);
       };
       const points = ROLES.reduce((sum, r) => sum + partPoints(r), 0);
       return {

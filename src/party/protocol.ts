@@ -38,7 +38,7 @@ export const HINT_SHARE = 0.5;
 // Extra hard mode and hard options: each player switches them for themselves while waiting, or the
 // host does, and they count from the next flag. Extra hard: the flag shows for a few seconds (each
 // player picks how many, EXTRA_HARD_LEVELS), then hides; the shorter, the bigger the bonus. They can
-// show it again (PEEK_SHARE of their normal points, bonus kept). Hard options: the multiple-choice
+// show it again: then no extra hard bonus, and a right part scores PEEK_SHARE (first and streak stay). Hard options: the multiple-choice
 // names are look-alikes of the answers instead of random. Bonuses are per right part and add up.
 export const EXTRA_HARD_LEVELS: { seconds: number; bonus: number }[] = [
   { seconds: 3, bonus: 1 },
@@ -140,7 +140,7 @@ export interface RevealRow {
   hinted: Role[]; // parts they had a hint for (those parts scored HINT_SHARE)
   hard: boolean; // guessed this flag in extra hard mode (bonus already in points)
   hardSeconds: number; // at this level
-  peeked: boolean; // showed the flag again (normal points halved, bonus kept)
+  peeked: boolean; // showed the flag again (no extra hard bonus, right parts worth half)
   lookAlike: boolean; // guessed this flag with hard (look-alike) options (bonus already in points)
 }
 
@@ -247,8 +247,8 @@ export type ClientMsg =
   | { t: 'hints-all'; id: string; on: boolean } // host: all of that player's hints on or off
   | { t: 'hint'; role: Role; on: boolean } // a player: their hint for that part on or off (on while guessing: shows at once)
   | { t: 'look-alike'; id: string; on: boolean } // host for anyone, a player for themselves: hard options from the next flag
-  | { t: 'hard'; id: string; on: boolean; seconds?: number } // seconds: a player's own level (EXTRA_HARD_LEVELS)
-  | { t: 'peek' } // extra hard, while guessing: show the flag again (normal points halved) // host for anyone, a player for themselves: extra hard mode from the next flag
+  | { t: 'hard'; id: string; on: boolean; seconds?: number } // host for anyone, a player for themselves: extra hard mode from the next flag; seconds: a player's own level (EXTRA_HARD_LEVELS)
+  | { t: 'peek' } // extra hard, while guessing: show the flag again (no extra hard bonus, right parts worth half)
   | { t: 'skip' }
   | { t: 'end' }
   | { t: 'again' }

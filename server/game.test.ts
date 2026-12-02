@@ -1125,7 +1125,7 @@ describe('extra hard mode', () => {
     assert.equal(row.points, 2 * (G + 2));
   });
 
-  it('shows the flag again on request: normal points halved, bonus kept', () => {
+  it('shows the flag again on request: no extra hard bonus, right parts worth half', () => {
     const { g } = setup(['Ana', 'Ben']);
     g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
@@ -1138,7 +1138,22 @@ describe('extra hard mode', () => {
     g.guess(x.id, picksFor(g));
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
     assert.equal(row.peeked, true);
-    assert.equal(row.points, 3 * (G * PK + 1.5));
+    assert.equal(row.points, 3 * G * PK);
+  });
+
+  it('keeps first points in full after showing the flag again (at most 1 + 1 + 1 + first + streak)', () => {
+    const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
+    g.start();
+    const [x, y] = g.players.filter((p) => p.id !== g.makerId);
+    g.setHard(x.id, true, x.id, 1);
+    makeFirst(g);
+    g.peek(x.id);
+    g.guess(x.id, picksFor(g)); // first in, all right
+    clock.advance(10);
+    g.guess(y.id, picksFor(g));
+    const row = g.reveal!.rows.find((r) => r.id === x.id)!;
+    assert.equal(row.points, 3 * G * PK + 3 * F);
   });
 
   it('only lets players switch it for themselves', () => {
