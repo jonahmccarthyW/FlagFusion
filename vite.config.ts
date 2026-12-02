@@ -8,6 +8,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         review: resolve(import.meta.dirname, 'review.html'),
+        flags: resolve(import.meta.dirname, 'flags.html'),
         host: resolve(import.meta.dirname, 'host.html'),
         party: resolve(import.meta.dirname, 'party.html'),
       },

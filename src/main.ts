@@ -69,6 +69,7 @@ function showMenu() {
       <p class="extras">
         <button class="link-btn play">Solo practice</button> <span class="muted">(older mode)</span>
         &middot; <a class="review-link" href="review.html">Review flag parts</a>
+        &middot; <a class="review-link" href="flags.html">View flags</a>
       </p>
       <p class="stats">${index.length} flags</p>
     </div>`);

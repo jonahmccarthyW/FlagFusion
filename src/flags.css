@@ -1,0 +1,19 @@
+:root { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #e8ebf1; background: #12151c; }
+body { margin: 0; }
+#flags { padding: 16px; }
+header h1 { margin: 0 0 10px; }
+.controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.controls input, .controls select { padding: 8px 10px; border-radius: 8px; border: 1px solid #2c3340; background: #1c212b; color: inherit; font: inherit; }
+.controls input { flex: 1 1 180px; max-width: 280px; }
+.controls a, .count { color: #8f98a8; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #1c212b; border: 1px solid #2c3340; border-radius: 10px; color: inherit; font: inherit; font-size: 14px; cursor: pointer; text-align: center; }
+.card[hidden] { display: none; }
+.card:hover { border-color: #f5b83d; }
+.card img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #232936; border-radius: 4px; }
+dialog.detail { background: #1c212b; color: inherit; border: 1px solid #2c3340; border-radius: 12px; width: min(700px, 92vw); padding: 16px; text-align: center; }
+dialog::backdrop { background: #000c; }
+dialog.detail img { width: 100%; height: auto; display: block; }
+dialog.detail h2 { margin: 12px 0 4px; }
+dialog.detail p { color: #8f98a8; margin: 0 0 12px; }
+dialog.detail .close { padding: 8px 18px; border-radius: 8px; border: 1px solid #2c3340; background: #232936; color: inherit; font: inherit; }

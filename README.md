@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints (usually http://localhost:5173). The parts review page is at `/review.html`.
+Open the address it prints (usually http://localhost:5173). The parts review page is at `/review.html`. All the flags, plain, are at `/flags.html` (View flags on the home screen).
 
 ## How it works
 
@@ -111,7 +111,7 @@ Then open a new PowerShell window so the `cloudflared` command is found.
 
 Every time you start `cloudflared` this way you get a new random address, so repeat steps 1 and 2.
 
-**What people online can do:** only join and play. Anything coming through the tunnel can reach only the phone page, its files and the flag pictures. The host screen, its buttons (start, skip, kick, end), build mode and the review page all answer "This page isn't available online", so always host from the computer running the game.
+**What people online can do:** only join and play. Anything coming through the tunnel can reach only the phone page, its files and the flag pictures. The host screen, its buttons (start, skip, kick, end), build mode, the review page and the View flags page all answer "This page isn't available online", so always host from the computer running the game.
 
 ## Host it on Render (always online)
 
