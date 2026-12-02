@@ -36,10 +36,19 @@ export const HINT_SHARE = 0.5;
  * maker gets VOTE_POINT per vote, and the winner WINNER_POINTS (split evenly if flags tie).
  */
 // Extra hard mode and hard options: each player switches them for themselves while waiting, or the
-// host does, and they count from the next flag. Extra hard: the flag shows for a few seconds (host
-// setting extraHardSeconds), then hides. Hard options: the multiple-choice names are look-alikes of
-// the answers instead of random. Each gives this much more per right part (they add up).
-export const EXTRA_HARD_BONUS = 1;
+// host does, and they count from the next flag. Extra hard: the flag shows for a few seconds (each
+// player picks how many, EXTRA_HARD_LEVELS), then hides; the shorter, the bigger the bonus. They can
+// show it again (PEEK_SHARE of their normal points, bonus kept). Hard options: the multiple-choice
+// names are look-alikes of the answers instead of random. Bonuses are per right part and add up.
+export const EXTRA_HARD_LEVELS: { seconds: number; bonus: number }[] = [
+  { seconds: 3, bonus: 1 },
+  { seconds: 2, bonus: 1.5 },
+  { seconds: 1, bonus: 2 },
+];
+export const EXTRA_HARD_DEFAULT_SECONDS = 3;
+export const PEEK_SHARE = 0.5;
+/** Extra hard bonus per right part for showing the flag this many seconds. */
+export const extraHardBonus = (seconds: number) => EXTRA_HARD_LEVELS.find((l) => l.seconds === seconds)?.bonus ?? EXTRA_HARD_LEVELS[0].bonus;
 export const LOOK_ALIKE_BONUS = 1;
 
 export const VOTE_POINT = 2;
@@ -64,7 +73,6 @@ export interface Settings {
   voteOwnFlag: boolean; // players may vote for their own flags too
   emblemsOnFlag: boolean; // makers can't move or resize an emblem off the edge of the flag
   emblemTransforms: boolean; // makers can mirror, rotate and stretch emblems
-  extraHardSeconds: number; // extra hard mode: how long the flag shows before it hides
   hideNames: boolean; // country names written on emblems (REPUBLICA DEL PARAGUAY, MAYOTTE...) are left out
   continentsOff: Continent[]; // flags from these continents are left out (anyone in the lobby can change it)
 }
@@ -84,7 +92,6 @@ export const DEFAULT_SETTINGS: Settings = {
   voteOwnFlag: true,
   emblemsOnFlag: false,
   emblemTransforms: false,
-  extraHardSeconds: 3,
   hideNames: false,
   continentsOff: [],
 };
@@ -110,7 +117,8 @@ export interface PlayerView {
   locked: boolean; // has locked in a guess this turn
   streaks: Record<Role, number>; // right in a row, per part
   half: boolean; // handicap from the host: earns half points
-  hard: boolean; // extra hard mode: flag shows for a few seconds (settings.extraHardSeconds), +EXTRA_HARD_BONUS per right part (from the next flag on)
+  hard: boolean; // extra hard mode: flag shows for hardSeconds, then a bonus per right part (from the next flag on)
+  hardSeconds: number; // their extra hard level (EXTRA_HARD_LEVELS)
   lookAlike: boolean; // hard options: look-alike multiple-choice names, +LOOK_ALIKE_BONUS per right part (from the next flag on)
   hintsOn: Record<Role, boolean>; // hints switched on (the host sees these for its Hints button)
 }
@@ -131,6 +139,8 @@ export interface RevealRow {
   streakBonus: Role[]; // parts whose streak earned extra points this turn
   hinted: Role[]; // parts they had a hint for (those parts scored HINT_SHARE)
   hard: boolean; // guessed this flag in extra hard mode (bonus already in points)
+  hardSeconds: number; // at this level
+  peeked: boolean; // showed the flag again (normal points halved, bonus kept)
   lookAlike: boolean; // guessed this flag with hard (look-alike) options (bonus already in points)
 }
 
@@ -210,7 +220,8 @@ export interface View {
   yourTyped?: Typed | null;
   millisLeft?: number | null; // make timer while making, guess timer while guessing
   hints?: Hints; // yours, while guessing
-  extraHard?: number; // you guess this flag in extra hard mode: it hides after this many seconds (and svg is left out once that's long past)
+  extraHard?: number; // you guess this flag in extra hard mode: it hides after this many seconds (and svg is left out once that's long past, unless you showed it again)
+  peeked?: boolean; // you showed the flag again (extra hard)
   yourHintsOn?: Record<Role, boolean>; // your hint switches (they stay on for every flag)
   reveal?: RevealView;
   millisUntilNext?: number;
@@ -236,7 +247,8 @@ export type ClientMsg =
   | { t: 'hints-all'; id: string; on: boolean } // host: all of that player's hints on or off
   | { t: 'hint'; role: Role; on: boolean } // a player: their hint for that part on or off (on while guessing: shows at once)
   | { t: 'look-alike'; id: string; on: boolean } // host for anyone, a player for themselves: hard options from the next flag
-  | { t: 'hard'; id: string; on: boolean } // host for anyone, a player for themselves: extra hard mode from the next flag
+  | { t: 'hard'; id: string; on: boolean; seconds?: number } // seconds: a player's own level (EXTRA_HARD_LEVELS)
+  | { t: 'peek' } // extra hard, while guessing: show the flag again (normal points halved) // host for anyone, a player for themselves: extra hard mode from the next flag
   | { t: 'skip' }
   | { t: 'end' }
   | { t: 'again' }

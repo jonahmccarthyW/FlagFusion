@@ -26,7 +26,7 @@ let screen = '';
 const allHints = (p: PlayerView) => Object.values(p.hintsOn ?? {}).every(Boolean);
 const PLAYER_BUTTONS: PlayerButton[] = [
   { label: '½ points', on: (p) => p.half, title: (p) => (p.half ? 'Back to full points' : 'Give half points from now on (handicap)'), click: (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) },
-  { label: 'Extra hard', on: (p) => p.hard, title: (p) => (p.hard ? 'Back to normal (from the next flag)' : 'Extra hard from the next flag: the flag shows for a few seconds, +1 per right part'), click: (p) => socket.send({ t: 'hard', id: p.id, on: !p.hard }) },
+  { label: 'Extra hard', on: (p) => p.hard, title: (p) => (p.hard ? 'Back to normal (from the next flag)' : `Extra hard from the next flag: the flag shows for ${p.hardSeconds} s (their choice), then a bonus per right part`), click: (p) => socket.send({ t: 'hard', id: p.id, on: !p.hard }) },
   { label: 'Hard options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'Look-alike names to pick from, from the next flag: +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
   { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : 'Switch all their hints on (half points for each part; they can change them)'), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
 ];
@@ -161,10 +161,6 @@ function lobbyHtml() {
             <option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option>
             <option value="60">60 s</option><option value="90">90 s</option><option value="120">2 min</option><option value="180">3 min</option>
           </select>
-        </div>
-        <div class="setting">
-          <div><b>Extra hard: flag shows for</b><small>Seconds before the flag hides for players in extra hard mode (+1 per right part). Decimals work: 2.5. From 0.5 to 30.</small></div>
-          <label class="secs-box"><input type="text" inputmode="decimal" class="seconds-input" data-setting="extraHardSeconds" size="4" aria-label="Seconds the flag shows in extra hard mode"> s</label>
         </div>
         <div class="setting">
           <div><b>Guess timer</b><small>Picks so far count when time runs out</small></div>

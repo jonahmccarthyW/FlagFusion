@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { composeParty, defaultPlacements, majorColors } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, EXTRA_HARD_BONUS as XB, LOOK_ALIKE_BONUS as LB, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
+import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, extraHardBonus, PEEK_SHARE as PK, LOOK_ALIKE_BONUS as LB, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
 import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, scrubIds } from './game';
 
@@ -1039,6 +1039,7 @@ describe('hard options (per player)', () => {
     g.guess(x.id, picksFor(g, ['emblem'], x.id));
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
     // base right: 2 + 1 + 1; colours right with a hint: half of that; emblem wrong: 0
+    const XB = extraHardBonus(3); // the default level
     assert.equal(row.points, G + XB + LB + (G + XB + LB) * HS);
   });
 
@@ -1083,7 +1084,7 @@ describe('extra hard mode', () => {
     clock.advance(10);
     g.guess(y.id, picksFor(g, ['base']));
     const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
-    assert.equal(rows[x.id].points, 3 * (G + XB) + 3 * F);
+    assert.equal(rows[x.id].points, 3 * (G + extraHardBonus(3)) + 3 * F, '3 s by default: +1 a part');
     assert.equal(rows[x.id].hard, true);
     assert.equal(rows[y.id].points, 2 * G);
     assert.equal(rows[y.id].hard, false);
@@ -1105,19 +1106,39 @@ describe('extra hard mode', () => {
     assert.equal(row.points, (3 * G) / 2);
   });
 
-  it('takes the seconds from the host, with tenths, within limits', () => {
-    const { g } = setup(['Ana']);
-    assert.equal(g.settings.extraHardSeconds, 3, 'default');
-    g.updateSettings({ extraHardSeconds: 2.5 });
-    assert.equal(g.settings.extraHardSeconds, 2.5);
-    g.updateSettings({ extraHardSeconds: 1.234 });
-    assert.equal(g.settings.extraHardSeconds, 1.2);
-    g.updateSettings({ extraHardSeconds: 0 });
-    assert.equal(g.settings.extraHardSeconds, 0.5);
-    g.updateSettings({ extraHardSeconds: 99 });
-    assert.equal(g.settings.extraHardSeconds, 30);
-    g.updateSettings({ extraHardSeconds: NaN });
-    assert.equal(g.settings.extraHardSeconds, 30, 'not a number: unchanged');
+  it('lets each player pick their level: 3 s +1, 2 s +1.5, 1 s +2', () => {
+    assert.deepEqual([3, 2, 1].map(extraHardBonus), [1, 1.5, 2]);
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
+    g.start();
+    const x = g.players.find((p) => p.id !== g.makerId)!;
+    assert.equal(x.hardSeconds, 3, 'default');
+    g.setHard(x.id, true, x.id, 1);
+    g.setHard(x.id, true, null, 2); // the host only switches it on or off
+    g.setHard(x.id, true, x.id, 2.5); // not a level: unchanged
+    assert.equal(x.hardSeconds, 1);
+    makeFirst(g);
+    assert.equal(g.viewFor(x.id).extraHard, 1);
+    g.guess(x.id, picksFor(g, ['emblem']));
+    const row = g.reveal!.rows.find((r) => r.id === x.id)!;
+    assert.equal(row.hardSeconds, 1);
+    assert.equal(row.points, 2 * (G + 2));
+  });
+
+  it('shows the flag again on request: normal points halved, bonus kept', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
+    g.start();
+    const x = g.players.find((p) => p.id !== g.makerId)!;
+    assert.throws(() => g.peek(x.id), GameError, 'not guessing');
+    g.setHard(x.id, true, x.id, 2);
+    makeFirst(g);
+    g.peek(x.id);
+    assert.equal(g.viewFor(x.id).peeked, true);
+    g.guess(x.id, picksFor(g));
+    const row = g.reveal!.rows.find((r) => r.id === x.id)!;
+    assert.equal(row.peeked, true);
+    assert.equal(row.points, 3 * (G * PK + 1.5));
   });
 
   it('only lets players switch it for themselves', () => {
@@ -1131,19 +1152,21 @@ describe('extra hard mode', () => {
 
   it('stops sending the flag to that player once its few seconds are long past, until they lock in', async () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
-    g.updateSettings({ guessSeconds: 0, extraHardSeconds: 5 });
+    g.updateSettings({ guessSeconds: 0 });
     g.start();
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
-    g.setHard(x.id, true, x.id);
+    g.setHard(x.id, true, x.id, 2);
     makeFirst(g);
-    assert.equal(g.viewFor(x.id).extraHard, 5, 'the host setting, in seconds');
+    assert.equal(g.viewFor(x.id).extraHard, 2, 'their level, in seconds');
     assert.ok(g.viewFor(x.id).svg, 'shown at first');
-    clock.advance(5 * 1000 + 1000);
+    clock.advance(2 * 1000 + 1000);
     assert.ok(g.viewFor(x.id).svg, 'a slow phone can still load it');
     clock.advance(60_000);
     assert.equal(g.viewFor(x.id).svg, undefined);
     assert.ok(g.viewFor(y.id).svg, 'others keep it');
     assert.ok(g.viewFor(null).svg, 'and the host');
+    g.peek(x.id);
+    assert.ok(g.viewFor(x.id).svg, 'shown again on request');
     g.guess(x.id, picksFor(g));
     assert.ok(g.viewFor(x.id).svg, 'back once locked in');
   });

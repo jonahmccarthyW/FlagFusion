@@ -505,9 +505,6 @@ body.playing { overflow: hidden; }
 .votes-left { margin: 6px 0 10px; font-size: 15px; }
 .votes-left b { color: var(--accent); }
 
-/* host: seconds typed in a box (extra hard) */
-.secs-box { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.seconds-input { width: 4.5em; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; text-align: right; }
 
 /* hint switches: one per part, on several screens (yellow when on) */
 .hint-switches { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
@@ -520,3 +517,9 @@ body.playing { overflow: hidden; }
 
 /* hard options badge (next to the extra hard one) */
 .look-tag { background: color-mix(in srgb, #3fb8ff 25%, transparent); color: #9fdcff; }
+
+/* extra hard: pick how long the flag shows (shorter = bigger bonus), and show it again */
+.hard-levels { display: flex; gap: 6px; margin-top: 8px; }
+.hard-levels button { flex: 1; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 14px; }
+.hard-levels button.on { border-color: #a970ff; color: #cfb2ff; background: color-mix(in srgb, #a970ff 18%, var(--bg)); font-weight: 700; }
+.peek-btn { margin-top: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 14px; }
