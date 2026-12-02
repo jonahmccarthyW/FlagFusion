@@ -530,3 +530,34 @@ body.playing { overflow: hidden; }
 .join .menu-link, .join-card .menu-link, .host-end .menu-link { display: inline-block; margin-bottom: 8px; }
 .phone-bar .menu-link { font-size: 18px; padding: 0 6px 0 0; }
 .host-bar .menu-link { font-size: 20px; margin-right: 6px; }
+
+/* How hard each player is playing (modeBadge in socket.ts): the harder, the wilder the chip. */
+.mode-tag {
+  display: inline-block; position: relative; margin-left: 4px; padding: 1px 7px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; line-height: 1.5; white-space: nowrap; vertical-align: 1px;
+}
+.mode-tag.easy { background: #1f4d22; color: #9ef08f; border: 1px solid #4caf50; }
+.mode-tag.chill { background: color-mix(in srgb, #4caf50 18%, transparent); color: #b8e8ae; border: 1px dashed #4caf5088; }
+.mode-tag.hard { background: linear-gradient(135deg, #ffb347, #ff6a00); color: #2a1300; box-shadow: 0 0 6px #ff7b0066; }
+.mode-tag.intense {
+  background: linear-gradient(135deg, #ff4d4d, #b0002a); color: #fff; text-shadow: 0 1px 0 #0006;
+  box-shadow: 0 0 10px #ff2b2bcc; animation: mode-pulse 1.2s ease-in-out infinite;
+}
+.mode-tag.legend {
+  background: linear-gradient(90deg, #ff00cc, #7a00ff, #00e5ff, #ffd500, #ff00cc); background-size: 300% 100%;
+  color: #fff; text-shadow: 0 0 4px #000, 0 1px 0 #000; border: 1px solid #fff8;
+  box-shadow: 0 0 12px #c04dff, 0 0 22px #00e5ff66; animation: mode-shift 2.5s linear infinite, mode-pulse 1s ease-in-out infinite;
+}
+@keyframes mode-pulse { 50% { transform: scale(1.08); filter: brightness(1.25); } }
+@keyframes mode-shift { to { background-position: 300% 0; } }
+
+/* half points: a cracked, faded chip */
+.half-tag.cracked {
+  position: relative; background: #3a3d44; color: #b9bcc4; border: 1px solid #6a6e78; text-decoration: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M11 0 8 5l4 2-5 4 3 2-2 3' fill='none' stroke='%23111' stroke-width='1.4'/%3E%3Cpath d='M8 5 3 6M12 7l5-1' fill='none' stroke='%23111' stroke-width='.8'/%3E%3C/svg%3E");
+  background-size: 100% 100%; filter: saturate(0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-tag.intense, .mode-tag.legend { animation: none; }
+}

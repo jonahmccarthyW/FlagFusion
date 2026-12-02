@@ -341,7 +341,7 @@ function howToPlay(v: View) {
     <h3>Want it harder?</h3>
     <p class="tip">Switch these on for yourself in the lobby or while you wait for the next flag. Each one gives you more for every part you get right, and you can use both.</p>
     <ul class="points">
-      ${s.typing ? '' : row('🎯', '<b>Hard options</b>: the names to pick from look like the right answers', `+${LOOK_ALIKE_BONUS} a part`)}
+      ${s.typing ? '' : row('🎯', '<b>Hard options</b>: the wrong choices look like the right flags', `+${LOOK_ALIKE_BONUS} a part`)}
       ${EXTRA_HARD_LEVELS.map((l) => row('⏱', `<b>Extra hard ${l.seconds} s</b>: the flag shows for ${l.seconds} second${l.seconds === 1 ? '' : 's'}, then hides`, `+${l.bonus} a part`)).join('')}
       ${row('👀', 'Extra hard: showed the flag again (no bonus)', `+${GUESS_POINT * PEEK_SHARE} a right part`)}
     </ul>
@@ -832,9 +832,9 @@ function hintSwitches() {
 /** Your challenge switches, Hard options and Extra hard, on the screens where you wait (never while you guess). */
 function hardToggle() {
   return `<label class="toggle hard-toggle look-toggle"><input type="checkbox" class="look-box"><span><b>🎯 Hard options +${LOOK_ALIKE_BONUS}</b>
-    <small>The names to pick from look like the right answers. +${LOOK_ALIKE_BONUS} for each part you get right. <span class="hard-when"></span></small></span></label>
+    <small>The wrong choices look like the right flags. +${LOOK_ALIKE_BONUS} for each right part. <span class="hard-when"></span></small></span></label>
   <div class="hard-toggle-wrap"><label class="toggle hard-toggle"><input type="checkbox" class="hard-box"><span><b>⏱ Extra hard</b>
-    <small>The flag shows for a few seconds, then hides. The shorter, the more you get for each part you get right. You can show it again, but then you lose the bonus and each right part is worth +1 instead of +2. <span class="hard-when"></span></small></span></label>
+    <small>The flag only shows for a few seconds. Shorter = more points. <span class="hard-when"></span></small></span></label>
     <div class="hard-levels">${EXTRA_HARD_LEVELS.map((l) => `<button class="hard-level" data-secs="${l.seconds}">${l.seconds} s · +${l.bonus}</button>`).join('')}</div></div>`;
 }
 

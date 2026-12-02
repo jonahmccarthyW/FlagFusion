@@ -27,7 +27,7 @@ const allHints = (p: PlayerView) => Object.values(p.hintsOn ?? {}).every(Boolean
 const PLAYER_BUTTONS: PlayerButton[] = [
   { label: '½ points', on: (p) => p.half, title: (p) => (p.half ? 'Back to full points' : 'Give half points from now on (handicap)'), click: (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) },
   { label: 'Extra hard', on: (p) => p.hard, title: (p) => (p.hard ? 'Back to normal (from the next flag)' : `Extra hard from the next flag: the flag shows for ${p.hardSeconds} s (their choice), then a bonus per right part`), click: (p) => socket.send({ t: 'hard', id: p.id, on: !p.hard }) },
-  { label: 'Hard options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'Look-alike names to pick from, from the next flag: +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
+  { label: 'Hard options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'From the next flag: the wrong choices look like the right flags, +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
   { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : 'Switch all their hints on (half points for each part; they can change them)'), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
 ];
 /** Flag art: nobody guesses, so only ½ points is left. */
