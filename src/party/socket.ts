@@ -104,7 +104,7 @@ export function fireBadges(streaks: Record<string, number> | undefined): string 
 
 /** "½" next to the name of a player with the host's half-points handicap: a cursed chip (dark purple, eerie glow). */
 export function halfBadge(p: { half?: boolean }): string {
-  return p.half ? ' <span class="half-tag cursed" title="Cursed: earns half points (the host\'s handicap)">👁 ½</span>' : '';
+  return p.half ? ' <span class="half-tag cursed" title="Cursed: earns half points (the host\'s handicap)">½</span>' : '';
 }
 
 type BadgePlayer = { half?: boolean; hard?: boolean; hardSeconds?: number; lookAlike?: boolean; hintsOn?: Record<string, boolean> };
@@ -112,7 +112,7 @@ type BadgePlayer = { half?: boolean; hard?: boolean; hardSeconds?: number; lookA
 /**
  * One chip next to a player's name showing how hard they're playing, and it looks the part: the bonus
  * per right part (extra hard + hard options) less half a point per hint switched on decides the look.
- *   legend  (1 s extra hard, +2 or more after hints): animated rainbow glow, ☠️
+ *   legend  (1 s extra hard + hard options, no hints): animated rainbow glow, ☠️
  *   intense (+1.5 to +2): red, pulsing
  *   hard    (+1): orange
  *   chill   (some hints, no bonus to speak of): soft green
@@ -124,8 +124,8 @@ export function modeBadge(p: BadgePlayer): string {
   const hints = Object.values(p.hintsOn ?? {}).filter(Boolean).length;
   if (!bonus && !hints) return '';
   const net = bonus - hints * 0.5;
-  // The rainbow is only for the 1 s flag (with no hints dragging it down).
-  const tier = p.hard && secs === 1 && net >= 2 ? 'legend' : net >= 1.5 ? 'intense' : net >= 1 ? 'hard' : hints >= 3 && !bonus ? 'easy' : 'chill';
+  // The rainbow is only for the 1 s flag with hard options (and no hints dragging it down).
+  const tier = p.hard && secs === 1 && p.lookAlike && net >= 3 ? 'legend' : net >= 1.5 ? 'intense' : net >= 1 ? 'hard' : hints >= 3 && !bonus ? 'easy' : 'chill';
   const bits = [
     tier === 'legend' ? '☠️' : '',
     p.lookAlike ? '🎯' : '',
