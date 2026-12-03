@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-lu" viewBox="0 0 640 480">
-  <path fill="#ed2939" d="M0 0h640v160H0z"/>
-  <path fill="#fff" d="M0 160h640v160H0z"/>
-  <path fill="#00a1de" d="M0 320h640v160H0z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 480"><svg width="800" height="480" viewBox="0 0 5 3" preserveAspectRatio="none"><path fill="#ef3340" d="M0,0H5V1H0Z" xmlns="http://www.w3.org/2000/svg"/><path fill="#fff" d="M0,1H5V2H0Z" xmlns="http://www.w3.org/2000/svg"/><path fill="#00a3e0" d="M0,2H5V3H0Z" xmlns="http://www.w3.org/2000/svg"/></svg></svg>

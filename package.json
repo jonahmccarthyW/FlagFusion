@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "extract": "tsx scripts/extract.ts",
+    "pictures": "tsx scripts/pictures.ts",
     "sheet": "tsx scripts/sheet.ts",
     "fusetest": "tsx scripts/fusetest.ts",
     "typecheck": "tsc --noEmit",

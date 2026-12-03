@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-ae" viewBox="0 0 640 480">
-  <path fill="#00732f" d="M0 0h640v160H0z"/>
-  <path fill="#fff" d="M0 160h640v160H0z"/>
-  <path fill="#000001" d="M0 320h640v160H0z"/>
-  <path fill="red" d="M0 0h220v480H0z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><svg width="960" height="480" viewBox="0 0 12 6" preserveAspectRatio="none"><rect width="12" height="6" fill="#00843d" id="wmae-green" xmlns="http://www.w3.org/2000/svg"/><rect width="12" height="4" y="2" fill="#fff" xmlns="http://www.w3.org/2000/svg"/><rect width="12" height="2" y="4" xmlns="http://www.w3.org/2000/svg"/><rect width="3" height="6" fill="#c8102e" id="wmae-red" xmlns="http://www.w3.org/2000/svg"/></svg></svg>

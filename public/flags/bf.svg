@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-bf" viewBox="0 0 640 480">
-  <g fill-rule="evenodd">
-    <path fill="#de0000" d="M640 479.6H.4V0H640z"/>
-    <path fill="#35a100" d="M639.6 480H0V240.2h639.6z"/>
-    <path fill="#fff300" d="M320 160 338 215.3 396.1 215.3 349.1 249.4 367 304.7 320 270.6 273 304.7 290.9 249.4 243.9 215.3 302 215.3z"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 900 600" preserveAspectRatio="none"><rect width="900" height="600" fill="#009e49" xmlns="http://www.w3.org/2000/svg"/><rect width="900" height="300" fill="#ef2b2d" xmlns="http://www.w3.org/2000/svg"/><g transform="translate(450,300)" fill="#fcd116" xmlns="http://www.w3.org/2000/svg">
+		<g id="wmbf-c">
+			<path id="wmbf-t" d="M 0,-100 V 0 H 50" transform="rotate(18 0,-100)"/>
+			<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbf-t" transform="scale(-1,1)"/>
+		</g>
+		<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbf-c" transform="rotate(72)"/>
+		<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbf-c" transform="rotate(144)"/>
+		<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbf-c" transform="rotate(216)"/>
+		<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbf-c" transform="rotate(288)"/>
+	</g></svg></svg>

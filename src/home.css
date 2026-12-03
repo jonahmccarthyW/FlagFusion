@@ -16,3 +16,7 @@ body.has-home .phone-bar { min-height: 56px; padding-left: 106px; }
 /* full-screen views have their own way out */
 body:has(.build-screen.presenting) a.home-btn, body:has(.play-layer) a.home-btn { display: none; }
 body.has-home:has(> a.home-btn[hidden]) { padding-top: 0; }
+
+/* Pictures of single flags are at their real shape (Switzerland square, Nepal a pennant...): each sits
+   centred in its fixed 4:3 box, whole and unstretched. */
+img[src*="flags/"] { object-fit: contain; }

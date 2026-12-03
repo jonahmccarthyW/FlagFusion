@@ -7,7 +7,7 @@
 // Output:
 //   public/data/index.json        summary of every flag (names, what fusions it supports)
 //   public/data/flags/<code>.json the parts of one flag
-//   public/flags/<code>.svg       the original flag (thumbnails)
+//   public/flags/<code>.svg       the original flag at its real shape (pictures of single flags)
 
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { Resvg } from '@resvg/resvg-js';
@@ -385,8 +385,8 @@ const WIKI = path.join(ROOT, 'sources/wikimedia');
  * The Wikimedia SVG of a flag, cleaned of editor data, ids prefixed (so they can't clash) and put on
  * the 640 x 480 canvas: scaled uniformly (fw x fh, top-left) or, with `stretch`, filling all of it.
  */
-function readWikimedia(code: string, stretch: boolean): { normalized: string; fw: number; fh: number } {
-  let wm = fs.readFileSync(path.join(WIKI, `${code}.svg`), 'utf8')
+function readWikimedia(code: string, stretch: boolean, file = path.join(WIKI, `${code}.svg`)): { normalized: string; fw: number; fh: number; inner: string; ns: string; presentation: string; vb: number[] } {
+  let wm = fs.readFileSync(file, 'utf8')
     // drop editor annotations (Inkscape/Sodipodi) and metadata: they draw nothing and confuse renderers
     .replace(/<(sodipodi|inkscape):[\w-]+[^>]*\/>/g, '')
     .replace(/<(sodipodi|inkscape):([\w-]+)[^>]*>[\s\S]*?<\/\1:\2>/g, '')
@@ -413,7 +413,33 @@ function readWikimedia(code: string, stretch: boolean): { normalized: string; fw
     .map((a) => ` ${a.name}="${a.value}"`)
     .join('');
   const normalized = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} viewBox="0 0 ${W} ${H}"><g transform="scale(${sx} ${sy}) translate(${-vb[0]} ${-vb[1]})"${presentation}>${inner}</g></svg>`;
-  return { normalized, fw, fh };
+  return { normalized, fw, fh, inner, ns, presentation, vb };
+}
+
+const TRUE_SHAPE = path.join(ROOT, 'sources/true-shape');
+/** sources/wikimedia files that aren't the flag the game shows (not used for its picture). */
+const NOT_TRUE_SHAPE = new Set(['cc']);
+
+/**
+ * The picture players see of a single flag (cards, solo, View flags, the reveal): its real shape,
+ * 480 high and as wide as its ratio, from the Wikimedia drawing (sources/true-shape, else
+ * sources/wikimedia). Flags with neither, and logos on a plain field, stay the 4:3 sourceSvg.
+ * Only the picture: the parts players fuse (public/data) always come from the 4:3 drawing.
+ */
+export function displaySvg(code: string, ov: Overrides[string] = {}): string {
+  const extra = EXTRA_BY_CODE.get(code);
+  if (extra?.logoOn) return sourceSvg(code, ov);
+  // (Commons' Cocos (Keeling) Islands file is the Australian flag now: that one stays 4:3)
+  const file = [path.join(TRUE_SHAPE, `${code}.svg`), ...(NOT_TRUE_SHAPE.has(code) ? [] : [path.join(WIKI, `${code}.svg`)])].find((f) => fs.existsSync(f));
+  if (!file) return sourceSvg(code, ov);
+  const { inner, ns, presentation, vb } = readWikimedia(code, false, file);
+  const k = H / vb[3];
+  const w = Math.round(vb[2] * k * 100) / 100;
+  // a nested <svg> with the file's own viewBox, so sizes like width="100%" still mean the file's own size
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} viewBox="0 0 ${w} ${H}"><svg width="${w}" height="${H}" viewBox="${vb.join(' ')}" preserveAspectRatio="none"${presentation}>${inner}</svg></svg>`;
+  // the colour fixes made for this Wikimedia drawing (whole-flag ones) apply here too
+  if (extra || ov.wikimediaFlag) for (const [from, to] of Object.entries(ov.recolor ?? {})) svg = svg.replace(new RegExp(from, 'gi'), to);
+  return svg;
 }
 
 /** A logo (a space agency's): centred on a plain 4:3 field, 70% of the flag's height at most. */
@@ -894,7 +920,7 @@ const reviveBuffers = (_k: string, v: unknown) =>
     ? Buffer.from((v as { data: number[] }).data)
     : v;
 
-function loadInputs() {
+export function loadInputs() {
   const countries: { code: string; name: string }[] = [
     ...JSON.parse(fs.readFileSync(COUNTRIES, 'utf8')),
     ...EXTRA_FLAGS.map((f) => ({ code: f.code, name: f.name })),
@@ -913,7 +939,7 @@ function worker(dir: string, codes: string[]) {
     try {
       const { data, meta, thumb, sigs } = extractFlag(code, ov?.name ?? names.get(code)!, ov);
       fs.writeFileSync(path.join(OUT_DATA, 'flags', `${code}.json`), JSON.stringify(data));
-      fs.writeFileSync(path.join(OUT_FLAGS, `${code}.svg`), sourceSvg(code, ov)); // with any colour fixes
+      fs.writeFileSync(path.join(OUT_FLAGS, `${code}.svg`), displaySvg(code, ov)); // the real shape (with any colour fixes)
       const g = data.groups.length;
       console.log(
         `${code.padEnd(7)} ${String(data.leaves.length).padStart(4)} pieces  ${g} emblem group${g === 1 ? ' ' : 's'}` +

@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-bg" viewBox="0 0 640 480">
-  <path fill="#fff" d="M0 0h640v160H0z"/>
-  <path fill="#00966e" d="M0 160h640v160H0z"/>
-  <path fill="#d62612" d="M0 320h640v160H0z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 480"><svg width="800" height="480" viewBox="0 0 5 3" preserveAspectRatio="none"><rect width="5" height="3" fill="#fff" xmlns="http://www.w3.org/2000/svg"/><rect width="5" height="2" y="1" fill="#00966E" xmlns="http://www.w3.org/2000/svg"/><rect width="5" height="1" y="2" fill="#D62612" xmlns="http://www.w3.org/2000/svg"/></svg></svg>

@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-gb-eng" viewBox="0 0 640 480">
-  <path fill="#fff" d="M0 0h640v480H0z"/>
-  <path fill="#ce1124" d="M281.6 0h76.8v480h-76.8z"/>
-  <path fill="#ce1124" d="M0 201.6h640v76.8H0z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 480"><svg width="800" height="480" viewBox="0 0 800 480" preserveAspectRatio="none"><path fill="#FFF" d="m0,0h800v480H0" xmlns="http://www.w3.org/2000/svg"/><path stroke="#C8102E" stroke-width="96" d="m0,240h800M400,0v480" xmlns="http://www.w3.org/2000/svg"/></svg></svg>

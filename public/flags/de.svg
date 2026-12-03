@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-de" viewBox="0 0 640 480">
-  <path fill="#fc0" d="M0 320h640v160H0z"/>
-  <path fill="#000001" d="M0 0h640v160H0z"/>
-  <path fill="red" d="M0 160h640v160H0z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 480"><svg width="800" height="480" viewBox="0 0 5 3" preserveAspectRatio="none"><desc xmlns="http://www.w3.org/2000/svg">Flag of Germany</desc><rect id="wmde-black_stripe" width="5" height="3" y="0" x="0" fill="#000" xmlns="http://www.w3.org/2000/svg"/><rect id="wmde-red_stripe" width="5" height="2" y="1" x="0" fill="#D00" xmlns="http://www.w3.org/2000/svg"/><rect id="wmde-gold_stripe" width="5" height="1" y="2" x="0" fill="#FFCE00" xmlns="http://www.w3.org/2000/svg"/></svg></svg>

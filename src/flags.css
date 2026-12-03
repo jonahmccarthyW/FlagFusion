@@ -13,7 +13,7 @@ header h1 { margin: 0 0 10px; }
 .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #232936; border-radius: 4px; }
 dialog.detail { background: #1c212b; color: inherit; border: 1px solid #2c3340; border-radius: 12px; width: min(700px, 92vw); padding: 16px; text-align: center; }
 dialog::backdrop { background: #000c; }
-dialog.detail img { width: 100%; height: auto; display: block; }
+dialog.detail img { width: 100%; height: auto; max-height: 60vh; object-fit: contain; display: block; }
 dialog.detail h2 { margin: 12px 0 4px; }
 dialog.detail p { color: #8f98a8; margin: 0 0 12px; }
 dialog.detail .close { padding: 8px 18px; border-radius: 8px; border: 1px solid #2c3340; background: #232936; color: inherit; font: inherit; }

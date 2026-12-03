@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" viewBox="0 0 640 480"><g transform="scale(0.7111111111111111 0.8) translate(0 0)"><g fill-rule="evenodd" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 900 600" preserveAspectRatio="none"><g fill-rule="evenodd" xmlns="http://www.w3.org/2000/svg">
 <rect y="-3.96e-13" width="900" height="600" fill="#01419c"/>
 <rect x="40" y="40" width="820" height="520" fill="#d5001d"/>
 <rect x="40" y="240" width="820" height="120" fill="#fff"/>
 <rect x="385.71" y="40" width="128.57" height="520" fill="#fff"/>
 <path d="m246.43 149.73 23.786-69.742h359.06l24.293 70.005-70.699-0.26256 23.203-44.71-135.67 0.59728 18.972 43.984-77.803 0.4016 22.384-44.856-138.81-0.12608 25.524 44.71h-74.251z" fill="#01419c" stroke-width="0"/>
-</g></g></svg>
+</g></svg></svg>

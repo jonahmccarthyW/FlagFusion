@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 480"><g transform="scale(0.7111111111111111 1.0666666666666667) translate(0 0)"><defs xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><svg width="960" height="480" viewBox="0 0 900 450" preserveAspectRatio="none"><defs xmlns="http://www.w3.org/2000/svg">
     <linearGradient xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusny-a" id="wmusny-i" x1="92.692" x2="92.692" y1="144.645" y2="172.902" gradientUnits="userSpaceOnUse"/>
     <linearGradient id="wmusny-a">
       <stop offset="0" stop-color="#4c98be"/>
@@ -626,4 +626,4 @@
       <circle cx="-12.273" cy="68.896" r=".513" fill="#fff" stroke="#332829" stroke-width=".265" paint-order="fill markers stroke" transform="scale(-1 1) rotate(1.197)"/>
       <circle cx="-13.117" cy="69.488" r=".444" fill="#fff" stroke="#332829" stroke-width=".265" paint-order="fill markers stroke" transform="scale(-1 1) rotate(1.197)"/>
     </g>
-  </g></g></svg>
+  </g></svg></svg>

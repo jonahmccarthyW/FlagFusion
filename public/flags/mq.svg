@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-mq" viewBox="0 0 640 480">
-  <path fill="#231f1e" d="M0 0h640v480H0z"/>
-  <path fill="#00a650" d="M0 0h640v240H0z"/>
-  <path fill="#ef1923" d="m0 0 320 240L0 480z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 900 600" preserveAspectRatio="none"><g xmlns="http://www.w3.org/2000/svg">
+  <rect fill="#231f1e" height="600" width="900" id="wmmq-noir"/>
+  <rect fill="#00a650" height="300" width="900" id="wmmq-vert"/>
+  <polygon id="wmmq-tri_rouge" fill="#ef1923" points="0,0 450,300 0,600"/>
+</g></svg></svg>

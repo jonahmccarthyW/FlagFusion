@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-gm" viewBox="0 0 640 480">
-  <defs>
-    <clipPath id="gm-a">
-      <path fill-opacity=".7" d="M0-48h640v480H0z"/>
-    </clipPath>
-  </defs>
-  <g fill-rule="evenodd" stroke-width="1pt" clip-path="url(#gm-a)" transform="translate(0 48)">
-    <path fill="red" d="M0-128h640V85.3H0z"/>
-    <path fill="#fff" d="M0 85.3h640V121H0z"/>
-    <path fill="#009" d="M0 120.9h640V263H0z"/>
-    <path fill="#fff" d="M0 263.1h640v35.6H0z"/>
-    <path fill="#090" d="M0 298.7h640V512H0z"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 27 18" preserveAspectRatio="none"><title xmlns="http://www.w3.org/2000/svg">Flag of the Gambia</title><path fill="#fff" d="m0 0h27v18H0z" xmlns="http://www.w3.org/2000/svg"/><path fill="#ce1126" d="m0 0h27v6H0z" xmlns="http://www.w3.org/2000/svg"/><path fill="#0c1c8c" d="m0 7h27v4H0z" xmlns="http://www.w3.org/2000/svg"/><path fill="#3a7728" d="m0 12h27v6H0z" xmlns="http://www.w3.org/2000/svg"/></svg></svg>

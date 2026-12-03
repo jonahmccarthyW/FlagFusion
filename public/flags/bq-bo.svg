@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 480"><g transform="scale(2.3703703703703702 2.6666666666666665) translate(0 0)" fill="#101820"><path d="M0 0H270V180H0z" fill="#fff" xmlns="http://www.w3.org/2000/svg"/><path d="M270 0V180H0z" fill="#003087" xmlns="http://www.w3.org/2000/svg"/><path d="M0 75V0H112.5z" fill="#ffd700" xmlns="http://www.w3.org/2000/svg"/><g transform="translate(75 77.5)" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 270 180" preserveAspectRatio="none" fill="#101820"><path d="M0 0H270V180H0z" fill="#fff" xmlns="http://www.w3.org/2000/svg"/><path d="M270 0V180H0z" fill="#003087" xmlns="http://www.w3.org/2000/svg"/><path d="M0 75V0H112.5z" fill="#ffd700" xmlns="http://www.w3.org/2000/svg"/><g transform="translate(75 77.5)" xmlns="http://www.w3.org/2000/svg">
 <path d="M0-45 25.980762 0 0 45-25.980762 0zM45 0 0 25.980762-45 0 0-25.980762z"/>
 <circle r="38.971143"/>
 <circle r="33.75" fill="#fff"/>
 <path d="m0 22.5-19.485572-33.75h38.971143zm0-45 19.485572 33.75h-38.971143z" fill="#d50032"/>
-</g></g></svg>
+</g></svg></svg>
