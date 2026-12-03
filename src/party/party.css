@@ -14,7 +14,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; min-height: 100vh; }
+body { margin: 0; min-height: 100vh; overflow-wrap: break-word; }
 body.offline::before {
   content: 'Reconnecting…'; position: fixed; top: 0; left: 0; right: 0; z-index: 50;
   background: var(--bad); color: #fff; text-align: center; padding: 6px; font-size: 14px;
@@ -56,7 +56,7 @@ h1 span { color: var(--accent); }
 /* One column (a phone): the join card scrolls away instead of covering the settings, and is smaller. */
 @media (max-width: 860px) {
   #host { padding: 16px 14px 40px; }
-  .host-lobby { grid-template-columns: 1fr; gap: 24px; }
+  .host-lobby { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .join-card { position: static; }
   .join-card h1 { font-size: 30px; }
   .join-card .qr { width: min(240px, 70vw); }
@@ -88,8 +88,8 @@ h1 span { color: var(--accent); }
 .start-hint { text-align: center; }
 
 .host-bar { display: flex; justify-content: space-between; align-items: center; font-size: 18px; color: var(--muted); margin-bottom: 30px; }
-.host-game-main { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; }
-@media (max-width: 860px) { .host-game-main { grid-template-columns: 1fr; } }
+.host-game-main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 40px; }
+@media (max-width: 860px) { .host-game-main { grid-template-columns: minmax(0, 1fr); } }
 .stage-line { font-size: 44px; margin: 40px 0 10px; }
 .stage-sub { font-size: 20px; }
 .host-actions { display: flex; gap: 10px; margin-top: 40px; }
@@ -161,7 +161,7 @@ h1 span { color: var(--accent); }
 .preview-tools button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
 .role-pick h3 { color: var(--text); margin-bottom: 8px; }
 .role-pick h3 small { color: var(--muted); font-weight: 400; margin-left: 6px; }
-.pair { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pair .flag-card { font-size: 12px; padding: 6px; }
 .flag-card .count { font-style: normal; font-size: 11px; color: var(--muted); }
 .flag-card:disabled { opacity: 0.3; filter: grayscale(0.7); }
@@ -180,14 +180,14 @@ h1 span { color: var(--accent); }
 .timer { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
 .timer.low { color: var(--bad); }
 .fused svg { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 6px; box-shadow: 0 8px 30px #0008; background: #fff; }
-.role-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.role-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .role-tabs button { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; min-height: 62px; }
 .role-tabs button small { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
-.role-tabs button .pick-name { display: block; font-weight: 700; font-size: 14px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.role-tabs button .pick-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 700; font-size: 14px; line-height: 1.2; margin-top: 2px; overflow: hidden; }
 .role-tabs button.active { border-color: var(--accent); }
 .role-tabs button.filled .pick-name { color: var(--accent); }
 .pick-hint { margin: 10px 0 8px; }
-.options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .option { position: relative; text-align: left; padding: 12px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); min-height: 52px; font-size: 15px; }
 .option.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
 .option .tag { position: absolute; top: 3px; right: 6px; font-size: 10px; text-transform: uppercase; color: var(--accent); font-weight: 700; }
@@ -202,7 +202,7 @@ h1 span { color: var(--accent); }
 .mini-flag { width: 22px; aspect-ratio: 4 / 3; border-radius: 2px; vertical-align: -3px; margin-right: 3px; }
 
 /* reveal */
-.answers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; align-items: start; }
+.answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; align-items: start; }
 .answer { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; display: grid; gap: 4px; align-content: start; }
 .answer small { text-transform: uppercase; font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
 .answer img { width: 100%; aspect-ratio: 4 / 3; border-radius: 3px; }
@@ -328,7 +328,7 @@ button.reaction-choice.pop { animation: reaction-pop 0.3s ease; }
 
 /* lobby: points list */
 .points { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 15px; }
-.points li { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+.points li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
 .points b { color: var(--accent); white-space: nowrap; }
 .points small { color: var(--muted); font-weight: 400; }
 .sub-toggle { padding-left: 34px; }
@@ -577,7 +577,7 @@ body.playing { overflow: hidden; }
 
 /* ------------------------------------------------------------ tidier wrapping */
 /* Lines break evenly instead of leaving one word alone, and words never break in the middle. */
-h1, h2, h3, p, button, .flag-card span, .answer b, .g-title, .setting > :first-child, .toggle span { text-wrap: balance; overflow-wrap: normal; word-break: normal; hyphens: none; }
+h1, h2, h3, p, button, .flag-card span, .answer b, .g-title, .setting > :first-child, .toggle span { text-wrap: balance; overflow-wrap: break-word; word-break: normal; hyphens: none; }
 .flag-card span, .answer b, .option { line-height: 1.2; }
 .pair .flag-card span { font-size: 12px; }
 /* Tags, badges, buttons in a row and the top bar stay on one line. */
@@ -594,3 +594,8 @@ h1, h2, h3, p, button, .flag-card span, .answer b, .g-title, .setting > :first-c
 .set-toggles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 16px; }
 .region-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
 .region-chips[hidden] { display: none; }
+
+/* Long flag names (South Georgia and the South Sandwich Islands, Mecklenburg-Vorpommern...):
+   boxes in a row may shrink below their text, which then wraps, so the page never gets wider than the phone. */
+.flag-card, .option, .answer, .role-tabs button, .g-card, .points li > * { min-width: 0; }
+.option, .flag-card span, .answer b, .your-wrong span, .pick-name { overflow-wrap: break-word; }
