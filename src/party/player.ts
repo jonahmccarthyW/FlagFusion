@@ -5,6 +5,7 @@
 // updates (scores, who's locked in, timer) are patched in place so taps aren't lost.
 
 import './party.css';
+import { addHomeButton } from '../home';
 import { loadFlag } from '../data';
 import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagArea, keepOnFlag, mergeEmblems, onFlag, type Placement, snapToCorner, withoutWriting } from '../fusion';
 import type { FlagData } from '../types';
@@ -24,7 +25,8 @@ const CORNER_SNAP = 20; // flag units: how close to a corner an emblem snaps int
 
 const root = document.getElementById('player')!;
 // Main menu links: during a game, ask first (join again with the same code and name to carry on).
-root.addEventListener('click', (e) => {
+addHomeButton();
+document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest?.('.menu-link');
   if (!a || !view || view.stage === 'lobby' || view.stage === 'end') return;
   if (!confirm(`Go to the main menu? You can come back: join room ${view.code} again with the same name.`)) e.preventDefault();
@@ -135,7 +137,6 @@ function showJoin(error = '') {
   chat.show(false);
   root.innerHTML = `
     <div class="join">
-      <a class="menu-link" href="./">← Main menu</a>
       <h1>Flag <span>Fusion</span> Party</h1>
       <form class="join-form">
         <label>Room code<input name="code" maxlength="5" autocomplete="off" autocapitalize="characters" value="${esc(code)}" required></label>
@@ -212,7 +213,7 @@ function render() {
 function topBar() {
   const bar = document.createElement('header');
   bar.className = 'phone-bar';
-  bar.innerHTML = `<a class="menu-link" href="./" title="Main menu">⌂</a><span class="who"></span><span class="round-info"></span><span class="my-score"></span>`;
+  bar.innerHTML = `<span class="who"></span><span class="round-info"></span><span class="my-score"></span>`;
   return bar;
 }
 

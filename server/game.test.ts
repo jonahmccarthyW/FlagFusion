@@ -1633,3 +1633,48 @@ describe('Flag art mode', () => {
     assert.equal(g.hand!.base.length, 3);
   });
 });
+
+describe('solo practice', () => {
+  const sets = [
+    { countries: true, territories: false, regions: false, orgs: false },
+    { countries: true, territories: true, regions: true, orgs: true },
+    { countries: false, territories: false, regions: true, orgs: false },
+  ];
+  const fine = (answer: FlagMeta, options: FlagMeta[]) => {
+    assert.equal(options.length, 4);
+    assert.equal(options.filter((o) => o.code === answer.code).length, 1, 'the answer is there once');
+    assert.equal(new Set(options.map((o) => o.name)).size, 4, 'four different names');
+    for (const o of options) if (o !== answer) assert.ok(!answer.twins.includes(o.code) && !o.twins.includes(answer.code), `${o.code} looks the same as ${answer.code}`);
+  };
+
+  it('normal flags: 4 choices, one right, no look-the-same flags', async () => {
+    const { Deck } = await import('../src/solo');
+    for (const s of sets) {
+      const deck = new Deck(index, s);
+      for (let i = 0; i < 200; i++) {
+        const r = deck.plain();
+        fine(r.answer, r.options);
+      }
+    }
+  });
+
+  it('fusion: 3 different flags that fit, 4 names per part, no wrong name that would also be right', async () => {
+    const { Deck } = await import('../src/solo');
+    for (const s of sets) {
+      const deck = new Deck(index, s, async (c) => loadFlag(c));
+      for (let i = 0; i < 40; i++) {
+        const r = await deck.fusion();
+        const { base, colors, emblem } = r.answer;
+        assert.equal(new Set([base.code, colors.code, emblem.code]).size, 3);
+        assert.equal(majorColors(colors.palette).length, base.fieldColors, 'colours fit the base');
+        assert.ok(emblem.emblem, 'the emblem flag has an emblem');
+        assert.ok(r.svg.startsWith('<svg'), 'a picture');
+        const answers = new Set([base.code, colors.code, emblem.code]);
+        for (const role of ['base', 'colors', 'emblem'] as const) {
+          fine(r.answer[role], r.options[role]);
+          for (const o of r.options[role]) if (o !== r.answer[role]) assert.ok(!answers.has(o.code), `${o.code} is another answer`);
+        }
+      }
+    }
+  });
+});

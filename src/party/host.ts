@@ -3,6 +3,7 @@
 // At the end: the best-flag vote (if it's on), then every flag made, with buttons to save them.
 
 import './party.css';
+import { addHomeButton } from '../home';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
@@ -48,6 +49,7 @@ const PLAYER_BUTTONS: PlayerButton[] = [
 const buttonsFor = (v: View) => (v.settings.mode === 'art' ? PLAYER_BUTTONS.slice(0, 1) : PLAYER_BUTTONS);
 
 // Main menu links: during a game, ask first (coming back to the host page carries on with this game).
+addHomeButton();
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest?.('.menu-link');
   if (!a || !view || view.stage === 'lobby' || view.stage === 'end') return;
@@ -153,7 +155,6 @@ function lobbyHtml() {
   return `
     <div class="host-lobby">
       <section class="join-card">
-        <a class="menu-link" href="./">← Main menu</a>
         <h1>Flag <span>Fusion</span> Party</h1>
         <p class="muted">Join on your phone (same Wi-Fi)</p>
         <div class="qr">${hosting!.qrSvg}</div>
@@ -219,7 +220,7 @@ function gameHtml() {
   return `
     <div class="host-game">
       <header class="host-bar">
-        <div><a class="menu-link" href="./" title="Main menu">⌂</a> <span class="round"></span> <span class="diff-tag"></span></div>
+        <div><span class="round"></span> <span class="diff-tag"></span></div>
         <div class="room-small">Room <b>${hosting!.code}</b></div>
       </header>
       <div class="host-game-main">
@@ -245,7 +246,7 @@ function voteHtml() {
   return `
     <div class="host-vote">
       <header class="host-bar">
-        <div><a class="menu-link" href="./" title="Main menu">⌂</a> ${v.vote?.tieBreak ? "It's a tie! Vote again for the coolest flag" : 'Vote for the coolest flag!'} <span class="muted">(on your phones)</span></div>
+        <div>${v.vote?.tieBreak ? "It's a tie! Vote again for the coolest flag" : 'Vote for the coolest flag!'} <span class="muted">(on your phones)</span></div>
         <div class="room-small">Room <b>${hosting!.code}</b></div>
       </header>
       ${voteRules(!!v.vote?.tieBreak)}
@@ -260,7 +261,6 @@ function endHtml() {
   const items = galleryOrder(v.gallery ?? []);
   return `
     <div class="host-end">
-      <a class="menu-link" href="./">← Main menu</a>
       <h1>Final scores</h1>
       <div class="winner"></div>
       <div class="score-chart big-chart"></div>

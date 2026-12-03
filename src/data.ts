@@ -2,7 +2,7 @@
 
 import type { FlagData, FlagMeta } from './types';
 
-const BASE = import.meta.env.BASE_URL;
+const BASE = import.meta.env?.BASE_URL ?? '/'; // (no env outside Vite, e.g. in tests)
 const cache = new Map<string, Promise<FlagData>>();
 let indexPromise: Promise<FlagMeta[]> | null = null;
 

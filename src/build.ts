@@ -21,7 +21,8 @@ interface Layer {
 const SNAP = 14; // flag units
 const MIN_W = 12;
 
-export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => void) {
+/** onLeave gets the clean-up to run when the page leaves build mode (the ⌂ Menu button). */
+export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup: () => void) => void) {
   const byCode = new Map(index.map((m) => [m.code, m]));
   const flags = new Map<string, FlagData>();
   const state = {
@@ -43,7 +44,6 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
   const screen = el(`
     <div class="build-screen">
       <header>
-        <button class="back">&larr; Menu</button>
         <h2>Build a fusion</h2>
         <div class="header-buttons">
           <button class="reset-flag" title="Back to the plain base flag: original colours, no added emblems">Reset flag</button>
@@ -103,10 +103,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('fullscreenchange', onFullscreenChange);
   };
-  screen.querySelector<HTMLButtonElement>('.back')!.onclick = () => {
-    cleanup();
-    onBack();
-  };
+  onLeave(cleanup);
   screen.querySelector<HTMLButtonElement>('.save')!.onclick = () => savePng();
   screen.querySelector<HTMLButtonElement>('.reset-flag')!.onclick = () => {
     if (!state.base) return;

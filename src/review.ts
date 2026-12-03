@@ -2,6 +2,7 @@
 // Fixes go in scripts/overrides.json, then `npm run extract`.
 
 import './review.css';
+import { addHomeButton } from './home';
 import { loadFlag, loadIndex } from './data';
 import { svgDoc } from './fusion';
 import type { FlagData, FlagMeta } from './types';
@@ -39,7 +40,6 @@ async function main() {
         <input class="search" placeholder="Search name or code">
         <label><input type="checkbox" class="warn-only"> Only flags with warnings</label>
         <span class="count"></span>
-        <a href="./">Back to game</a>
       </div>
     </header>
     <div class="grid"></div>
@@ -110,4 +110,5 @@ async function main() {
   }
 }
 
+addHomeButton();
 main();

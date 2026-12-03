@@ -1,6 +1,7 @@
 // View flags: every flag in the game, just as it looks, with its name. Search and filter by kind and continent.
 
 import './flags.css';
+import { addHomeButton } from './home';
 import { loadIndex, flagUrl } from './data';
 import { CONTINENT_NAME, CONTINENTS, continentOf } from './continents';
 import { type FlagSet, flagSet, REGION_GROUP_NAME, REGION_GROUPS, regionGroup } from './sets';
@@ -29,7 +30,6 @@ async function main() {
         <select class="group" hidden><option value="">All countries</option>${REGION_GROUPS.map((g) => `<option value="${g}">${REGION_GROUP_NAME[g]}</option>`).join('')}</select>
         <select class="continent"><option value="">All continents</option>${CONTINENTS.map((c) => `<option value="${c}">${CONTINENT_NAME[c]}</option>`).join('')}</select>
         <span class="count"></span>
-        <a href="./">Back to game</a>
       </div>
     </header>
     <div class="grid"></div>
@@ -90,4 +90,5 @@ async function main() {
   }
 }
 
+addHomeButton();
 main();

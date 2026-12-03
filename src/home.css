@@ -1,0 +1,18 @@
+/* The ⌂ Menu button: the same spot (top left corner) on every page. */
+a.home-btn {
+  position: fixed; top: 10px; left: 10px; z-index: 52;
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid #2c3340; background: #1c212b; color: #e8ebf1;
+  font: 600 14px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; text-decoration: none;
+  box-shadow: 0 2px 10px #0006;
+}
+a.home-btn:hover { border-color: #f5b83d; }
+a.home-btn[hidden] { display: none; }
+/* room for it above the page... */
+body.has-home { padding-top: 56px; }
+/* ...except on phone screens with the sticky top bar, where it sits inside the bar */
+body.has-home:has(.phone-bar) { padding-top: 0; }
+body.has-home .phone-bar { min-height: 56px; padding-left: 106px; }
+/* full-screen views have their own way out */
+body:has(.build-screen.presenting) a.home-btn, body:has(.play-layer) a.home-btn { display: none; }
+body.has-home:has(> a.home-btn[hidden]) { padding-top: 0; }
