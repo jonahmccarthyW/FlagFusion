@@ -750,19 +750,16 @@ describe('hints (switched on by each player)', () => {
     assert.equal(g.viewFor(ana).yourHintsOn!.base, false, 'off for the next flag');
   });
 
-  it('emblem hint: the flag shows the emblem on its own spot, at its own size, unturned', () => {
+  it("emblem hint: the emblem's own flag, tiny and blurry (the flag itself doesn't change)", () => {
     const { g, ana } = anaGuessing();
     makeFirst(g);
     const plain = g.viewFor(ana).svg!;
     g.setHint(ana, 'emblem', true);
     const v = g.viewFor(ana);
-    assert.equal(v.hints!.emblem, true);
-    assert.notEqual(v.svg, plain);
-    const em = loadFlag(g.made!.answer.emblem);
-    const b = em.groups[em.primary].b;
-    assert.match(v.svg!, new RegExp(`translate\\(${b[0]} ${b[1]}\\) scale\\(1\\) translate\\(${-b[0]} ${-b[1]}\\)`));
+    assert.equal(v.hints!.emblem, meta(g.made!.answer.emblem).thumb);
+    assert.equal(v.svg, plain);
     const other = g.players.find((p) => p.id !== ana)!.id;
-    assert.equal(g.viewFor(other).svg, plain, 'nobody else sees it');
+    assert.equal(g.viewFor(other).hints, undefined, 'nobody else sees it');
   });
 
   it('halves first and streak points on a hinted part too', () => {
@@ -1254,7 +1251,7 @@ describe('extra hard mode', () => {
     assert.ok(g.viewFor(x.id).svg, 'back once locked in');
   });
 
-  it('the emblem hint after the flash shows the flag again with the emblem moved, once', () => {
+  it('the emblem hint after the flash does not show the flag again', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
     g.updateSettings({ guessSeconds: 0 });
     g.start();
@@ -1262,18 +1259,12 @@ describe('extra hard mode', () => {
     g.setHard(x.id, true, x.id, 0);
     makeFirst(g);
     g.showFlag(x.id);
-    g.setHint(x.id, 'base', true); // during the 3, 2, 1: changes nothing about the flash
     clock.advance(60_000);
     assert.equal(g.viewFor(x.id).svg, undefined, 'flash long over');
     g.setHint(x.id, 'emblem', true);
     const v = g.viewFor(x.id);
     assert.ok(v.hints?.emblem);
-    assert.ok(v.svg, 'sent again for a new flash');
-    clock.advance(60_000);
-    assert.equal(g.viewFor(x.id).svg, undefined, 'and gone again after it');
-    g.setHint(x.id, 'emblem', false);
-    g.setHint(x.id, 'emblem', true);
-    assert.equal(g.viewFor(x.id).svg, undefined, 'only the first time');
+    assert.equal(v.svg, undefined);
   });
 
   it('the emblem hint during the countdown does not cut it short', () => {

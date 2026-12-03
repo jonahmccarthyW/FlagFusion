@@ -256,10 +256,6 @@ function patch() {
   });
   set('.hint-when', guessing ? 'tap one to see it now' : 'stays on until you tap it off');
   root.querySelectorAll<HTMLElement>('.mini-slot').forEach((slot) => (slot.innerHTML = miniHint(v.hints ?? {}, slot.dataset.role as Role)));
-  if (guessing && v.extraHard && v.hints?.emblem && !emblemHintSeen) {
-    emblemHintSeen = true;
-    hardReplay?.();
-  }
   const fused = root.querySelector<HTMLElement>('.fused');
   if (guessing && fused && v.svg && !fused.classList.contains('flag-gone') && fused.dataset.svg !== v.svg) {
     if (fused.dataset.svg !== undefined) fused.innerHTML = v.svg.replace(/ width="\d+" height="\d+"/, '');
@@ -817,9 +813,6 @@ function flagBox(svg: string) {
   return `<div class="fused">${svg.replace(/ width="\d+" height="\d+"/, '')}</div>`;
 }
 
-/** Extra hard: replays the flash (set by extraHardFlag), and whether the emblem hint was on already. */
-let hardReplay: (() => void) | null = null;
-let emblemHintSeen = false;
 
 /**
  * Extra hard mode: the flag isn't shown straight away. The player taps Show the flag, a 3, 2, 1 counts
@@ -828,8 +821,6 @@ let emblemHintSeen = false;
  */
 function extraHardFlag(box: HTMLElement, seconds: number, level: number) {
   const v = view!;
-  hardReplay = null;
-  emblemHintSeen = !!v.hints?.emblem;
   if (v.peeked) return; // already shown again: it stays
   const key = `ff-hard-${v.code}-${v.turn}-${me!.id}`;
   // A saved tap only counts if the server knows about it: turn numbers start again in a new game,
@@ -881,15 +872,6 @@ function extraHardFlag(box: HTMLElement, seconds: number, level: number) {
     clearInterval(tick);
     step();
     tick = window.setInterval(step, 50);
-  };
-  // The emblem hint switched on after the flash: show the flag again (no 3, 2, 1) with the emblem moved.
-  hardReplay = () => {
-    if (!pressed || !box.isConnected || Date.now() - pressed < (EXTRA_HARD_COUNTDOWN + seconds) * 1000) return; // not over yet
-    pressed = Date.now() - EXTRA_HARD_COUNTDOWN * 1000;
-    sessionStorage.setItem(key, String(pressed));
-    showing = false;
-    if (!note.isConnected) box.after(note);
-    run();
   };
   if (pressed) return run(); // reloaded mid-way
   if (v.flagShown) return hide(); // tapped earlier, from this phone before a reload that lost it

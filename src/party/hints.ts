@@ -1,15 +1,15 @@
-// Drawing the hints a guesser switches on, on their phone: the colours pie chart and the tiny blurry
-// base flag. (The emblem hint is the flag itself, with the emblem moved back to its own spot.)
+// Drawing the hints a guesser switches on, on their phone: the colours pie chart, and the tiny blurry
+// base flag and emblem flag.
 
 import type { Hints, Role } from './protocol';
 
-export const HINT_ICON: Record<Role, string> = { colors: '🥧', base: '🔲', emblem: '📍' };
+export const HINT_ICON: Record<Role, string> = { colors: '🥧', base: '🔲', emblem: '🛡️' };
 
 /** What each hint shows, in plain words (How to play, and the switches' tooltips). */
 export const HINT_WHAT: Record<Role, string> = {
   colors: "a pie chart of the colours flag's colours and how much of it each covers",
   base: 'the base flag, tiny and blurry',
-  emblem: 'the emblem moved back to where it sits on its own flag, at its own size and the right way round',
+  emblem: "the emblem's own flag, tiny and blurry",
 };
 
 /** A pie chart of colours (shares add up to 1). */
@@ -33,7 +33,7 @@ export function pieSvg(slices: { c: string; a: number }[]): string {
   return `<svg class="pie-chart" viewBox="0 0 120 120" aria-hidden="true">${out}</svg>`;
 }
 
-/** The base flag as a 16x12 block picture (from its base64 RGB thumbnail). */
+/** The base (or emblem) flag as a 16x12 block picture (from its base64 RGB thumbnail). */
 export function pixelFlagSvg(b64: string): string {
   const px = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   let rects = '';
@@ -53,6 +53,6 @@ const pieTitle = (slices: { c: string; a: number }[]) => slices.map((s) => `${Ma
 export function miniHint(h: Hints, r: Role): string {
   if (r === 'colors' && h.colors) return `<span class="mini-hint" title="Colours hint: ${pieTitle(h.colors)}">${pieSvg(h.colors)}</span>`;
   if (r === 'base' && h.base) return `<span class="mini-hint" title="Base hint: the base flag, blurry">${pixelFlagSvg(h.base)}</span>`;
-  if (r === 'emblem' && h.emblem) return `<span class="mini-hint pin" title="Emblem hint: the emblem is where it sits on its own flag, at its own size and angle">📍</span>`;
+  if (r === 'emblem' && h.emblem) return `<span class="mini-hint" title="Emblem hint: the emblem's own flag, blurry">${pixelFlagSvg(h.emblem)}</span>`;
   return '';
 }

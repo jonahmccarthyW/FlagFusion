@@ -69,7 +69,6 @@ interface Made {
   lookAlike: Set<string>; // guessers with hard (look-alike) options when it went out
   fewer: Set<string>; // guessers picking from 6 names (when it went out, or switched on before locking in)
   at: number; // when it went out
-  hintSvg: string; // the same flag with the emblem on its own flag's spot, size and angle (emblem hint)
 }
 
 /** A flag that was played (made and revealed), kept for the gallery at the end of the game. */
@@ -703,16 +702,13 @@ export class PartyGame {
       return;
     }
     const answer: Record<Role, string> = { base: choice.base, colors: choice.colors, emblem: emblems[0] };
-    // Emblem hint: the same flag with the emblem where it sits on its own flag, its own size, unturned.
-    const ownSpot = emblemGroups(emblem).map((gi): Placement => ({ x: emblem.groups[gi].b[0], y: emblem.groups[gi].b[1], s: 1 }));
-    const hintSvg = scrubIds(composeParty(base, colors, emblem, ownSpot));
     const accept = Object.fromEntries(ROLES.map((r) => [r, this.accepted(r, answer[r])])) as Record<Role, Set<string>>;
     const t = cleanTitle(title) || funnyTitle(names(ROLES.map((r) => answer[r])), this.rand);
     const hard = new Map(this.guessers().filter((p) => p.hard).map((p) => [p.id, { level: p.hardLevel, secs: this.settings.hardSeconds[p.hardLevel] }]));
     const lookAlike = new Set(this.guessers().filter((p) => p.lookAlike).map((p) => p.id));
     const fewer = new Set(this.settings.typing ? [] : this.guessers().filter((p) => p.fewer).map((p) => p.id));
     const options = this.settings.typing ? { easy: [], hard: [] } : { easy: this.options(answer, 'easy'), hard: this.options(answer, 'hard') };
-    this.made = { answer, svg, title: t, options, lookAlike, fewer, accept, hard, peeked: new Set(), shown: new Map(), at: this.now(), hintSvg };
+    this.made = { answer, svg, title: t, options, lookAlike, fewer, accept, hard, peeked: new Set(), shown: new Map(), at: this.now() };
     this.guesses.clear();
     this.turnHints.clear();
     for (const p of this.guessers()) {
@@ -846,12 +842,6 @@ export class PartyGame {
     p.hintsOn[r] = on;
     if (on && this.stage === 'guessing' && id !== this.makerId && !this.guesses.has(id)) {
       const used = this.turnHints.get(id) ?? new Set<Role>();
-      // Extra hard, flag already flashed: the emblem hint moves the emblem on a flag they can't see
-      // any more, so it flashes again (no 3, 2, 1) with the emblem moved.
-      const made = this.made;
-      const flashEnd = made?.hard.has(id) && made.shown.has(id) ? made.shown.get(id)! + (EXTRA_HARD_COUNTDOWN + made.hard.get(id)!.secs) * 1000 : Infinity;
-      if (r === 'emblem' && !used.has('emblem') && this.now() >= flashEnd && !made!.peeked.has(id))
-        made!.shown.set(id, this.now() - EXTRA_HARD_COUNTDOWN * 1000);
       used.add(r);
       this.turnHints.set(id, used);
     }
@@ -883,7 +873,7 @@ export class PartyGame {
         const total = major.reduce((sum, c) => sum + c.a, 0) || 1;
         hints.colors = major.map((c) => ({ c: c.c, a: Math.round((c.a / total) * 1000) / 1000 })).sort((a, b) => b.a - a.a);
       } else if (role === 'base') hints.base = meta('base').thumb;
-      else hints.emblem = true;
+      else hints.emblem = meta('emblem').thumb;
     }
     return hints;
   }
@@ -1327,7 +1317,6 @@ export class PartyGame {
       if (this.stage === 'guessing' && you && !isMaker && this.player(you)) {
         const h = this.hintsFor(you);
         if (Object.keys(h).length) v.hints = h;
-        if (h.emblem && v.svg) v.svg = this.made.hintSvg; // the emblem moved to its own spot, size and angle
       }
     }
     if (this.stage === 'making') v.millisLeft = this.makeDeadline !== null ? Math.max(0, this.makeDeadline - this.now()) : null;

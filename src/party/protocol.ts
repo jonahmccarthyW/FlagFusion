@@ -27,8 +27,8 @@ export const STREAK_POINTS = 1;
  * Hints, per part, whenever a player wants them: switched on in the lobby, while waiting, or while
  * guessing (then it shows at once). They stay on for every flag until switched off. A part you had a
  * hint for scores HINT_SHARE of its points (right, first and streak). Colours: a pie chart of the
- * colours flag's colours. Base: the base flag, tiny and blurry. Emblem: the emblem moved back to where
- * it sits on its own flag, at its own size and angle.
+ * colours flag's colours. Base: the base flag, tiny and blurry. Emblem: the emblem's own flag, tiny
+ * and blurry.
  */
 export const HINT_SHARE = 0.5;
 
@@ -126,7 +126,7 @@ export interface FlagRef {
 export interface Hints {
   colors?: { c: string; a: number }[]; // the colours flag's main colours and how much of it each covers (adds up to 1)
   base?: string; // the base flag as a 16x12 RGB picture, base64
-  emblem?: true; // the flag you see has the emblem on its own flag's spot, size and angle
+  emblem?: string; // the emblem's own flag as a 16x12 RGB picture, base64 (like base)
 }
 
 export interface PlayerView {
