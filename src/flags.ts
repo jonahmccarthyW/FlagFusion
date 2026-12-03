@@ -3,7 +3,7 @@
 import './flags.css';
 import { loadIndex, flagUrl } from './data';
 import { CONTINENT_NAME, CONTINENTS, continentOf } from './continents';
-import { type FlagSet, flagSet } from './sets';
+import { type FlagSet, flagSet, REGION_GROUP_NAME, REGION_GROUPS, regionGroup } from './sets';
 import type { FlagMeta } from './types';
 
 const root = document.getElementById('flags')!;
@@ -26,6 +26,7 @@ async function main() {
       <div class="controls">
         <input class="search" type="search" placeholder="Search name">
         <select class="kind"><option value="">All kinds</option>${KINDS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
+        <select class="group" hidden><option value="">All countries</option>${REGION_GROUPS.map((g) => `<option value="${g}">${REGION_GROUP_NAME[g]}</option>`).join('')}</select>
         <select class="continent"><option value="">All continents</option>${CONTINENTS.map((c) => `<option value="${c}">${CONTINENT_NAME[c]}</option>`).join('')}</select>
         <span class="count"></span>
         <a href="./">Back to game</a>
@@ -37,6 +38,7 @@ async function main() {
   const search = root.querySelector<HTMLInputElement>('.search')!;
   const kind = root.querySelector<HTMLSelectElement>('.kind')!;
   const continent = root.querySelector<HTMLSelectElement>('.continent')!;
+  const group = root.querySelector<HTMLSelectElement>('.group')!;
   const count = root.querySelector('.count')!;
   const dialog = root.querySelector<HTMLDialogElement>('.detail')!;
 
@@ -57,20 +59,26 @@ async function main() {
       const show =
         (!q || m.name.toLowerCase().includes(q)) &&
         (!kind.value || flagSet(m.code) === kind.value) &&
-        (!continent.value || continentOf(m.code) === continent.value);
+        (!continent.value || continentOf(m.code) === continent.value) &&
+        (kind.value !== 'region' || !group.value || regionGroup(m.code) === group.value);
       cards.get(m.code)!.hidden = !show;
       if (show) n++;
     }
     count.textContent = `${n} flags`;
   };
   search.oninput = filter;
-  kind.onchange = filter;
+  kind.onchange = () => {
+    group.hidden = kind.value !== 'region'; // the country pick only means something for regions
+    filter();
+  };
+  group.onchange = filter;
   continent.onchange = filter;
   filter();
 
   function open(m: FlagMeta) {
     const c = continentOf(m.code);
-    const k = KINDS.find(([s]) => s === flagSet(m.code))![1];
+    const g = regionGroup(m.code);
+    const k = KINDS.find(([s]) => s === flagSet(m.code))![1] + (g ? ` (${REGION_GROUP_NAME[g]})` : '');
     dialog.innerHTML = `
       <img src="${flagUrl(m.code)}" alt="">
       <h2>${esc(m.name)}</h2>

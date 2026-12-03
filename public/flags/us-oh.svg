@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 480"><g transform="scale(24.615384615384617 30) translate(0 0)"><defs xmlns="http://www.w3.org/2000/svg">
+<!--                 8*tan(arctan(16/8)/2)-1  v  -->
+<g id="wmusoh-s" fill="#fff" transform="translate(3.944272,0) scale(0.625)">
+<g id="wmusoh-f">
+<g id="wmusoh-t">
+<path id="wmusoh-o" d="M1,0H0V0.5z" transform="rotate(18,1,0)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-o" transform="scale(1,-1)"/>
+</g>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-t" transform="rotate(72)"/>
+</g>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-t" transform="rotate(-72)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-f" transform="rotate(144)"/>
+</g>
+<clipPath id="wmusoh-c">
+<path d="M0,16V0L26,3 20,8 26,13z"/>
+</clipPath>
+</defs><g fill="#fff" stroke="#bf0a30" clip-path="url(#wmusoh-c)" xmlns="http://www.w3.org/2000/svg">
+<path d="M26,3 0,0V16L26,13" stroke-width="4"/>
+<path d="M0,8H26" stroke-width="2"/>
+</g><path d="M0,0V16L16,8z" fill="#00205B" xmlns="http://www.w3.org/2000/svg"/><g transform="translate(4.944272,8)" xmlns="http://www.w3.org/2000/svg">
+<circle r="3" fill="#fff"/>
+<circle r="2" fill="#bf0a30"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s" x="4"/>
+<g id="wmusoh-s3">
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s"/>
+<!--                   +/- 2*arcsin(0.5/(ri+1))  v  -->
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s" x="2" transform="rotate(-9.650225)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s" x="2" transform="rotate(9.650225)"/>
+</g>
+<g id="wmusoh-s6">
+<!--                          arctan(16/8)  v  -->
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s" transform="rotate(63.434949)"/>
+<!--                       (above+below)/2  v  -->
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s" transform="rotate(92.576212)"/>
+<!--                     90+arctan(16/8)/2  v  -->
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s3" transform="rotate(121.717474)"/>
+<!--                         (above+180)/2  v  -->
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s" transform="rotate(150.858737)"/>
+</g>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s" transform="rotate(180)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmusoh-s6" transform="scale(1,-1)"/>
+</g></g></svg>

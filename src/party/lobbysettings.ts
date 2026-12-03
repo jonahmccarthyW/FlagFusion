@@ -1,6 +1,7 @@
 // Game settings in the lobby. The host screen shows them all; phones show the ones anyone can change
 // (PLAYER_SETTINGS in protocol.ts). Each control names its setting in data-setting.
 
+import { REGION_GROUP_NAME, REGION_GROUPS } from '../sets';
 import { type ClientMsg, EXTRA_HARD_BONUS, type Settings, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 
 // Controls marked guess-only are hidden in Flag art mode (nobody guesses), art-only ones in the normal game.
@@ -34,9 +35,10 @@ export const transformsToggle = () => `
 export const extraFlagToggles = () => `
   <div class="set-toggles">
   <label class="toggle"><input type="checkbox" data-setting="countries"><span><b>🌍 Countries</b><small>France, Japan, Brazil…</small></span></label>
-  <label class="toggle"><input type="checkbox" data-setting="territories"><span><b>🏝️ Territories</b><small>Greenland, Puerto Rico, Zanzibar…</small></span></label>
-  <label class="toggle"><input type="checkbox" data-setting="regions"><span><b>🏰 Regions</b><small>Scotland, Bavaria, Texas, Quebec…</small></span></label>
-  <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>🤝 Organisations</b><small>EU, UN, NATO, Olympics…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="territories"><span><b>🏝️ Territories</b><small>Greenland, Puerto Rico, Easter Island…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="regions"><span><b>🏰 Regions</b><small>Scotland, Bavaria, Texas, Quebec… Pick the countries below.</small></span></label>
+  <div class="region-chips"></div>
+  <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>🤝 Organisations</b><small>EU, UN, NATO, African Union…</small></span></label>
   <label class="toggle"><input type="checkbox" data-setting="war"><span><b>⚓ War flags</b><small>Navy ensigns, US Army, Marines…</small></span></label>
   <label class="toggle"><input type="checkbox" data-setting="space"><span><b>🚀 Space flags</b><small>NASA, ESA, Shuttles, Mars, Moon…</small></span></label>
   </div>`;
@@ -68,6 +70,20 @@ export function wireSettings(box: Element, view: () => View | null, send: (m: Cl
   box.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => {
     c.onchange = () => set({ [c.dataset.setting!]: c.checked } as Partial<Settings>);
   });
+  // Region groups (one chip per country): one handler on the box, so it survives the chips being redrawn.
+  box.querySelectorAll('.region-chips').forEach((chips) =>
+    chips.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('.region-chip');
+      const v = view();
+      if (!b || !v) return;
+      const g = b.dataset.g as (typeof REGION_GROUPS)[number];
+      const off = new Set(v.settings.regionGroupsOff);
+      if (off.has(g)) off.delete(g);
+      else off.add(g);
+      if (off.size === REGION_GROUPS.length) return; // keep at least one
+      set({ regionGroupsOff: REGION_GROUPS.filter((k) => off.has(k)) });
+    }),
+  );
   box.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((s) => {
     s.onchange = () => set({ [s.dataset.setting!]: Number(s.value) } as Partial<Settings>);
   });
@@ -101,6 +117,14 @@ export function refreshSettings(box: Element, v: View) {
   });
   box.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-setting]').forEach((c) => (c.checked = !!s[c.dataset.setting as keyof Settings]));
   box.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach((sel) => (sel.value = String(s[sel.dataset.setting as keyof Settings])));
+  box.querySelectorAll<HTMLElement>('.region-chips').forEach((chips) => {
+    chips.hidden = !s.regions;
+    chips.innerHTML = REGION_GROUPS.map((g) => {
+      const on = !s.regionGroupsOff.includes(g);
+      const n = v.regionGroupCounts?.[g];
+      return `<button class="cont-chip region-chip${on ? ' on' : ''}" data-g="${g}" aria-pressed="${on}">${on ? '✓ ' : ''}${REGION_GROUP_NAME[g]}${n !== undefined ? ` <small>${n}</small>` : ''}</button>`;
+    }).join('');
+  });
   const art = s.mode === 'art';
   refreshHardSeconds(box, v);
   box.querySelectorAll<HTMLElement>('.sub-toggle').forEach((t) => (t.hidden = !s.bestFlagVote && !art)); // Flag art always votes

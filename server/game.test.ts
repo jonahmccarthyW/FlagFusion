@@ -933,6 +933,31 @@ describe('continents', () => {
   });
 });
 
+describe('region groups', () => {
+  it('regions come in country groups that can each be switched off', async () => {
+    const { regionGroup } = await import('../src/sets');
+    const { g, players } = setup(['Ana', 'Ben']);
+    g.updateSettings({ regions: true });
+    const pool = () => g.pool().filter((m) => regionGroup(m.code));
+    assert.ok(pool().some((m) => regionGroup(m.code) === 'usa'));
+    assert.ok(pool().some((m) => regionGroup(m.code) === 'uk'));
+    g.updateSettings({ regionGroupsOff: ['usa', 'nowhere'] as never });
+    assert.deepEqual(g.settings.regionGroupsOff, ['usa'], 'unknown groups are dropped');
+    assert.ok(!pool().some((m) => regionGroup(m.code) === 'usa'));
+    assert.ok(pool().some((m) => regionGroup(m.code) === 'uk'));
+    const v = g.viewFor(players[0].id);
+    assert.ok(v.regionGroupCounts!.usa > 40, 'still shows what the US states would add');
+  });
+
+  it('keeps at least one group on, and every region has a group', async () => {
+    const { REGION_GROUPS, flagSet, regionGroup } = await import('../src/sets');
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ regionGroupsOff: [...REGION_GROUPS] });
+    assert.deepEqual(g.settings.regionGroupsOff, []);
+    for (const m of index) if (flagSet(m.code) === 'region') assert.ok(regionGroup(m.code), `${m.code} has no group`);
+  });
+});
+
 describe('mirror, rotate and stretch emblems (host setting)', () => {
   const play = (on: boolean, onFlagToo = false) => {
     const { g } = setup(['Ana', 'Ben']);

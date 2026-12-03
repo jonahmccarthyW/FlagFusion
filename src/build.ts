@@ -4,7 +4,7 @@
 import { flagUrl, loadFlag } from './data';
 import { el, esc } from './dom';
 import { colorMap as colorMapOf, defaultPlacements, emblemGroups, flagArea, H, keepOnFlag, majorColors, recolorer, shapeFrame, snapToCorner, W } from './fusion';
-import { flagSet, type SetChoice, setAllowed } from './sets';
+import { flagSet, REGION_GROUP_NAME, REGION_GROUPS, type RegionGroup, regionGroup, type SetChoice, setAllowed } from './sets';
 import type { Box, FlagData, FlagMeta } from './types';
 
 interface Layer {
@@ -510,6 +510,11 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
           : `<p class="muted">Click an emblem to add it at its original spot, or drag it onto the flag.</p>`;
     const counts = { country: 0, territory: 0, region: 0, org: 0, war: 0, space: 0 } as Record<string, number>;
     index.forEach((m) => (counts[flagSet(m.code)] = (counts[flagSet(m.code)] ?? 0) + 1));
+    const groupCounts: Record<string, number> = {};
+    index.forEach((m) => {
+      const g = regionGroup(m.code);
+      if (g) groupCounts[g] = (groupCounts[g] ?? 0) + 1;
+    });
     // Rebuilding the panel would jump the page (and the list) back to the top: keep both where they were.
     const pageY = window.scrollY;
     const listY = tabBody.querySelector<HTMLElement>('.flag-grid')?.scrollTop ?? 0;
@@ -523,12 +528,28 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onBack: () => voi
         <label><input type="checkbox" data-set="war"${sets.war ? ' checked' : ''}> War flags <small>${counts.war}</small></label>
         <label><input type="checkbox" data-set="space"${sets.space ? ' checked' : ''}> Space <small>${counts.space}</small></label>
       </div>
+      ${
+        sets.regions
+          ? `<div class="set-filter region-filter"><span class="muted">Regions:</span>${REGION_GROUPS.map(
+              (g) => `<label><input type="checkbox" data-group="${g}"${sets.regionGroupsOff?.includes(g) ? '' : ' checked'}> ${REGION_GROUP_NAME[g]} <small>${groupCounts[g] ?? 0}</small></label>`,
+            ).join('')}</div>`
+          : ''
+      }
       <input class="search" placeholder="Search flags" value="${esc(query)}"><div class="flag-grid"></div>`;
-    tabBody.querySelectorAll<HTMLInputElement>('.set-filter input').forEach((c) => {
+    tabBody.querySelectorAll<HTMLInputElement>('.region-filter input').forEach((c) => {
+      c.onchange = () => {
+        const g = c.dataset.group as RegionGroup;
+        sets.regionGroupsOff = REGION_GROUPS.filter((k) => (k === g ? !c.checked : sets.regionGroupsOff?.includes(k)));
+        localStorage.setItem(SETS_KEY, JSON.stringify(sets));
+        fillGrid();
+      };
+    });
+    tabBody.querySelectorAll<HTMLInputElement>('.set-filter input[data-set]').forEach((c) => {
       c.onchange = () => {
         sets[c.dataset.set as 'countries' | 'territories' | 'regions' | 'orgs' | 'war' | 'space'] = c.checked;
         localStorage.setItem(SETS_KEY, JSON.stringify(sets));
-        fillGrid();
+        if (c.dataset.set === 'regions') refreshTab(); // shows or hides the region group row
+        else fillGrid();
       };
     });
     tabBody.querySelector<HTMLButtonElement>('.clear-colors')?.addEventListener('click', () => setColors(null));

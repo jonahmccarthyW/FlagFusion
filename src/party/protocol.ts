@@ -1,6 +1,7 @@
 // Messages between the party server and the browsers (host laptop + phones).
 
 import type { Continent } from '../continents';
+import type { RegionGroup } from '../extraflags';
 import type { Placement } from '../fusion';
 
 export type Stage = 'lobby' | 'making' | 'guessing' | 'reveal' | 'vote' | 'end';
@@ -84,10 +85,11 @@ export interface Settings {
   emblemTransforms: boolean; // makers can mirror, rotate and stretch emblems
   hideNames: boolean; // country names written on emblems (REPUBLICA DEL PARAGUAY, MAYOTTE...) are left out
   continentsOff: Continent[]; // flags from these continents are left out (anyone in the lobby can change it)
+  regionGroupsOff: RegionGroup[]; // regions from these countries are left out while Regions is on (anyone in the lobby)
 }
 
 /** Settings anyone in the lobby can change, not only the host (continents too, with their own message). */
-export const PLAYER_SETTINGS = ['rounds', 'emblemTransforms', 'countries', 'territories', 'regions', 'orgs', 'war', 'space', 'bestFlagVote', 'voteOwnFlag'] as const satisfies readonly (keyof Settings)[];
+export const PLAYER_SETTINGS = ['rounds', 'emblemTransforms', 'countries', 'territories', 'regions', 'orgs', 'war', 'space', 'regionGroupsOff', 'bestFlagVote', 'voteOwnFlag'] as const satisfies readonly (keyof Settings)[];
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'guess',
@@ -108,6 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
   emblemTransforms: false,
   hideNames: false,
   continentsOff: [],
+  regionGroupsOff: [],
 };
 
 export interface FlagRef {
@@ -249,6 +252,7 @@ export interface View {
   next?: NextView; // reveal
   millisUntilAgain?: number; // end: Play again works after this (so a tap meant for the vote doesn't hit it)
   flagCount: number; // flags in play with these settings
+  regionGroupCounts?: Record<RegionGroup, number>; // lobby: flags each region group adds
   continentCounts?: Record<Continent, number>; // lobby: flags each continent adds (with the other settings)
   gallery?: GalleryItem[]; // vote and end; also while someone makes a flag (the flags made so far, for the others)
   vote?: VoteView; // vote

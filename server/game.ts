@@ -12,7 +12,7 @@ import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_BONUS, 
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { type Continent, CONTINENTS, continentOf } from '../src/continents';
-import { setAllowed } from '../src/sets';
+import { REGION_GROUPS, type RegionGroup, regionGroup, setAllowed } from '../src/sets';
 import type { FlagData, FlagMeta } from '../src/types';
 
 export const HAND_SIZE = 3; // flags the maker is dealt for each part
@@ -306,8 +306,10 @@ export class PartyGame {
       emblemTransforms: b(s.emblemTransforms, c.emblemTransforms),
       hideNames: b(s.hideNames, c.hideNames),
       continentsOff: Array.isArray(s.continentsOff) ? CONTINENTS.filter((k) => s.continentsOff!.includes(k)) : c.continentsOff,
+      regionGroupsOff: Array.isArray(s.regionGroupsOff) ? REGION_GROUPS.filter((k) => s.regionGroupsOff!.includes(k)) : c.regionGroupsOff,
     };
     if (next.continentsOff.length === CONTINENTS.length) next.continentsOff = c.continentsOff;
+    if (next.regionGroupsOff.length === REGION_GROUPS.length) next.regionGroupsOff = c.regionGroupsOff; // keep at least one group
     // at least one kind of flag stays on
     if (!FLAG_SETS.some((k) => next[k])) for (const k of FLAG_SETS) next[k] = c[k];
     this.settings = next;
@@ -547,7 +549,7 @@ export class PartyGame {
 
   /** Flags allowed by the chosen sets, one of each look-alike group. */
   pool(): FlagMeta[] {
-    const key = `${FLAG_SETS.map((k) => this.settings[k]).join()}${this.settings.continentsOff.join()}`;
+    const key = `${FLAG_SETS.map((k) => this.settings[k]).join()}${this.settings.continentsOff.join()}|${this.settings.regionGroupsOff.join()}`;
     if (this.poolCache?.key !== key)
       this.poolCache = { key, list: this.deps.index.filter((m) => setAllowed(m.code, this.settings) && isCanonical(m, this.byCode)) };
     return this.poolCache.list;
@@ -1258,6 +1260,14 @@ export class PartyGame {
         if (k && setAllowed(m.code, all) && isCanonical(m, this.byCode)) counts[k]++;
       }
       v.continentCounts = counts;
+      // How many flags each region group brings (the other settings as they are).
+      const allGroups = { ...this.settings, regions: true, regionGroupsOff: [] };
+      const groupCounts = Object.fromEntries(REGION_GROUPS.map((k) => [k, 0])) as Record<RegionGroup, number>;
+      for (const m of this.deps.index) {
+        const k = regionGroup(m.code);
+        if (k && setAllowed(m.code, allGroups) && isCanonical(m, this.byCode)) groupCounts[k]++;
+      }
+      v.regionGroupCounts = groupCounts;
     }
     const myHand = you ? this.hands.get(you) : undefined;
     if (this.stage === 'making' && myHand && (this.art ? !this.artDone.has(you!) : isMaker)) {

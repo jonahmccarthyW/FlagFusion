@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 480"><g transform="scale(7.2727272727272725 8.571428571428571) translate(0 0)" fill="#fff"><path d="M0 0H88V56H0z" fill="#c60b1e" xmlns="http://www.w3.org/2000/svg"/><g id="wmesmd-s" transform="translate(20 23)" fill="#fff" xmlns="http://www.w3.org/2000/svg">
+<g id="wmesmd-c">
+<path id="wmesmd-t" d="M0-7V0H3.5z" transform="rotate(18 0-7)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmesmd-t" transform="scale(-1 1)"/>
+</g>
+<g id="wmesmd-d">
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmesmd-c" transform="rotate(72)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmesmd-c" transform="rotate(216)"/>
+</g>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmesmd-d" transform="rotate(72)"/>
+</g><g id="wmesmd-s3" xmlns="http://www.w3.org/2000/svg">
+<use x="16" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmesmd-s"/>
+<use x="32" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmesmd-s"/>
+<use x="48" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmesmd-s"/>
+</g><use x="-8" y="11.336881" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmesmd-s3" xmlns="http://www.w3.org/2000/svg"/></g></svg>

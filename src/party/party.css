@@ -597,3 +597,5 @@ h1, h2, h3, p, button, .flag-card span, .answer b, .g-title, .setting > :first-c
 
 /* Flags in play: the six kinds side by side */
 .set-toggles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 16px; }
+.region-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+.region-chips[hidden] { display: none; }
