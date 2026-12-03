@@ -97,10 +97,7 @@ const ALIASES: Record<string, string[]> = {
   earth: ['planet earth', 'world'],
   // organisations, territories, regions
   afrunion: ['au', 'african union'],
-  olympics: ['olympic', 'olympic flag', 'olympic games'],
-  redcross: ['icrc'],
   oas: ['oas'],
-  who: ['who'],
   'cl-rapanui': ['rapa nui'],
   'bq-se': ['statia'],
 };

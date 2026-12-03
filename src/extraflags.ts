@@ -69,16 +69,11 @@ export const EXTRA_FLAGS: ExtraFlag[] = [
   // ---------------------------------------------------------------- organisations
   { code: 'nato', name: 'NATO', set: 'org', commons: 'Flag of NATO.svg', continent: null },
   { code: 'afrunion', name: 'African Union', set: 'org', commons: 'Flag of the African Union.svg', continent: 'africa' },
-  { code: 'olympics', name: 'Olympics', set: 'org', commons: 'Olympic flag.svg', continent: null },
-  { code: 'redcross', name: 'Red Cross', set: 'org', commons: 'Flag of the Red Cross.svg', continent: null },
-  { code: 'redcrescent', name: 'Red Crescent', set: 'org', commons: 'Flag of the Red Crescent.svg', continent: null },
-  { code: 'opec', name: 'OPEC', set: 'org', commons: 'Flag of OPEC.svg', continent: null },
   { code: 'mercosur', name: 'Mercosur', set: 'org', commons: 'Flag of Mercosur.svg', continent: 'southAmerica' },
   { code: 'unasur', name: 'UNASUR', set: 'org', commons: 'Flag of UNASUR.svg', continent: 'southAmerica' },
   { code: 'caricom', name: 'CARICOM', set: 'org', commons: 'Flag of CARICOM.svg', continent: 'northAmerica' },
   { code: 'oas', name: 'Organization of American States', set: 'org', commons: 'Flag of the Organization of American States.svg', continent: null },
   { code: 'nordic', name: 'Nordic Council', set: 'org', commons: 'Flag of the Nordic Council.svg', continent: 'europe' },
-  { code: 'who', name: 'World Health Organization', set: 'org', commons: 'Flag of WHO.svg', continent: null },
 
   // ---------------------------------------------------------------- territories
   { code: 'cl-rapanui', name: 'Easter Island', set: 'territory', commons: 'Flag of Rapa Nui, Chile.svg', continent: 'oceania' },
