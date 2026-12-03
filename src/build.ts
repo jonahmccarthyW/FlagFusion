@@ -20,6 +20,10 @@ interface Layer {
 
 const SNAP = 14; // flag units
 const MIN_W = 12;
+const HANDLE = 26; // flag units: the resize handle as drawn
+const HANDLE_TOUCH = 30; // ...and how close the pointer has to be to grab it
+const TOUCH_PAD = 10; // flag units around an emblem's box that still pick it
+const TAP_SLOP = 5; // flag units the pointer can wobble and still be a click
 
 /** onLeave gets the clean-up to run when the page leaves build mode (the ⌂ Menu button). */
 export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup: () => void) => void) {
@@ -57,7 +61,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
           <div class="canvas-wrap">
             <svg class="canvas" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"></svg>
           </div>
-          <p class="build-help">Drag emblems to move them. Drag the corner handle to resize. Delete key removes the selected one. Emblems snap to their original spot, the main emblem spot, the flag's corners and its middle lines when you get close.
+          <p class="build-help">Drag emblems to move them. Drag the corner handle or pinch with two fingers to resize. Where emblems overlap, click the selected one again to pick the one underneath. Delete key removes the selected one. Emblems snap to their original spot, the main emblem spot, the flag's corners and its middle lines when you get close.
             <label class="snap-toggle"><input type="checkbox" class="snap"> Snapping</label>
             <label class="snap-toggle" title="Country names written on emblems (REPÚBLICA DEL PARAGUAY, MAYOTTE...) are left out, like the party game's host setting"><input type="checkbox" class="hide-names"> Hide names on emblems</label></p>
           <div class="layers"></div>
@@ -248,8 +252,14 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
     ov.innerHTML =
       `<rect x="${l.x}" y="${l.y}" width="${w}" height="${h}" fill="none" stroke="#fff" stroke-width="5" pointer-events="none"/>` +
       `<rect x="${l.x}" y="${l.y}" width="${w}" height="${h}" fill="none" stroke="#f5b83d" stroke-width="2.5" stroke-dasharray="10 6" pointer-events="none"/>` +
-      `<rect data-handle="1" x="${l.x + w - 11}" y="${l.y + h - 11}" width="22" height="22" rx="4" fill="#f5b83d" stroke="#1a1405" stroke-width="2" style="cursor:nwse-resize"/>`;
+      `<rect x="${l.x + w - HANDLE / 2}" y="${l.y + h - HANDLE / 2}" width="${HANDLE}" height="${HANDLE}" rx="5" fill="#f5b83d" stroke="#1a1405" stroke-width="2" pointer-events="none"/>`;
   }
+
+  /** Where the selected emblem's resize handle is (its bottom-right corner). */
+  const handleOf = (l: Layer): [number, number] => [l.x + l.from[2] * l.s, l.y + l.from[3] * l.s];
+  /** The emblems whose outline box (plus some room for fingers) is under a point, top one first. */
+  const layersAt = (x: number, y: number) =>
+    state.layers.filter((l) => x >= l.x - TOUCH_PAD && x <= l.x + l.from[2] * l.s + TOUCH_PAD && y >= l.y - TOUCH_PAD && y <= l.y + l.from[3] * l.s + TOUCH_PAD).reverse();
 
   function updateLayerDom(l: Layer) {
     svg.querySelector(`[data-layer="${l.id}"]`)?.setAttribute('transform', transformOf(l));
@@ -372,31 +382,68 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
     return [p.x, p.y];
   };
 
-  let drag: { mode: 'move' | 'resize'; layer: Layer; start: [number, number]; x: number; y: number; s: number } | null = null;
+  // Emblems are picked by their outline box, so thin or tiny ones are easy to hit. The selected one
+  // stays picked while it's under the pointer (so it can be dragged out from under another); a click
+  // on it without dragging, where others overlap it, picks the next one down. Two fingers pinch the
+  // selected emblem to resize it.
+  let drag: { mode: 'move' | 'resize'; layer: Layer; start: [number, number]; x: number; y: number; s: number; moved: boolean; under: Layer[]; wasSel: boolean } | null = null;
+  const fingers = new Map<number, [number, number]>(); // pointers down (screen px)
+  let pinch: { d0: number; layer: Layer; x: number; y: number; s: number } | null = null;
+  let blankTap = false;
 
   svg.addEventListener('pointerdown', (e) => {
     if (presenting) return;
-    const target = e.target as Element;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    svg.setPointerCapture(e.pointerId);
     const sel = state.layers.find((l) => l.id === state.selected);
-    if (target.closest('[data-handle]') && sel) {
-      drag = { mode: 'resize', layer: sel, start: toSvg(e), x: sel.x, y: sel.y, s: sel.s };
+    if (fingers.size === 2) {
+      drag = null;
+      blankTap = false;
+      if (sel) {
+        const [a, b] = [...fingers.values()];
+        pinch = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, layer: sel, x: sel.x, y: sel.y, s: sel.s };
+      }
+      e.preventDefault();
+      return;
+    }
+    if (fingers.size > 2) return;
+    blankTap = false;
+    const [x, y] = toSvg(e);
+    const under = layersAt(x, y);
+    const wasSel = !!sel && under.includes(sel);
+    if (sel && Math.hypot(x - handleOf(sel)[0], y - handleOf(sel)[1]) <= HANDLE_TOUCH) {
+      drag = { mode: 'resize', layer: sel, start: [x, y], x: sel.x, y: sel.y, s: sel.s, moved: false, under, wasSel };
     } else {
-      const g = target.closest('[data-layer]');
-      if (!g) {
-        select(-1);
+      if (!under.length) {
+        blankTap = true; // deselect when it's let go (unless a second finger makes it a pinch)
         return;
       }
-      const l = state.layers.find((x) => x.id === Number(g.getAttribute('data-layer')))!;
-      select(l.id);
-      drag = { mode: 'move', layer: l, start: toSvg(e), x: l.x, y: l.y, s: l.s };
+      const l = wasSel ? sel! : under[0];
+      if (!wasSel) select(l.id);
+      drag = { mode: 'move', layer: l, start: [x, y], x: l.x, y: l.y, s: l.s, moved: false, under, wasSel };
     }
-    svg.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
 
   svg.addEventListener('pointermove', (e) => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch) {
+      if (fingers.size >= 2) {
+        // resize around its centre
+        const [a, b] = [...fingers.values()];
+        const p = pinch, l = p.layer;
+        const [cx, cy] = [p.x + (l.from[2] * p.s) / 2, p.y + (l.from[3] * p.s) / 2];
+        l.s = Math.max(MIN_W / l.from[2], p.s * (Math.hypot(a[0] - b[0], a[1] - b[1]) / p.d0));
+        l.x = cx - (l.from[2] * l.s) / 2;
+        l.y = cy - (l.from[3] * l.s) / 2;
+        updateLayerDom(l);
+      }
+      return;
+    }
     if (!drag) return;
     const [px, py] = toSvg(e);
+    if (!drag.moved && Math.hypot(px - drag.start[0], py - drag.start[1]) < TAP_SLOP) return; // still a click
+    drag.moved = true;
     const l = drag.layer;
     if (drag.mode === 'move') {
       l.x = drag.x + px - drag.start[0];
@@ -431,7 +478,18 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
     updateLayerDom(l);
   });
 
-  const endDrag = () => (drag = null);
+  const endDrag = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    if (pinch) {
+      if (!fingers.size) pinch = null; // lifting one of two fingers doesn't start a drag
+      return;
+    }
+    if (drag && !drag.moved && drag.mode === 'move' && drag.wasSel && drag.under.length > 1 && e.type === 'pointerup')
+      select(drag.under[(drag.under.indexOf(drag.layer) + 1) % drag.under.length].id);
+    if (blankTap && e.type === 'pointerup') select(-1);
+    blankTap = false;
+    drag = null;
+  };
   svg.addEventListener('pointerup', endDrag);
   svg.addEventListener('pointercancel', endDrag);
 

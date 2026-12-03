@@ -21,6 +21,10 @@ import { scoreBars } from './scorebars';
 import { esc, fireBadges, playerBadges, PartySocket, standings, toast } from './socket';
 import { cleanTitle, funnyTitle } from './titles';
 
+const HANDLE_R = 26; // flag units: the resize handle as drawn
+const HANDLE_TOUCH = 60; // ...and how close a finger has to be to grab it
+const TOUCH_PAD = 14; // flag units around an emblem's box that still pick it
+const TAP_SLOP = 6; // flag units a finger can wobble and still count as a tap
 const CORNER_SNAP = 20; // flag units: how close to a corner an emblem snaps into it (a bit more than build mode, for fingers)
 
 const root = document.getElementById('player')!;
@@ -502,7 +506,7 @@ function makeScreen(body: HTMLElement) {
   const sub: Record<Role, string> = { base: 'the pattern', colors: 'paints the base', emblem: art ? 'tap to add or take off, as many as you like' : 'goes on top' };
   body.innerHTML = `
     <div class="guess-head"><h2 class="turn-title">${art ? 'Make the coolest flag' : 'Your turn! Make a flag'}</h2><span class="timer" hidden></span></div>
-    <p class="muted small">${art ? 'Pick a base and colours, and any emblems you like.' : 'Pick one flag for each part.'} Drag an emblem to move it, drag its corner to resize.</p>
+    <p class="muted small">${art ? 'Pick a base and colours, and any emblems you like.' : 'Pick one flag for each part.'} Drag an emblem to move it. Resize with the corner handle or two fingers. Where emblems overlap, tap again to pick the one underneath.</p>
     <div class="preview"><div class="loading">Loading flags…</div></div>
     <div class="preview-tools"><span class="multi-hint muted small"></span><label class="snap-toggle" title="Emblems snap into the flag's corners when you drag them close"><input type="checkbox" class="snap"> Snapping</label><button class="reset-emblem">Reset emblems</button></div>
     <div class="turn-tools" hidden>
@@ -643,8 +647,34 @@ function makeScreen(body: HTMLElement) {
     const t = (s.r * Math.PI) / 180;
     const [hx, hy] = [s.w / 2, s.h / 2];
     const cx = s.x + hx + hx * Math.cos(t) - hy * Math.sin(t), cy = s.y + hy + hx * Math.sin(t) + hy * Math.cos(t);
-    out += `<circle data-handle="1" cx="${cx}" cy="${cy}" r="22" fill="#f5b83d" stroke="#1a1405" stroke-width="3"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${HANDLE_R}" fill="#f5b83d" stroke="#1a1405" stroke-width="3" pointer-events="none"/>`;
     h.innerHTML = out;
+    handleAt = [cx, cy];
+  };
+  let handleAt: [number, number] | null = null; // the resize handle's centre (flag units)
+
+  /** Whether a point (flag units) is inside emblem k's outline box, turned with it, with some room around it for fingers. */
+  const inBox = (k: number, x: number, y: number) => {
+    const { x: bx, y: by, w, h, r } = boxOf(k);
+    const t = (-r * Math.PI) / 180;
+    const [dx, dy] = [x - (bx + w / 2), y - (by + h / 2)];
+    const [ux, uy] = [dx * Math.cos(t) - dy * Math.sin(t), dx * Math.sin(t) + dy * Math.cos(t)];
+    return Math.abs(ux) <= w / 2 + TOUCH_PAD && Math.abs(uy) <= h / 2 + TOUCH_PAD;
+  };
+  /** The emblems under a point, top one first. */
+  const emblemsAt = (x: number, y: number) => places!.map((_, k) => k).filter((k) => inBox(k, x, y)).reverse();
+
+  /** Resize emblem k to `factor` times its size in `from`, keeping its centre where it is. */
+  const scaleEmblem = (k: number, factor: number, from: Placement) => {
+    const p = places![k];
+    const b = boxOf(k).from;
+    const a = from.a ?? 1;
+    const [cx, cy] = [from.x + (b[2] * from.s * a) / 2, from.y + (b[3] * from.s) / 2];
+    p.s = Math.max(20 / b[2], from.s * factor);
+    p.x = cx - (b[2] * p.s * a) / 2;
+    p.y = cy - (b[3] * p.s) / 2;
+    if (view!.settings.emblemsOnFlag) fitOnFlag(k, true);
+    moveEmblem(k);
   };
 
   const moveEmblem = (k: number) => {
@@ -653,35 +683,59 @@ function makeScreen(body: HTMLElement) {
     saveDraft();
   };
 
-  // Drag an emblem to move it, drag the corner of the selected one to resize.
-  let drag: { mode: 'move' | 'size'; k: number; sx: number; sy: number; p: Placement } | null = null;
+  // Drag an emblem to move it, drag the corner of the selected one to resize, or pinch with two fingers
+  // to resize the selected one. Emblems are picked by their outline box (thin or tiny ones are easy to
+  // hit). A tap (no drag) on the selected one where others overlap it picks the next one down.
+  let drag: { mode: 'move' | 'size'; k: number; sx: number; sy: number; p: Placement; moved: boolean; under: number[]; wasSel: boolean } | null = null;
+  const fingers = new Map<number, [number, number]>(); // pointers down (screen px)
+  let pinch: { d0: number; p: Placement; k: number } | null = null;
   const pt = (e: PointerEvent) => {
     const svg = preview.querySelector('svg')!;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
     return [p.x, p.y];
   };
   preview.addEventListener('pointerdown', (e) => {
-    if (!places) return;
-    const t = e.target as Element;
-    let mode: 'move' | 'size' | null = null;
-    if (t.closest('[data-handle]')) mode = 'size';
-    else {
-      const g = t.closest('[data-emblem]');
-      if (g) {
-        sel = Number(g.getAttribute('data-emblem'));
-        mode = 'move';
-      }
+    if (!places?.length) return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size === 2) {
+      // a second finger: pinch the selected emblem instead of dragging it
+      const [a, b] = [...fingers.values()];
+      drag = null;
+      pinch = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, p: { ...places[sel] }, k: sel };
+      preview.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      return;
     }
-    if (!mode) return;
+    if (fingers.size > 2) return;
     const [x, y] = pt(e);
-    drag = { mode, k: sel, sx: x, sy: y, p: { ...places[sel] } };
-    drawHandles();
-    preview.setPointerCapture(e.pointerId);
+    const under = emblemsAt(x, y);
+    const wasSel = under.includes(sel);
+    let mode: 'move' | 'size' | null = null;
+    if (handleAt && Math.hypot(x - handleAt[0], y - handleAt[1]) <= HANDLE_TOUCH) mode = 'size';
+    else if (under.length) {
+      if (!wasSel) sel = under[0]; // the selected one stays picked while it's under the finger (drag it out from under another)
+      mode = 'move';
+    }
+    preview.setPointerCapture(e.pointerId); // tracked even off the emblems, so a pinch can start anywhere on the flag
     e.preventDefault();
+    if (!mode) return;
+    drag = { mode, k: sel, sx: x, sy: y, p: { ...places[sel] }, moved: false, under, wasSel };
+    drawHandles();
   });
   preview.addEventListener('pointermove', (e) => {
-    if (!drag || !places) return;
+    if (!places) return;
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch) {
+      if (fingers.size >= 2) {
+        const [a, b] = [...fingers.values()];
+        scaleEmblem(pinch.k, Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d0, pinch.p);
+      }
+      return;
+    }
+    if (!drag) return;
     const [x, y] = pt(e);
+    if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) < TAP_SLOP) return; // still a tap
+    drag.moved = true;
     const p = places[drag.k];
     if (drag.mode === 'move') {
       p.x = drag.p.x + x - drag.sx;
@@ -713,7 +767,19 @@ function makeScreen(body: HTMLElement) {
     if (view!.settings.emblemsOnFlag) fitOnFlag(drag.k, drag.mode === 'size');
     moveEmblem(drag.k);
   });
-  const end = () => (drag = null);
+  const end = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    if (pinch) {
+      if (!fingers.size) pinch = null; // lifting one finger of two doesn't start a drag
+      return;
+    }
+    // a tap on the selected emblem where others overlap it: pick the next one down
+    if (drag && !drag.moved && drag.mode === 'move' && drag.wasSel && drag.under.length > 1 && e.type === 'pointerup') {
+      sel = drag.under[(drag.under.indexOf(sel) + 1) % drag.under.length];
+      drawHandles();
+    }
+    drag = null;
+  };
   preview.addEventListener('pointerup', end);
   preview.addEventListener('pointercancel', end);
 
