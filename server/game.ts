@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { composeParty, defaultPlacements, emblemGroups, mergeEmblems, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, LOOK_ALIKE_BONUS, PEEK_SHARE, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, LOOK_ALIKE_BONUS, PEEK_SHARE, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { type Continent, CONTINENTS, continentOf } from '../src/continents';
@@ -52,6 +52,7 @@ export interface Player {
   hard: boolean; // extra hard mode: the flag shows for a moment, then a bonus per right part (from the next flag on)
   hardLevel: number; // 0-2 (EXTRA_HARD_BONUS), their choice or the host's; its seconds are settings.hardSeconds
   lookAlike: boolean; // hard options: look-alike multiple-choice names, +1 per right part (from the next flag on)
+  fewer: boolean; // easier: 6 names to pick from, -0.25 per right part
 }
 
 /** A guesser's hints for the current flag. */
@@ -66,6 +67,7 @@ interface Made {
   peeked: Set<string>; // extra hard guessers who showed the flag again
   shown: Map<string, number>; // extra hard guessers who tapped Show the flag -> when
   lookAlike: Set<string>; // guessers with hard (look-alike) options when it went out
+  fewer: Set<string>; // guessers picking from 6 names (when it went out, or switched on before locking in)
   at: number; // when it went out
   hintSvg: string; // the same flag with the emblem on its own flag's spot, size and angle (emblem hint)
 }
@@ -219,7 +221,7 @@ export class PartyGame {
       throw new GameError('Someone already has that name.');
     }
     if (this.players.length >= 12) throw new GameError('This game is full (12 players).');
-    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), hintsOn: { base: false, colors: false, emblem: false }, half: false, hard: false, hardLevel: EXTRA_HARD_DEFAULT_LEVEL, lookAlike: false };
+    const p: Player = { id: this.makeId(), token: this.makeId() + this.makeId(), name: clean, score: 0, connected: true, joinedAt: this.now(), device: device ?? null, streaks: noStreaks(), hintsOn: { base: false, colors: false, emblem: false }, half: false, hard: false, hardLevel: EXTRA_HARD_DEFAULT_LEVEL, lookAlike: false, fewer: false };
     this.players.push(p);
     this.dealArtHand(p);
     this.bump();
@@ -336,10 +338,35 @@ export class PartyGame {
     this.bump();
   }
 
-  /** The multiple-choice names a guesser sees on this flag: look-alikes with hard options, else random. */
+  /**
+   * Easier (6 options) for a player. Switched on while they're guessing (not locked in yet), it counts on
+   * this flag at once: their list shrinks, so their picks so far are dropped (the phone sends them again).
+   * Switched off, it counts from the next flag.
+   */
+  setFewer(id: string, on: boolean, by: string | null) {
+    const p = this.player(id);
+    if (!p) throw new GameError("That player isn't in this game.");
+    if (by !== null && by !== id) throw new GameError('You can only switch 6 options for yourself.');
+    p.fewer = on;
+    const made = this.made;
+    if (on && made && this.stage === 'guessing' && !this.settings.typing && id !== this.makerId && !this.guesses.has(id) && !made.fewer.has(id)) {
+      made.fewer.add(id);
+      this.drafts.delete(id);
+    }
+    this.bump();
+  }
+
+  /**
+   * The multiple-choice names a guesser sees on this flag: look-alikes with hard options, else random;
+   * with 6 options, the 3 answers and the first 3 wrong names of that list (same order).
+   */
   optionsFor(id: string): string[] {
     const made = this.made!;
-    return made.lookAlike.has(id) ? made.options.hard : made.options.easy;
+    const all = made.lookAlike.has(id) ? made.options.hard : made.options.easy;
+    if (!made.fewer.has(id)) return all;
+    const answers = new Set(Object.values(made.answer));
+    let wrong = FEWER_OPTIONS - all.filter((c) => answers.has(c)).length;
+    return all.filter((c) => answers.has(c) || wrong-- > 0);
   }
 
   setHard(id: string, on: boolean, by: string | null, level?: unknown) {
@@ -683,8 +710,9 @@ export class PartyGame {
     const t = cleanTitle(title) || funnyTitle(names(ROLES.map((r) => answer[r])), this.rand);
     const hard = new Map(this.guessers().filter((p) => p.hard).map((p) => [p.id, { level: p.hardLevel, secs: this.settings.hardSeconds[p.hardLevel] }]));
     const lookAlike = new Set(this.guessers().filter((p) => p.lookAlike).map((p) => p.id));
+    const fewer = new Set(this.settings.typing ? [] : this.guessers().filter((p) => p.fewer).map((p) => p.id));
     const options = this.settings.typing ? { easy: [], hard: [] } : { easy: this.options(answer, 'easy'), hard: this.options(answer, 'hard') };
-    this.made = { answer, svg, title: t, options, lookAlike, accept, hard, peeked: new Set(), shown: new Map(), at: this.now(), hintSvg };
+    this.made = { answer, svg, title: t, options, lookAlike, fewer, accept, hard, peeked: new Set(), shown: new Map(), at: this.now(), hintSvg };
     this.guesses.clear();
     this.turnHints.clear();
     for (const p of this.guessers()) {
@@ -1000,7 +1028,7 @@ export class PartyGame {
       // (first and streak points stay as they are).
       const hardSecs = made.hard.get(p.id);
       const peeked = made.peeked.has(p.id);
-      const bonus = (hardSecs !== undefined && !peeked ? extraHardBonus(hardSecs.level) : 0) + (made.lookAlike.has(p.id) ? LOOK_ALIKE_BONUS : 0);
+      const bonus = (hardSecs !== undefined && !peeked ? extraHardBonus(hardSecs.level) : 0) + (made.lookAlike.has(p.id) ? LOOK_ALIKE_BONUS : 0) - (made.fewer.has(p.id) ? FEWER_PENALTY : 0);
       const partPoints = (r: Role) => {
         const right = correct[r] ? GUESS_POINT * (peeked ? PEEK_SHARE : 1) + bonus : 0;
         return (right + (first.includes(r) ? FIRST_PART_POINT : 0) + (streakBonus.includes(r) ? STREAK_POINTS : 0)) * (hinted.includes(r) ? HINT_SHARE : 1);
@@ -1014,6 +1042,7 @@ export class PartyGame {
         hardSeconds: hardSecs?.secs ?? this.settings.hardSeconds[p.hardLevel],
         peeked,
         lookAlike: made.lookAlike.has(p.id),
+        fewer: made.fewer.has(p.id),
         half: p.half,
       };
     });
@@ -1233,6 +1262,7 @@ export class PartyGame {
       hardLevel: p.hardLevel,
       hardSeconds: this.settings.hardSeconds[p.hardLevel],
       lookAlike: p.lookAlike,
+      fewer: p.fewer,
       hintsOn: { ...p.hintsOn },
       connected: p.connected,
       locked: this.guesses.has(p.id),

@@ -31,9 +31,11 @@ function showMenu() {
       <div class="main-choices">
         <a class="big choice" href="host.html">Host</a>
         <a class="big choice" href="party.html">Join</a>
-        <button class="big choice solo">Solo<small>Practise on your own</small></button>
       </div>
-      <button class="big build secondary">Build<small>Make your own flag</small></button>
+      <div class="side-choices">
+        <button class="big solo secondary">Solo<small>Practise on your own</small></button>
+        <button class="big build secondary">Build<small>Make your own flag</small></button>
+      </div>
       <p class="extras">
         <a class="review-link" href="review.html">Review flag parts</a>
         &middot; <a class="review-link" href="flags.html">View flags</a>

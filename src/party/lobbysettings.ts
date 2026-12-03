@@ -16,7 +16,7 @@ export const modeSetting = () => `
 
 export const roundSteppers = () => `
   <div class="setting">
-    <div><b>Rounds</b><small>Everyone makes one flag per round.<span class="guess-only"> Players pick hard options for themselves.</span></small></div>
+    <div><b>Rounds</b><small>Everyone makes one flag per round.<span class="guess-only"> Players pick harder multiple choice options for themselves.</span></small></div>
     <div class="stepper" data-setting="rounds"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
   </div>`;
 

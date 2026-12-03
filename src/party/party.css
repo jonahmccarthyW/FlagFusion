@@ -169,6 +169,7 @@ h1 span { color: var(--accent); }
 .match-hint { margin: -4px 0 8px; }
 .role-pick[data-role=base] .match-hint, .role-pick[data-role=emblem] .match-hint { display: none; }
 .preview-tools { align-items: center; gap: 10px; }
+.preview-tools .snap-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .multi-hint { flex: 1; color: var(--accent) !important; }
 .flag-card { display: grid; gap: 6px; padding: 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); text-align: center; font-size: 14px; }
 .flag-card img { width: 100%; aspect-ratio: 4 / 3; border-radius: 3px; }
@@ -517,6 +518,7 @@ body.playing { overflow: hidden; }
 
 /* hard options badge (next to the extra hard one) */
 .look-tag { background: color-mix(in srgb, #3fb8ff 25%, transparent); color: #9fdcff; }
+.fewer-tag { background: color-mix(in srgb, #7bc96f 18%, transparent); color: #b5e3ad; }
 
 /* extra hard: pick how long the flag shows (shorter = bigger bonus), and show it again */
 .hard-levels { display: flex; gap: 6px; margin-top: 8px; }

@@ -15,7 +15,7 @@ import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummar
 import { HINT_ICON, HINT_WHAT, miniHint } from './hints';
 import { shortName } from './names';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, extraHardBonus, FIRST_PART_POINT, PEEK_SHARE, LOOK_ALIKE_BONUS, GUESS_POINT, HINT_SHARE, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, FIRST_PART_POINT, PEEK_SHARE, LOOK_ALIKE_BONUS, GUESS_POINT, HINT_SHARE, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, fireBadges, playerBadges, PartySocket, standings, toast } from './socket';
@@ -53,6 +53,7 @@ root.addEventListener('change', (e) => {
   if (box.classList?.contains('hard-box') && me) socket.send({ t: 'hard', id: me.id, on: box.checked });
 
   if (box.classList?.contains('look-box') && me) socket.send({ t: 'look-alike', id: me.id, on: box.checked });
+  if (box.classList?.contains('fewer-box') && me) socket.send({ t: 'fewer', id: me.id, on: box.checked });
 });
 const params = new URLSearchParams(location.search);
 let code = (params.get('room') ?? '').toUpperCase();
@@ -225,7 +226,11 @@ function patch() {
   set('.who', esc(mine?.name ?? ''));
   root.querySelectorAll<HTMLInputElement>('.hard-box').forEach((b) => (b.checked = !!mine?.hard));
   root.querySelectorAll<HTMLInputElement>('.look-box').forEach((b) => (b.checked = !!mine?.lookAlike));
-  root.querySelectorAll<HTMLElement>('.look-toggle').forEach((t) => (t.hidden = v.settings.typing)); // typing mode has no names to pick from
+  root.querySelectorAll<HTMLInputElement>('.fewer-box').forEach((b) => (b.checked = !!mine?.fewer));
+  root.querySelectorAll<HTMLElement>('.look-toggle, .fewer-toggle').forEach((t) => (t.hidden = v.settings.typing)); // typing mode has no names to pick from
+  // 6 options switched on mid-flag: the names to pick from shrink at once
+  if (v.stage === 'guessing' && choice?.area.isConnected && v.options && v.options.length !== choice.options.length) choiceGuess(choice.area, v.options, v.hints ?? {});
+  set('.fewer-when', v.stage === 'guessing' && !mine?.fewer && v.options?.length === FEWER_OPTIONS ? 'Back to 8 from the next flag.' : '');
   // switched while a flag is being guessed: it counts from the next one
   set('.hard-when', v.stage === 'guessing' ? 'Counts from the next flag.' : '');
   root.querySelectorAll<HTMLButtonElement>('.hard-level').forEach((b) => {
@@ -351,10 +356,13 @@ function howToPlay(v: View) {
     <h3>Want it harder?</h3>
     <p class="tip">Switch these on for yourself in the lobby or while you wait for the next flag. Each one gives you more for every part you get right, and you can use both.</p>
     <ul class="points">
-      ${s.typing ? '' : row('🎯', '<b>Hard options</b>: the wrong choices look like the right flags', `+${LOOK_ALIKE_BONUS} a part`)}
+      ${s.typing ? '' : row('🎯', '<b>Harder multiple choice options</b>: the wrong choices look like the right flags', `+${LOOK_ALIKE_BONUS} a part`)}
       ${EXTRA_HARD_BONUS.map((b, i) => row('⏱', `<b>Extra hard ${s.hardSeconds[i]} s</b>: tap Show the flag, 3, 2, 1, then it shows for ${s.hardSeconds[i]} second${s.hardSeconds[i] === 1 ? '' : 's'}`, `+${b} a part`)).join('')}
       ${row('👀', 'Extra hard: showed the flag again (no bonus)', `+${GUESS_POINT * PEEK_SHARE} a right part`)}
     </ul>
+    ${s.typing ? '' : `<h3>Want it easier?</h3>
+    <p class="tip">Switch on <b>${FEWER_OPTIONS} options</b> for yourself any time, even while you're guessing: you pick from ${FEWER_OPTIONS} countries instead of 8. Your tag looks plainer while it's on.</p>
+    <ul class="points">${row('🌱', `<b>${FEWER_OPTIONS} options</b>: fewer countries to pick from`, `−${FEWER_PENALTY} a right part`)}</ul>`}
     <h3>Hints</h3>
     <p class="tip">Stuck on a part? Tap its hint button. You can do it any time, even while you're guessing.</p>
     <p class="tip"><b>The cost:</b> using a hint halves the points for that part. Get the colours right with the colours hint on and you get +${GUESS_POINT * HINT_SHARE} instead of +${GUESS_POINT}. The other parts aren't affected.</p>
@@ -500,7 +508,7 @@ function makeScreen(body: HTMLElement) {
     <div class="guess-head"><h2 class="turn-title">${art ? 'Make the coolest flag' : 'Your turn! Make a flag'}</h2><span class="timer" hidden></span></div>
     <p class="muted small">${art ? 'Pick a base and colours, and any emblems you like.' : 'Pick one flag for each part.'} Drag an emblem to move it, drag its corner to resize.</p>
     <div class="preview"><div class="loading">Loading flags…</div></div>
-    <div class="preview-tools"><span class="multi-hint muted small"></span><button class="reset-emblem">Reset emblems</button></div>
+    <div class="preview-tools"><span class="multi-hint muted small"></span><label class="snap-toggle" title="Emblems snap into the flag's corners when you drag them close"><input type="checkbox" class="snap"> Snapping</label><button class="reset-emblem">Reset emblems</button></div>
     <div class="turn-tools" hidden>
       <button data-do="mirror" title="Mirror left-right">↔ Mirror</button>
       <button data-do="left" title="Rotate left 15°">⟲</button>
@@ -530,6 +538,16 @@ function makeScreen(body: HTMLElement) {
     <button class="big send">Send it</button>`;
 
   const preview = body.querySelector<HTMLElement>('.preview')!;
+  // Snapping into corners on or off (remembered on this phone, shared with Build mode).
+  const SNAP_KEY = 'ff-build-snap';
+  let snapping = true;
+  try { snapping = localStorage.getItem(SNAP_KEY) !== 'off'; } catch {}
+  const snapBox = body.querySelector<HTMLInputElement>('.snap')!;
+  snapBox.checked = snapping;
+  snapBox.onchange = () => {
+    snapping = snapBox.checked;
+    try { localStorage.setItem(SNAP_KEY, snapping ? 'on' : 'off'); } catch {}
+  };
   const sendBtn = body.querySelector<HTMLButtonElement>('.send')!;
   sendBtn.disabled = true;
 
@@ -675,7 +693,7 @@ function makeScreen(body: HTMLElement) {
       p.s = drag.p.s; // keeping it on Nepal's pennant may shrink it: only while it needs to
       // Snap flush into a corner when dragged close to one (not on Nepal's outline, which has no corners there).
       const { w, h } = boxOf(drag.k);
-      const corner = flagArea(flags.get(choice.base)!) ? null : snapToCorner(p.x, p.y, w, h, CORNER_SNAP);
+      const corner = !snapping || flagArea(flags.get(choice.base)!) ? null : snapToCorner(p.x, p.y, w, h, CORNER_SNAP);
       if (corner) [p.x, p.y] = corner;
     } else {
       const { from } = boxOf(drag.k);
@@ -895,9 +913,15 @@ function hintSwitches() {
     <div class="hint-btns">${ROLES.map((r) => `<button class="hint-btn" data-role="${r}" title="${ROLE_NAME[r]} hint: ${HINT_WHAT[r]}">${HINT_ICON[r]} ${ROLE_NAME[r]}</button>`).join('')}</div></div>`;
 }
 
-/** Your challenge switches, Hard options and Extra hard, on the screens where you wait (never while you guess). */
+/** Easier: 6 names to pick from instead of 8. Can be switched on while you guess too (it counts at once). */
+function fewerToggle() {
+  return `<label class="toggle hard-toggle fewer-toggle"><input type="checkbox" class="fewer-box"><span><b>🌱 ${FEWER_OPTIONS} options −${FEWER_PENALTY}</b>
+    <small>Easier: pick from ${FEWER_OPTIONS} countries instead of 8. −${FEWER_PENALTY} for each right part, and your tag looks plainer. <span class="fewer-when"></span></small></span></label>`;
+}
+
+/** Your challenge switches, Hard options and Extra hard (and the easier 6 options), on the screens where you wait. */
 function hardToggle() {
-  return `<label class="toggle hard-toggle look-toggle"><input type="checkbox" class="look-box"><span><b>🎯 Hard options +${LOOK_ALIKE_BONUS}</b>
+  return `${fewerToggle()}<label class="toggle hard-toggle look-toggle"><input type="checkbox" class="look-box"><span><b>🎯 Harder multiple choice options +${LOOK_ALIKE_BONUS}</b>
     <small>The wrong choices look like the right flags. +${LOOK_ALIKE_BONUS} for each right part. <span class="hard-when"></span></small></span></label>
   <div class="hard-toggle-wrap"><label class="toggle hard-toggle"><input type="checkbox" class="hard-box"><span><b>⏱ Extra hard</b>
     <small>The flag only shows for a few seconds. Shorter = more points. <span class="hard-when"></span></small></span></label>
@@ -911,6 +935,7 @@ function guessScreen(body: HTMLElement) {
     <div class="guess-head"><h2>${esc(maker?.name ?? 'Someone')}'s flag</h2><span class="timer" hidden></span></div>
     ${flagBox(v.svg ?? '')}
     ${hintSwitches()}
+    ${v.settings.typing ? '' : fewerToggle()}
     <p class="timeout-note" hidden>Not finished? When time runs out, whatever you've picked so far counts.</p>
     <div class="guess-area"></div>`;
   if (v.extraHard) extraHardFlag(body.querySelector<HTMLElement>('.fused')!, v.extraHard, v.extraHardLevel ?? 0);
@@ -921,8 +946,18 @@ function guessScreen(body: HTMLElement) {
 }
 
 
+/** The guess area on screen now, so 6 options switched on mid-flag can redraw it (keeping the picks that are still there). */
+let choice: { area: HTMLElement; options: string[]; picks: Partial<Picks> } | null = null;
+
 function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
   const picks: Partial<Picks> = {};
+  if (choice?.area === area) {
+    for (const r of ROLES) {
+      const i = choice.picks[r] === undefined ? -1 : options.indexOf(choice.options[choice.picks[r]!]);
+      if (i >= 0) picks[r] = i;
+    }
+  }
+  choice = { area, options, picks };
   let active: Role = 'base';
   area.innerHTML = `
     <div class="role-tabs">${ROLES.map((r) => `<button data-role="${r}"><small>${ROLE_NAME[r]}<span class="mini-slot" data-role="${r}">${miniHint(hints, r)}</span>${myStreak(r)}</small><span class="pick-name">?</span></button>`).join('')}</div>
@@ -971,6 +1006,7 @@ function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
     socket.send({ t: 'guess', picks: picks as Picks });
   };
   refresh();
+  if (Object.keys(picks).length) socket.send({ t: 'draft', picks: { ...picks } });
 }
 
 function typingGuess(area: HTMLElement, hints: Hints) {
@@ -1041,7 +1077,7 @@ function revealScreen(body: HTMLElement) {
   const headline = isMaker
     ? 'Your flag: here is how everyone did'
     : mine?.picks
-      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.hard ? (mine.peeked ? ' <small>👀 shown again: no extra hard bonus, right parts +1</small>' : ` <small>⏱ extra hard +${extraHardBonus(mine.hardLevel)} a part</small>`) : ''}${mine.lookAlike ? ` <small>🎯 hard options +${LOOK_ALIKE_BONUS} a part</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
+      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.hard ? (mine.peeked ? ' <small>👀 shown again: no extra hard bonus, right parts +1</small>' : ` <small>⏱ extra hard +${extraHardBonus(mine.hardLevel)} a part</small>`) : ''}${mine.lookAlike ? ` <small>🎯 harder multiple choice options +${LOOK_ALIKE_BONUS} a part</small>` : ''}${mine.fewer ? ` <small>🌱 ${FEWER_OPTIONS} options −${FEWER_PENALTY} a part</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
       : 'No guess this time';
 
   body.innerHTML = `
@@ -1086,7 +1122,7 @@ function revealScreen(body: HTMLElement) {
       <thead><tr><th></th>${ROLES.map((r) => `<th>${ROLE_NAME[r]}</th>`).join('')}<th>+</th></tr></thead>
       <tbody>${rv.rows
         .map(
-          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? (row.peeked ? ' <span class="hard-tag" title="Extra hard, shown again: no bonus, right parts +1">👀</span>' : ` <span class="hard-tag" title="Extra hard ${row.hardSeconds} s: +${extraHardBonus(row.hardLevel)} a right part">⏱+${extraHardBonus(row.hardLevel)}</span>`) : ''}${row.lookAlike ? ` <span class="hard-tag look-tag" title="Hard options: +${LOOK_ALIKE_BONUS} a right part">🎯+${LOOK_ALIKE_BONUS}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
+          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? (row.peeked ? ' <span class="hard-tag" title="Extra hard, shown again: no bonus, right parts +1">👀</span>' : ` <span class="hard-tag" title="Extra hard ${row.hardSeconds} s: +${extraHardBonus(row.hardLevel)} a right part">⏱+${extraHardBonus(row.hardLevel)}</span>`) : ''}${row.lookAlike ? ` <span class="hard-tag look-tag" title="Harder multiple choice options: +${LOOK_ALIKE_BONUS} a right part">🎯+${LOOK_ALIKE_BONUS}</span>` : ''}${row.fewer ? ` <span class="hard-tag fewer-tag" title="${FEWER_OPTIONS} options: −${FEWER_PENALTY} a right part">🌱−${FEWER_PENALTY}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
             (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(shortName(row.picks[r] || '–'))}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: half points for this part">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${worth(row, r, FIRST_PART_POINT)}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${worth(row, r, STREAK_POINTS)}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
           ).join('')}<td><b>${row.points}</b></td></tr>`,
         )

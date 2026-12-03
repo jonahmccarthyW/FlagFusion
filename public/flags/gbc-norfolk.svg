@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 480"><g transform="scale(0.9846153846153847 1.2307692307692308) translate(0 0)"><rect width="650" height="390" xmlns="http://www.w3.org/2000/svg"/><rect width="325" height="390" fill="#FFC627" xmlns="http://www.w3.org/2000/svg"/><g transform="rotate(-59.04,325,195)" xmlns="http://www.w3.org/2000/svg">
+<rect x="250" y="-185" width="150" height="760" fill="#FFF"/>
+<g id="wmgbcnorfolk-motif3">
+<g id="wmgbcnorfolk-motif">
+<circle cx="325" cy="-153.41" r="4.5"/>
+<circle cx="315.75" cy="-137.44" r="4.5"/>
+<circle cx="334.25" cy="-137.44" r="4.5"/>
+<path d="M325-137.93 311.22-92.06l8.53.23 5.24 13.82 5.26-13.83 8.53-.22L325-137.93Z"/>
+</g>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmgbcnorfolk-motif" x="-37.75" y="113.78"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmgbcnorfolk-motif" x="37.75" y="113.78"/>
+</g>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmgbcnorfolk-motif3" y="227.57"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmgbcnorfolk-motif3" y="455.14"/>
+</g></g></svg>

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { composeParty, defaultPlacements, majorColors, mergeEmblems } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, extraHardBonus, PEEK_SHARE as PK, LOOK_ALIKE_BONUS as LB, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
+import { FEWER_OPTIONS as FO, FEWER_PENALTY as FP, FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, extraHardBonus, PEEK_SHARE as PK, LOOK_ALIKE_BONUS as LB, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
 import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, scrubIds } from './game';
 
@@ -875,10 +875,11 @@ describe('hide names on emblems (host setting)', () => {
     assert.equal(emblemGroups(bare).length, emblemGroups(py).length, 'the seal is still one part');
     for (const F of [bare, withoutWriting(loadFlag('yt'))])
       for (const [gi, g] of F.groups.entries()) assert.ok(g.leaves.every((i) => F.leaves[i] && F.leaves[i].g === gi), `${F.code}: parts point at their own pieces`);
-    // Mayotte's MAYOTTE letters were parts of their own: they're gone, the coat of arms stays the main emblem
+    // Mayotte's whole middle (shield, mermaids, MAYOTTE) is one emblem: the letters go, the coat of arms stays
     const yt = loadFlag('yt');
     const ytBare = withoutWriting(yt);
-    assert.ok(emblemGroups(ytBare).length < emblemGroups(yt).length);
+    assert.ok(ytBare.leaves.length < yt.leaves.length, 'MAYOTTE gone');
+    assert.equal(emblemGroups(ytBare).length, emblemGroups(yt).length);
     assert.ok(ytBare.groups[ytBare.primary].leaves.length > 50);
     assert.equal(withoutWriting(loadFlag('fr')), loadFlag('fr'), 'a flag without names is untouched');
   });
@@ -1676,5 +1677,44 @@ describe('solo practice', () => {
         }
       }
     }
+  });
+});
+
+describe('6 options (per player, easier)', () => {
+  it('shows 6 names (all 3 answers) at once when switched on mid-flag, and takes 0.25 off each right part', () => {
+    const { g, players } = setup(['Ana', 'Ben', 'Cy']);
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
+    g.start();
+    const [x, y] = g.players.filter((p) => p.id !== g.makerId);
+    makeFirst(g);
+    assert.equal(g.optionsFor(x.id).length, 8);
+    g.draft(x.id, { base: 0 });
+    g.setFewer(x.id, true, x.id);
+    assert.equal(g.drafts.has(x.id), false, 'old picks dropped');
+    const six = g.optionsFor(x.id);
+    assert.equal(six.length, FO);
+    for (const c of Object.values(g.made!.answer)) assert.ok(six.includes(c));
+    assert.equal(g.viewFor(x.id).options!.length, FO);
+    assert.equal(g.viewFor(y.id).options!.length, 8);
+    assert.equal(g.viewFor(null).players.find((p) => p.id === x.id)!.fewer, true);
+    assert.throws(() => g.setFewer(x.id, false, players.find((p) => p.id !== x.id)!.id), GameError);
+    g.guess(y.id, picksFor(g, [], y.id));
+    g.guess(x.id, picksFor(g, [], x.id));
+    const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
+    assert.equal(rows[x.id].fewer, true);
+    assert.deepEqual(rows[x.id].correct, { base: true, colors: true, emblem: true });
+    assert.equal(rows[x.id].points, rows[y.id].points - 3 * FP - (rows[y.id].first.length - rows[x.id].first.length) * F);
+  });
+
+  it('switched off mid-flag, still 6 until the next flag', () => {
+    const { g } = setup(['Ana', 'Ben']);
+    g.updateSettings({ rounds: 2, guessSeconds: 0 });
+    g.start();
+    const x = g.players.find((p) => p.id !== g.makerId)!;
+    g.setFewer(x.id, true, null); // the host
+    makeFirst(g);
+    assert.equal(g.optionsFor(x.id).length, FO);
+    g.setFewer(x.id, false, x.id);
+    assert.equal(g.optionsFor(x.id).length, FO);
   });
 });

@@ -28,8 +28,8 @@ button { font: inherit; cursor: pointer; }
 .menu .tag { color: var(--muted); margin: 0 0 18px; }
 .menu .stats { color: var(--muted); font-size: 14px; margin-top: 10px; }
 .review-link { color: var(--muted); font-size: 13px; }
-/* the two main ways in, side by side (stacked on narrow phones), then Build, then the extras */
-.main-choices { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+/* the two main ways in, side by side (stacked on narrow phones), then Solo and Build, then the extras */
+.main-choices, .side-choices { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
 .big.choice { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; min-width: min(220px, 100%); padding: 22px 28px; font-size: 26px; }
 .big.choice small, .big.secondary small { margin: 0; font-size: 13px; font-weight: 500; opacity: 0.8; }
 .big.secondary { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 200px; padding: 10px 24px; font-size: 18px; background: var(--panel); color: var(--text); border: 1px solid var(--line); }

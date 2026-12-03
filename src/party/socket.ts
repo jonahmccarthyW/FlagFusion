@@ -1,7 +1,7 @@
 // WebSocket to the party server that reconnects by itself (phones sleep, Wi-Fi drops, switching
 // from the camera app to the browser can kill the first connection).
 
-import { EXTRA_HARD_BONUS, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, LOOK_ALIKE_BONUS } from './protocol';
+import { EXTRA_HARD_BONUS, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, LOOK_ALIKE_BONUS } from './protocol';
 import type { ClientMsg, ServerMsg } from './protocol';
 
 const CONNECT_TIMEOUT = 4000; // a connection attempt that hangs this long is abandoned and retried
@@ -107,35 +107,44 @@ export function halfBadge(p: { half?: boolean }): string {
   return p.half ? ' <span class="half-tag cursed" title="Cursed: earns half points (the host\'s handicap)">½</span>' : '';
 }
 
-type BadgePlayer = { half?: boolean; hard?: boolean; hardLevel?: number; hardSeconds?: number; lookAlike?: boolean; hintsOn?: Record<string, boolean> };
+type BadgePlayer = { half?: boolean; hard?: boolean; hardLevel?: number; hardSeconds?: number; lookAlike?: boolean; fewer?: boolean; hintsOn?: Record<string, boolean> };
 
 /**
  * One chip next to a player's name showing how hard they're playing, and it looks the part: the bonus
- * per right part (extra hard + hard options) less half a point per hint switched on decides the look.
- *   legend  (the fastest extra hard level + hard options, no hints): animated rainbow glow, ☠️
+ * per right part (extra hard + hard options) less half a point per hint switched on, less FEWER_PENALTY
+ * for 6 options, decides the look.
+ *   legend  (the fastest extra hard level + hard options, no hints, not 6 options): animated rainbow glow, ☠️
  *   intense (+1.5 to +2): red, pulsing
  *   hard    (+1): orange
  *   chill   (some hints, no bonus to speak of): soft green
- *   easy    (all three hints, no bonus): green 🌱
+ *   easy    (all three hints or 6 options, and nothing making up for it): green 🌱
  */
 export function modeBadge(p: BadgePlayer): string {
   const level = p.hardLevel ?? EXTRA_HARD_DEFAULT_LEVEL;
   const secs = p.hardSeconds ?? 0;
   const bonus = (p.hard ? extraHardBonus(level) : 0) + (p.lookAlike ? LOOK_ALIKE_BONUS : 0);
   const hints = Object.values(p.hintsOn ?? {}).filter(Boolean).length;
-  if (!bonus && !hints) return '';
-  const net = bonus - hints * 0.5;
-  // The rainbow is only for the fastest level with hard options (and no hints dragging it down).
-  const tier = p.hard && level === EXTRA_HARD_BONUS.length - 1 && p.lookAlike && net >= 3 ? 'legend' : net >= 1.5 ? 'intense' : net >= 1 ? 'hard' : hints >= 3 && !bonus ? 'easy' : 'chill';
+  if (!bonus && !hints && !p.fewer) return '';
+  const net = bonus - hints * 0.5 - (p.fewer ? FEWER_PENALTY : 0);
+  // The rainbow is only for the fastest level with hard options (and nothing making it easier).
+  const tier =
+    p.hard && level === EXTRA_HARD_BONUS.length - 1 && p.lookAlike && !p.fewer && net >= 3 ? 'legend'
+    : net >= 1.5 ? 'intense'
+    : net >= 1 ? 'hard'
+    : (hints >= 3 || p.fewer) && net <= 0 ? 'easy'
+    : 'chill';
   const bits = [
     tier === 'legend' ? '☠️' : '',
     p.lookAlike ? '🎯' : '',
     p.hard ? `⏱${secs}s` : '',
-    hints ? (tier === 'easy' ? '🌱 easy' : `💡${hints}`) : '',
+    tier === 'easy' ? '🌱 easy' : '',
+    p.fewer ? `${FEWER_OPTIONS}️⃣` : '',
+    hints && tier !== 'easy' ? `💡${hints}` : '',
   ].filter(Boolean);
   const what = [
     p.hard ? `extra hard ${secs} s (+${extraHardBonus(level)} a right part)` : '',
-    p.lookAlike ? `hard options (+${LOOK_ALIKE_BONUS} a right part)` : '',
+    p.lookAlike ? `harder multiple choice options (+${LOOK_ALIKE_BONUS} a right part)` : '',
+    p.fewer ? `${FEWER_OPTIONS} options (-${FEWER_PENALTY} a right part)` : '',
     hints ? `${hints} hint${hints === 1 ? '' : 's'} on (half points for ${hints === 1 ? 'that part' : 'those parts'})` : '',
   ].filter(Boolean);
   return ` <span class="mode-tag ${tier}" title="${what.join(', ')}">${bits.join(' ')}</span>`;

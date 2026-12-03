@@ -371,6 +371,10 @@ async function handle(conn: Conn, msg: ClientMsg) {
       if (!room || (!conn.host && !conn.playerId)) throw new GameError('Join a game first.');
       g!.setLookAlike(String(msg.id), msg.on === true, conn.host ? null : conn.playerId);
       break;
+    case 'fewer':
+      if (!room || (!conn.host && !conn.playerId)) throw new GameError('Join a game first.');
+      g!.setFewer(String(msg.id), msg.on === true, conn.host ? null : conn.playerId);
+      break;
     case 'hard':
       if (!room || (!conn.host && !conn.playerId)) throw new GameError('Join a game first.');
       g!.setHard(String(msg.id), msg.on === true, conn.host ? null : conn.playerId, msg.level);

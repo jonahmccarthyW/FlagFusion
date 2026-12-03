@@ -774,24 +774,14 @@
   },
   "yt": {
     "wikimediaFlag": true,
-    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia; name written on the emblem: MAYOTTE; the letters of MAYOTTE are one part",
+    "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia; name written on the emblem: MAYOTTE; the letters of MAYOTTE are one part; the whole middle (shield, mermaids, MAYOTTE) is one emblem",
     "writing": [
       [
         1,
         7
       ]
     ],
-    "groups": [
-      [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ]
-    ]
+    "mergeEmblems": true
   },
   "re": {
     "wikimediaFlag": true,
@@ -962,5 +952,40 @@
       "#be0027": "#ea0437"
     },
     "note": "flag-icons uses washed-out blue and yellow; official colours"
+  },
+  "pt-azores": {
+    "mergeEmblems": true,
+    "note": "the emblem is one piece (it was split into crown, shield, text...)"
+  },
+  "it-62": {
+    "mergeEmblems": true,
+    "note": "the emblem is one piece (it was split into crown, shield, text...)"
+  },
+  "ch-ai": {
+    "mergeEmblems": true,
+    "note": "the emblem is one piece (it was split into crown, shield, text...)"
+  },
+  "nl-ze": {
+    "mergeEmblems": true,
+    "note": "the emblem is one piece (it was split into crown, shield, text...)"
+  },
+  "au-nt": {
+    "mergeBoxes": [
+      [
+        0,
+        0,
+        213,
+        480
+      ]
+    ],
+    "note": "the 5 Southern Cross stars are one emblem; the desert rose is the other"
+  },
+  "ch-be": {
+    "mergeEmblems": true,
+    "note": "the emblem is one piece (it was split into several)"
+  },
+  "ch-nw": {
+    "mergeEmblems": true,
+    "note": "the emblem is one piece (it was split into several)"
   }
 }
