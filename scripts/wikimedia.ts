@@ -115,7 +115,7 @@ export const COMMONS: Record<string, string> = {
   wf: 'Flag of Wallis and Futuna.svg',
 };
 
-// The flags flag-icons doesn't have at all (src/extraflags.ts): war flags, space, more organisations...
+// The flags flag-icons doesn't have at all (src/extraflags.ts): war flags, more organisations...
 for (const f of EXTRA_FLAGS) COMMONS[f.code] = f.commons;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

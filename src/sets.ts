@@ -5,7 +5,7 @@ export { REGION_GROUP_NAME, REGION_GROUPS, type RegionGroup } from './extraflags
 
 // Which kind of flag each code is. Each set can be switched on or off (the party lobby, build mode).
 
-export type FlagSet = 'country' | 'territory' | 'region' | 'org' | 'war' | 'space';
+export type FlagSet = 'country' | 'territory' | 'region' | 'org' | 'war';
 
 const ORGS = new Set(['asean', 'cefta', 'eac', 'eu', 'arab', 'pc', 'un']);
 const REGIONS = new Set(['es-pv', 'es-ct', 'es-ga', 'gb-eng', 'gb-nir', 'gb-sct', 'gb-wls', 'ic']);
@@ -39,7 +39,6 @@ export function flagSet(code: string): FlagSet {
 export interface SetChoice {
   countries?: boolean; // missing = on
   war?: boolean; // missing = off
-  space?: boolean; // missing = off
   continentsOff?: Continent[]; // party game: flags from these continents are left out
   regionGroupsOff?: RegionGroup[]; // regions from these countries are left out (while regions are on)
   territories: boolean;
@@ -51,5 +50,5 @@ export function setAllowed(code: string, s: SetChoice): boolean {
   const c = continentOf(code);
   if (c && s.continentsOff?.includes(c)) return false;
   const k = flagSet(code);
-  return (k === 'country' && s.countries !== false) || (k === 'territory' && s.territories) || (k === 'region' && s.regions && !s.regionGroupsOff?.includes(regionGroup(code)!)) || (k === 'org' && s.orgs) || (k === 'war' && !!s.war) || (k === 'space' && !!s.space);
+  return (k === 'country' && s.countries !== false) || (k === 'territory' && s.territories) || (k === 'region' && s.regions && !s.regionGroupsOff?.includes(regionGroup(code)!)) || (k === 'org' && s.orgs) || (k === 'war' && !!s.war);
 }

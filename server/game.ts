@@ -298,7 +298,6 @@ export class PartyGame {
       regions: b(s.regions, c.regions),
       orgs: b(s.orgs, c.orgs),
       war: b(s.war, c.war),
-      space: b(s.space, c.space),
       guessSeconds: n(s.guessSeconds, 0, 300, c.guessSeconds),
       makeSeconds: n(s.makeSeconds, 0, 600, c.makeSeconds),
       bestFlagVote: b(s.bestFlagVote, c.bestFlagVote),
@@ -1387,7 +1386,7 @@ export class PartyGame {
 const HARD_GRACE_SECONDS = 7;
 
 /** The lobby's flag set switches. */
-const FLAG_SETS = ['countries', 'territories', 'regions', 'orgs', 'war', 'space'] as const;
+const FLAG_SETS = ['countries', 'territories', 'regions', 'orgs', 'war'] as const;
 
 /** The share of points a player keeps: half with the host's handicap, else all. */
 function pointShare(p: Player): number {

@@ -79,7 +79,6 @@ export interface Settings {
   regions: boolean;
   orgs: boolean;
   war: boolean; // naval ensigns, armed forces
-  space: boolean; // space agencies, the Space Shuttles, Earth, Mars, the Moon
   guessSeconds: number; // 0 = no timer
   makeSeconds: number; // time to make a flag, 0 = no timer (when it runs out the flag is sent as it is)
   bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
@@ -92,7 +91,7 @@ export interface Settings {
 }
 
 /** Settings anyone in the lobby can change, not only the host (continents too, with their own message). */
-export const PLAYER_SETTINGS = ['rounds', 'emblemTransforms', 'countries', 'territories', 'regions', 'orgs', 'war', 'space', 'regionGroupsOff', 'bestFlagVote', 'voteOwnFlag'] as const satisfies readonly (keyof Settings)[];
+export const PLAYER_SETTINGS = ['rounds', 'emblemTransforms', 'countries', 'territories', 'regions', 'orgs', 'war', 'regionGroupsOff', 'bestFlagVote', 'voteOwnFlag'] as const satisfies readonly (keyof Settings)[];
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'guess',
@@ -104,7 +103,6 @@ export const DEFAULT_SETTINGS: Settings = {
   regions: false,
   orgs: false,
   war: false,
-  space: false,
   guessSeconds: 60,
   makeSeconds: 60,
   bestFlagVote: true,

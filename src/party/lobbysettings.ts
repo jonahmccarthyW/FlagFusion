@@ -40,7 +40,6 @@ export const extraFlagToggles = () => `
   <div class="region-chips"></div>
   <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>🤝 Organisations</b><small>EU, UN, NATO, African Union…</small></span></label>
   <label class="toggle"><input type="checkbox" data-setting="war"><span><b>⚓ War flags</b><small>Navy ensigns, US Army, Marines…</small></span></label>
-  <label class="toggle"><input type="checkbox" data-setting="space"><span><b>🚀 Space flags</b><small>NASA, ESA, Shuttles, Mars, Moon…</small></span></label>
   </div>`;
 
 export const voteToggles = () => `

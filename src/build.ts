@@ -528,7 +528,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
   let tab: 'base' | 'colors' | 'emblems' = 'base';
   // Which kinds of flag the lists show. Remembered between visits.
   const SETS_KEY = 'ff-build-sets';
-  const sets: SetChoice = { countries: true, territories: true, regions: true, orgs: true, war: true, space: true, ...JSON.parse(localStorage.getItem(SETS_KEY) ?? '{}') };
+  const sets: SetChoice = { countries: true, territories: true, regions: true, orgs: true, war: true, ...JSON.parse(localStorage.getItem(SETS_KEY) ?? '{}') };
   let query = '';
   function openTab(t: typeof tab) {
     tab = t;
@@ -563,7 +563,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
           ? `<p class="muted">Paint the base flag in another flag's colours.</p>
              <p class="current">${state.colors ? `Now using the colours of <b>${esc(state.colors.name)}</b> <button class="clear-colors">Back to original colours</button>` : 'Now using the <b>original colours</b>.'}</p>`
           : `<p class="muted">Click an emblem to add it at its original spot, or drag it onto the flag.</p>`;
-    const counts = { country: 0, territory: 0, region: 0, org: 0, war: 0, space: 0 } as Record<string, number>;
+    const counts = { country: 0, territory: 0, region: 0, org: 0, war: 0 } as Record<string, number>;
     index.forEach((m) => (counts[flagSet(m.code)] = (counts[flagSet(m.code)] ?? 0) + 1));
     const groupCounts: Record<string, number> = {};
     index.forEach((m) => {
@@ -581,7 +581,6 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
         <label><input type="checkbox" data-set="regions"${sets.regions ? ' checked' : ''}> Regions <small>${counts.region}</small></label>
         <label><input type="checkbox" data-set="orgs"${sets.orgs ? ' checked' : ''}> Organisations <small>${counts.org}</small></label>
         <label><input type="checkbox" data-set="war"${sets.war ? ' checked' : ''}> War flags <small>${counts.war}</small></label>
-        <label><input type="checkbox" data-set="space"${sets.space ? ' checked' : ''}> Space <small>${counts.space}</small></label>
       </div>
       ${
         sets.regions
@@ -601,7 +600,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
     });
     tabBody.querySelectorAll<HTMLInputElement>('.set-filter input[data-set]').forEach((c) => {
       c.onchange = () => {
-        sets[c.dataset.set as 'countries' | 'territories' | 'regions' | 'orgs' | 'war' | 'space'] = c.checked;
+        sets[c.dataset.set as 'countries' | 'territories' | 'regions' | 'orgs' | 'war'] = c.checked;
         localStorage.setItem(SETS_KEY, JSON.stringify(sets));
         if (c.dataset.set === 'regions') refreshTab(); // shows or hides the region group row
         else fillGrid();

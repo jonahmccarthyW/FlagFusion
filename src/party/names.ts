@@ -84,17 +84,6 @@ const ALIASES: Record<string, string[]> = {
   'ng-navy': ['nigerian navy'],
   'ke-navy': ['kenyan navy'],
   'gh-navy': ['ghanaian navy'],
-  // space
-  nasa: ['nasa'],
-  'shuttle-columbia': ['columbia'],
-  'shuttle-discovery': ['discovery'],
-  'shuttle-atlantis': ['atlantis'],
-  esa: ['european space agency'],
-  roscosmos: ['russian space agency'],
-  jaxa: ['japanese space agency', 'japan space agency'],
-  cnsa: ['chinese space agency', 'china national space administration'],
-  isro: ['indian space agency', 'indian space research organisation'],
-  earth: ['planet earth', 'world'],
   // organisations, territories, regions
   afrunion: ['au', 'african union'],
   oas: ['oas'],

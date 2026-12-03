@@ -16,7 +16,6 @@ const KINDS: [FlagSet, string][] = [
   ['region', 'Regions'],
   ['org', 'Organisations'],
   ['war', 'War'],
-  ['space', 'Space'],
 ];
 
 async function main() {

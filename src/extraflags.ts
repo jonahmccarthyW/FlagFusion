@@ -4,7 +4,7 @@
 
 import type { Continent } from './continents';
 
-export type ExtraSet = 'territory' | 'region' | 'org' | 'war' | 'space';
+export type ExtraSet = 'territory' | 'region' | 'org' | 'war';
 
 export interface ExtraFlag {
   code: string;
@@ -74,20 +74,6 @@ export const EXTRA_FLAGS: ExtraFlag[] = [
   war('ng-navy', 'Nigeria Navy', 'Naval Ensign of Nigeria.svg', 'africa'),
   war('ke-navy', 'Kenya Navy', 'Naval Ensign of Kenya.svg', 'africa'),
   war('gh-navy', 'Ghana Navy', 'Naval Ensign of Ghana.svg', 'africa'),
-
-  // ---------------------------------------------------------------- space
-  { code: 'nasa', name: 'NASA', set: 'space', commons: 'NASA Logo Flag.svg', continent: null },
-  { code: 'shuttle-columbia', name: 'Space Shuttle Columbia', set: 'space', commons: 'NASA-ColumbiaShuttleFlag.svg', continent: null },
-  { code: 'shuttle-discovery', name: 'Space Shuttle Discovery', set: 'space', commons: 'NASA-DiscoveryShuttleFlag.svg', continent: null },
-  { code: 'shuttle-atlantis', name: 'Space Shuttle Atlantis', set: 'space', commons: 'NASA-AtlantisShuttleFlag.svg', continent: null },
-  { code: 'esa', name: 'ESA', set: 'space', commons: 'European Space Agency logo.svg', continent: null, logoOn: '#ffffff' },
-  { code: 'roscosmos', name: 'Roscosmos', set: 'space', commons: 'Roscosmos logo en.svg', continent: null, logoOn: '#ffffff' },
-  { code: 'jaxa', name: 'JAXA', set: 'space', commons: 'Jaxa logo.svg', continent: null, logoOn: '#ffffff' },
-  { code: 'cnsa', name: 'CNSA', set: 'space', commons: 'Insignia of CNSA.svg', continent: null, logoOn: '#ffffff' },
-  { code: 'isro', name: 'ISRO', set: 'space', commons: 'Indian Space Research Organisation Logo.svg', continent: null, logoOn: '#ffffff' },
-  { code: 'earth', name: 'Earth', set: 'space', commons: 'International Flag of Planet Earth.svg', continent: null },
-  { code: 'mars', name: 'Mars', set: 'space', commons: 'Flag of Mars.svg', continent: null },
-  { code: 'moon', name: 'Moon', set: 'space', commons: 'Moon Flag.svg', continent: null },
 
   // ---------------------------------------------------------------- organisations
   { code: 'nato', name: 'NATO', set: 'org', commons: 'Flag of NATO.svg', continent: null },

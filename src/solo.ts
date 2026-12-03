@@ -105,7 +105,7 @@ export class Deck {
 
   constructor(all: FlagMeta[], sets: SetChoice, private load: (code: string) => Promise<FlagData> = loadFlag) {
     this.byCode = new Map(all.map((m) => [m.code, m]));
-    this.pool = all.filter((m) => flagSet(m.code) !== 'war' && flagSet(m.code) !== 'space' && setAllowed(m.code, sets) && isCanonical(m, this.byCode));
+    this.pool = all.filter((m) => flagSet(m.code) !== 'war' && setAllowed(m.code, sets) && isCanonical(m, this.byCode));
   }
 
   private fresh(list: FlagMeta[]): FlagMeta[] {
