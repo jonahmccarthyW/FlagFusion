@@ -179,7 +179,6 @@ export interface GalleryItem {
   title: string;
   round: number;
   img: string; // URL of its SVG on the party server
-  shaped?: boolean; // not a rectangle (Nepal base): no white box behind it
   yours: boolean; // made by the player viewing it
   maker?: string; // name; hidden during the vote
   makerHalf?: boolean; // the maker has the half-points handicap (end only)

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 450 300" preserveAspectRatio="none"><rect width="450" height="300" fill="#003893" xmlns="http://www.w3.org/2000/svg"/><rect width="450" height="75" y="150" fill="#fff" xmlns="http://www.w3.org/2000/svg"/><rect width="450" height="25" y="175" fill="#ce1126" xmlns="http://www.w3.org/2000/svg"/><g fill="#fc0" transform="translate(168.75,187.5)" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><g transform="scale(1.6 1.6) translate(0 0)"><rect width="450" height="300" fill="#003893" xmlns="http://www.w3.org/2000/svg"/><rect width="450" height="75" y="150" fill="#fff" xmlns="http://www.w3.org/2000/svg"/><rect width="450" height="25" y="175" fill="#ce1126" xmlns="http://www.w3.org/2000/svg"/><g fill="#fc0" transform="translate(168.75,187.5)" xmlns="http://www.w3.org/2000/svg">
 <g id="wmcv-s2">
 <g id="wmcv-s" transform="translate(0,-75)">
 <g id="wmcv-c">
@@ -16,4 +16,4 @@
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmcv-s2" transform="rotate(144)"/>
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmcv-s2" transform="rotate(216)"/>
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmcv-s2" transform="rotate(288)"/>
-</g></svg></svg>
+</g></g></svg>

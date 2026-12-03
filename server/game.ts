@@ -6,7 +6,7 @@
 // wrong answers, hard rounds: wrong answers that look like the real ones), or by typing the names.
 
 import { randomBytes } from 'node:crypto';
-import { composeParty, defaultPlacements, emblemGroups, mergeEmblems, flagArea, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
+import { composeParty, defaultPlacements, emblemGroups, mergeEmblems, flagBox, flagW, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
 import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, LOOK_ALIKE_BONUS, PEEK_SHARE, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
@@ -599,7 +599,7 @@ export class PartyGame {
     const fresh = pool.filter((m) => !this.recent.includes(m.code));
     const src = fresh.length >= 30 ? fresh : pool;
     const count = (list: string[]) => list.filter((c) => inPool.has(c)).length;
-    const boxArea = (b: number[]) => (b[2] * b[3]) / (W * H);
+    const boxArea = (b: number[], w: number) => (b[2] * b[3]) / (w * H); // share of a flag w wide
     const colorCount = (m: FlagMeta) => majorColorCount(m.palette);
     const samePattern = (m: FlagMeta) => this.patternTwins(m).filter((c) => inPool.has(c));
     const hand = { base: [], colors: [], emblem: [] } as Record<Role, string[]>;
@@ -613,7 +613,7 @@ export class PartyGame {
       // or guessers couldn't tell France from Italy, Belgium...
       base: (m) => m.fieldColors >= 2 && (colorFlags.get(m.fieldColors) ?? 0) >= 4 && (art || samePattern(m).length === 0),
       colors: (m) => colorCount(m) >= 2 && hand.base.some((b) => this.byCode.get(b)!.fieldColors === colorCount(m)),
-      emblem: (m) => !!m.emblem && boxArea(m.emblem) >= 0.01,
+      emblem: (m) => !!m.emblem && boxArea(m.emblem, flagW(m)) >= 0.01,
     };
     const distinct: Record<Role, (m: FlagMeta) => boolean> = {
       base: () => true,
@@ -682,7 +682,7 @@ export class PartyGame {
       if (!this.settings.emblemTransforms && (r !== 0 || f || a !== 1)) throw new GameError('Mirroring, rotating and stretching emblems is switched off.');
       return r || f || a !== 1 ? { x: p.x, y: p.y, s: p.s, r, f, a } : { x: p.x, y: p.y, s: p.s };
     });
-    const area = flagArea(base) ?? undefined; // a base that isn't a rectangle (Nepal): its own outline
+    const area = flagBox(base); // the base's own size (and outline, if it isn't a rectangle: Nepal)
     if (this.settings.emblemsOnFlag && emblemGroups(emblem).some((gi, k) => !onFlag(emblem, gi, turned[k], area)))
       throw new GameError('Keep every emblem on the flag (the host has switched that on).');
     const svg = scrubIds(composeParty(base, colors, emblem, turned));
@@ -1343,14 +1343,14 @@ export class PartyGame {
     // Waiting while someone makes a flag: the flags made so far, to look through.
     if (this.stage === 'making' && you && !isMaker && !this.art)
       v.gallery = this.gallery.map((s): GalleryItem => ({
-        id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, ...shaped(s.svg), yours: s.makerId === you, maker: s.maker,
+        id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, yours: s.makerId === you, maker: s.maker,
         ...partsOf(s),
       }));
     if (this.stage === 'vote' || this.stage === 'end') {
       const voting = this.stage === 'vote';
       const winners = new Set(this.voteResult?.winners ?? []);
       v.gallery = (voting ? this.ballot() : this.gallery).map((s): GalleryItem => {
-        const item: GalleryItem = { id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, ...shaped(s.svg), yours: s.makerId === you };
+        const item: GalleryItem = { id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, yours: s.makerId === you };
         if (!voting) {
           item.maker = s.maker;
           if (this.player(s.makerId)?.half) item.makerHalf = true;
@@ -1402,7 +1402,6 @@ function noStreaks(): Record<Role, number> {
 }
 
 /** A flag that isn't a rectangle (Nepal base): screens show it without a white box behind. */
-const shaped = (svg: string) => (svg.includes(' data-shaped="1"') ? { shaped: true } : {});
 
 /** Renames every id in the SVG so the flag codes inside them ("us-a") don't give the answer away. */
 export function scrubIds(svg: string): string {

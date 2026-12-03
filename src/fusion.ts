@@ -2,8 +2,11 @@
 
 import type { Box, FlagData, FlagMeta, Group, Leaf, PaletteEntry } from './types';
 
+/** Every flag is H flag units high and as wide as its real shape (FlagData.w); W is a 4:3 flag's width. */
 export const W = 640;
 export const H = 480;
+/** A flag's width in flag units (data from before real shapes: 640). */
+export const flagW = (F: { w?: number }) => F.w ?? W;
 
 export type FusionKind = 'colors' | 'emblem' | 'canton';
 
@@ -13,7 +16,8 @@ export const KIND_TEXT: Record<FusionKind, { a: string; b: string; hint: string 
   canton: { a: 'Which flag is the base?', b: 'Which flag is the corner from?', hint: "One flag's corner (canton) on another flag" },
 };
 
-const boxArea = (b: Box) => (b[2] * b[3]) / (W * H);
+/** The share of a flag `w` wide that box b covers. */
+const boxArea = (b: Box, w = W) => (b[2] * b[3]) / (w * H);
 const overlaps = (a: Box, b: Box) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
 // Parsed once per colour: the server compares flag colours many thousands of times per deal.
@@ -124,8 +128,8 @@ export function canFuse(kind: FusionKind, A: FlagMeta, B: FlagMeta): boolean {
     }
     case 'emblem':
       // A must still be recognisable without its emblem (not Japan / Bangladesh / Saint Lucia).
-      if (!B.emblem || boxArea(B.emblem) < 0.01 || A.fieldColors < 2) return false;
-      if (A.emblem) return boxArea(A.emblem) >= 0.004;
+      if (!B.emblem || boxArea(B.emblem, flagW(B)) < 0.01 || A.fieldColors < 2) return false;
+      if (A.emblem) return boxArea(A.emblem, flagW(A)) >= 0.004;
       // No emblem on A: B's emblem goes where it was on B, and must not land on A's corner.
       return !(A.canton && overlaps(A.canton, B.emblem));
     case 'canton':
@@ -148,17 +152,29 @@ function place(markup: string, from: Box, to: Box, keepAspect: boolean): string 
   return `<g transform="translate(${r(tx)} ${r(ty)}) scale(${r(sx)} ${r(sy)}) translate(${r(-from[0])} ${r(-from[1])})">${markup}</g>`;
 }
 
+/**
+ * Cuts off anything drawn past the flag's edges. Some drawings paint a stripe too long and cover the
+ * rest with a later piece; with flags centred in a box of another shape, that would show beside them.
+ */
+export function clipToFlag(body: string, w: number, h = H): string {
+  return `<svg width="${w}" height="${h}" overflow="hidden">${body}</svg>`;
+}
+
 export function svgDoc(defs: string, body: string, width = W, height = H, opts: { viewBox?: string; shaped?: boolean } = {}): string {
   const viewBox = opts.viewBox ?? `0 0 ${W} ${H}`;
+  const [vx, vy, vw, vh] = viewBox.split(' ').map(Number);
+  if (vx === 0 && vy === 0) body = clipToFlag(body, vw, vh);
   const shaped = opts.shaped ? ' data-shaped="1"' : ''; // not a rectangle: screens draw no white box behind it
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"${shaped} width="${width}" height="${height}" preserveAspectRatio="none"><defs>${defs}</defs>${body}</svg>`;
+  // centred in its box, never stretched (a square flag in a 4:3 box has room either side)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"${shaped} width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet"><defs>${defs}</defs>${body}</svg>`;
 }
 
 /**
- * The part of the W×H area a flag covers, when that isn't all of it (Nepal's pennant), else null.
- * Such a flag is drawn centred and cut to its own outline, with nothing behind it.
+ * The box a flag that isn't a rectangle (Nepal's pennant) covers, else null. Such a flag is cut to
+ * its own outline, with nothing behind it.
  */
 export function flagShape(F: FlagData): Box | null {
+  if (!OUTLINES[F.code]) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const { b } of F.leaves) {
     x0 = Math.min(x0, b[0]);
@@ -166,7 +182,7 @@ export function flagShape(F: FlagData): Box | null {
     x1 = Math.max(x1, b[0] + b[2]);
     y1 = Math.max(y1, b[1] + b[3]);
   }
-  return x1 - x0 < W - 10 || y1 - y0 < H - 10 ? [x0, y0, x1 - x0, y1 - y0] : null;
+  return [x0, y0, x1 - x0, y1 - y0];
 }
 
 /**
@@ -179,11 +195,15 @@ export interface FlagArea {
   inside?: [number, number];
 }
 
-const WHOLE_FLAG: FlagArea = { box: [0, 0, W, H] };
+/** Where emblems may go on a flag: its outline if it isn't a rectangle, else the whole flag. */
+export function flagBox(F: FlagData): FlagArea {
+  return flagArea(F) ?? { box: [0, 0, flagW(F), H] };
+}
 
 /** Outlines of the flags that aren't rectangles, in flag units (Nepal's from the path of its field). */
 const OUTLINES: Record<string, Required<Omit<FlagArea, 'box'>>> = {
-  np: { outline: [[6.2, 6.1], [370, 238.5], [128.8, 238.2], [361.2, 473.9], [6.1, 473.9]], inside: [100, 360] },
+  // Wikimedia's construction (outer edge of the blue border), in its 394 x 480 frame
+  np: { outline: [[0, 0], [394, 246.6], [145.2, 246.6], [378.8, 480], [0, 480]], inside: [100, 360] },
 };
 
 /** The area of a flag that isn't a rectangle (Nepal), or null for a normal flag. */
@@ -210,7 +230,7 @@ function nearPolygon(poly: [number, number][], x: number, y: number, tol: number
 
 /** The plain flag rebuilt from its parts. */
 export function flagSvg(F: FlagData, width = W, height = H): string {
-  return svgDoc(F.defs, F.leaves.map((l) => l.m).join(''), width, height);
+  return svgDoc(F.defs, F.leaves.map((l) => l.m).join(''), width, height, { viewBox: `0 0 ${flagW(F)} ${H}` });
 }
 
 export interface FuseResult {
@@ -225,21 +245,22 @@ export function fuse(kind: FusionKind, A: FlagData, B: FlagData, width = W, heig
 }
 
 export function fuseDetail(kind: FusionKind, A: FlagData, B: FlagData, width = W, height = H): FuseResult {
+  const frame = { viewBox: `0 0 ${flagW(A)} ${H}` }; // base A's own shape
   switch (kind) {
     case 'colors': {
       const ma = majorColors(A.palette), mb = majorColors(B.palette);
       const recolor = recolorer(colorMap(ma, mb));
-      const svg = svgDoc(recolor(A.defs), A.leaves.map((l) => recolor(l.m)).join(''), width, height);
-      return { svg, base: flagSvg(A, width, height), box: [0, 0, W, H] };
+      const svg = svgDoc(recolor(A.defs), A.leaves.map((l) => recolor(l.m)).join(''), width, height, frame);
+      return { svg, base: flagSvg(A, width, height), box: [0, 0, flagW(A), H] };
     }
     case 'emblem': {
       const bg = B.groups[B.primary];
       const emblem = bg.leaves.map((i) => B.leaves[i].m).join('');
-      const target = A.primary >= 0 ? A.groups[A.primary].b : bg.b;
+      const target = A.primary >= 0 ? A.groups[A.primary].b : ownSpot(bg.b, flagW(B), flagW(A));
       const base = A.leaves.filter((l) => A.primary < 0 || l.g !== A.primary).map((l) => l.m).join('');
       return {
-        svg: svgDoc(A.defs + B.defs, base + place(emblem, bg.b, target, true), width, height),
-        base: svgDoc(A.defs, base, width, height),
+        svg: svgDoc(A.defs + B.defs, base + place(emblem, bg.b, target, true), width, height, frame),
+        base: svgDoc(A.defs, base, width, height, frame),
         box: target,
       };
     }
@@ -248,11 +269,13 @@ export function fuseDetail(kind: FusionKind, A: FlagData, B: FlagData, width = W
       const pieces =
         (bc.bg ? `<rect x="${bc.b[0]}" y="${bc.b[1]}" width="${bc.b[2]}" height="${bc.b[3]}" fill="${bc.bg}"/>` : '') +
         bc.leaves.map((i) => B.leaves[i].m).join('');
-      const target = A.canton ? A.canton.b : bc.b;
+      // no corner on A: B's corner, at most half A's width (a Union Jack corner on a square flag)
+      const k = Math.min(1, flagW(A) / 2 / bc.b[2]);
+      const target: Box = A.canton ? A.canton.b : [0, 0, bc.b[2] * k, bc.b[3] * k];
       const base = A.leaves.filter((l) => !l.c).map((l) => l.m).join('');
       const clip = `<svg x="${bc.b[0]}" y="${bc.b[1]}" width="${bc.b[2]}" height="${bc.b[3]}" viewBox="${bc.b.join(' ')}" overflow="hidden">${pieces}</svg>`;
       return {
-        svg: svgDoc(A.defs + B.defs, base + place(clip, bc.b, target, false), width, height),
+        svg: svgDoc(A.defs + B.defs, base + place(clip, bc.b, target, false), width, height, frame),
         base: flagSvg(A, width, height),
         box: target,
       };
@@ -267,11 +290,11 @@ export function fuseDetail(kind: FusionKind, A: FlagData, B: FlagData, width = W
  * see, on the same side of the canton as the main one (so Union Jack bits never come along, but the
  * US stars do, being the US flag's only emblem).
  */
-export function emblemGroupsOf(groups: Group[], leaves: Leaf[], primary: number): number[] {
+export function emblemGroupsOf(groups: Group[], leaves: Leaf[], primary: number, w = W): number[] {
   if (primary < 0) return [];
   const inCanton = (gi: number) => groups[gi].leaves.every((i) => leaves[i].c);
   const side = inCanton(primary);
-  const rest = groups.map((_, gi) => gi).filter((gi) => gi !== primary && boxArea(groups[gi].b) >= 0.001 && inCanton(gi) === side);
+  const rest = groups.map((_, gi) => gi).filter((gi) => gi !== primary && boxArea(groups[gi].b, w) >= 0.001 && inCanton(gi) === side);
   return [primary, ...rest];
 }
 
@@ -295,7 +318,7 @@ export function withoutWriting(F: FlagData): FlagData {
 }
 
 export function emblemGroups(F: FlagData): number[] {
-  return F.emblemList ?? emblemGroupsOf(F.groups, F.leaves, F.primary);
+  return F.emblemList ?? emblemGroupsOf(F.groups, F.leaves, F.primary, flagW(F));
 }
 
 /**
@@ -322,6 +345,7 @@ export function mergeEmblems(flags: FlagData[]): FlagData {
   return {
     code: flags.map((F) => F.code).join('+'),
     name: flags.map((F) => F.name).join(' + '),
+    w: flags.length ? flagW(flags[0]) : W, // not a flag to draw: its emblems keep their own boxes
     defs: flags.map((F) => F.defs).join(''),
     leaves,
     groups,
@@ -358,8 +382,8 @@ export function baseColors(F: FlagData): ReturnType<typeof majorColors> {
  * Top-left corner that puts a w x h emblem flush into the flag corner it is near (both of its edges
  * within `dist` flag units of that corner's edges), or null when it isn't near one.
  */
-export function snapToCorner(x: number, y: number, w: number, h: number, dist: number): [number, number] | null {
-  for (const cx of [0, W - w]) for (const cy of [0, H - h]) if (Math.abs(x - cx) < dist && Math.abs(y - cy) < dist) return [cx, cy];
+export function snapToCorner(x: number, y: number, w: number, h: number, dist: number, flagWidth = W): [number, number] | null {
+  for (const cx of [0, flagWidth - w]) for (const cy of [0, H - h]) if (Math.abs(x - cx) < dist && Math.abs(y - cy) < dist) return [cx, cy];
   return null;
 }
 
@@ -396,13 +420,24 @@ export function placedBounds(F: FlagData, gi: number, p: Placement): [number, nu
 export function defaultPlacements(base: FlagData, emblem: FlagData): Placement[] {
   if (emblem.emblemSets && emblem.emblemSets.filter((n) => n > 0).length > 1) return spreadPlacements(base, emblem);
   const all = emblemsBox(emblem);
-  const target = base.primary >= 0 ? emblemsBox(base) : all;
+  const target = base.primary >= 0 ? emblemsBox(base) : ownSpot(all, flagW(emblem), flagW(base));
   const s = Math.min(target[2] / all[2], target[3] / all[3]);
   const ox = target[0] + (target[2] - all[2] * s) / 2, oy = target[1] + (target[3] - all[3] * s) / 2;
   return emblemGroups(emblem).map((gi) => {
     const b = emblem.groups[gi].b;
     return { x: ox + (b[0] - all[0]) * s, y: oy + (b[1] - all[1]) * s, s };
   });
+}
+
+/**
+ * An emblem's own spot on its flag (`from` wide), moved onto a flag `to` wide: the same place relative
+ * to the flag, the same size (sizes go by height, which every flag shares), shrunk only if too wide.
+ */
+export function ownSpot(b: Box, from: number, to: number): Box {
+  const k = Math.min(1, (to * 0.98) / b[2]);
+  const w = b[2] * k, h = b[3] * k;
+  const cx = ((b[0] + b[2] / 2) / from) * to;
+  return [Math.min(Math.max(cx - w / 2, 0), to - w), b[1] + (b[3] - h) / 2, w, h];
 }
 
 /**
@@ -414,7 +449,8 @@ function spreadPlacements(base: FlagData, emblem: FlagData): Placement[] {
   const used = sets.filter((n) => n > 0).length;
   const own = base.primary >= 0 ? emblemsBox(base) : null;
   // The base's spot if it's big enough to share, else the middle of the flag.
-  const target: Box = own && own[2] * own[3] >= W * H * 0.15 ? own : [W * 0.1, H * 0.2, W * 0.8, H * 0.6];
+  const bw = flagW(base);
+  const target: Box = own && own[2] * own[3] >= bw * H * 0.15 ? own : [bw * 0.1, H * 0.2, bw * 0.8, H * 0.6];
   const cols = Math.min(used, 3), rows = Math.ceil(used / cols);
   const cw = target[2] / cols, ch = target[3] / rows;
   const out: Placement[] = [];
@@ -436,8 +472,8 @@ function spreadPlacements(base: FlagData, emblem: FlagData): Placement[] {
   return out;
 }
 
-/** Is emblem group `gi` of flag F, placed at p, inside the flag's area (within `slack` units)? A shaped base's area is flagArea(base). */
-export function onFlag(F: FlagData, gi: number, p: Placement, area: FlagArea = WHOLE_FLAG, slack = 2): boolean {
+/** Is emblem group `gi` of flag F, placed at p, inside a flag's area (flagBox(base), within `slack` units)? */
+export function onFlag(F: FlagData, gi: number, p: Placement, area: FlagArea, slack = 2): boolean {
   const [x, y, w, h] = placedBounds(F, gi, p);
   const [ax, ay, aw, ah] = area.box;
   if (!(x >= ax - slack && y >= ay - slack && x + w <= ax + aw + slack && y + h <= ay + ah + slack)) return false;
@@ -447,8 +483,8 @@ export function onFlag(F: FlagData, gi: number, p: Placement, area: FlagArea = W
   return !area.outline || nearPolygon(area.outline, x + w / 2, y + h / 2, slack + 6);
 }
 
-/** Moves (and if needed shrinks) a placement so emblem group `gi` of flag F stays inside the flag. */
-export function keepOnFlag(F: FlagData, gi: number, p: Placement, area: FlagArea = WHOLE_FLAG): Placement {
+/** Moves (and if needed shrinks) a placement so emblem group `gi` of flag F stays inside a flag's area (flagBox(base)). */
+export function keepOnFlag(F: FlagData, gi: number, p: Placement, area: FlagArea): Placement {
   const [ax, ay, aw, ah] = area.box;
   const [, , bw, bh] = placedBounds(F, gi, p);
   const k = Math.min(1, aw / bw, ah / bh); // the covered box grows in step with the scale
@@ -490,9 +526,10 @@ export function emblemTransform(F: FlagData, gi: number, p: Placement): string {
 
 /**
  * Base flag's pattern, painted in the colours flag's colours, with all of the emblem flag's emblems
- * replacing the base's own. `places` has one entry per emblemGroups(emblem). Returns an SVG document.
+ * replacing the base's own. `places` has one entry per emblemGroups(emblem). Returns an SVG document
+ * at the base's own shape (centred, unstretched, if it's shown in a box of another shape).
  */
-export function composeParty(base: FlagData, colors: FlagData, emblem: FlagData, places: Placement[], width = W, height = H): string {
+export function composeParty(base: FlagData, colors: FlagData, emblem: FlagData, places: Placement[], width?: number, height = H): string {
   const ma = baseColors(base), mb = majorColors(colors.palette);
   const recolor = mb.length ? recolorer(colorMap(ma, mb)) : (s: string) => s;
   const gone = new Set(emblemGroups(base));
@@ -504,13 +541,15 @@ export function composeParty(base: FlagData, colors: FlagData, emblem: FlagData,
     })
     .join('');
   const defs = recolor(base.defs) + emblem.defs;
+  const bw = flagW(base);
+  const under = `<rect width="${bw}" height="${H}" fill="#fff"/>`; // white behind see-through bits (no white box around the flag)
   const frame = shapeFrame(base);
-  if (!frame) return svgDoc(defs, field + em, width, height);
-  return svgDoc(defs + frame.mask, frame.wrap(field + em), width, height, { viewBox: frame.viewBox, shaped: true });
+  if (!frame) return svgDoc(defs, under + field + em, width ?? bw, height, { viewBox: `0 0 ${bw} ${H}` });
+  return svgDoc(defs + frame.mask, frame.wrap(under + field + em), width ?? bw, height, { viewBox: frame.viewBox, shaped: true });
 }
 
 /**
- * For a base that isn't a rectangle (Nepal): a viewBox that centres it, and a mask that cuts
+ * For a base that isn't a rectangle (Nepal): its viewBox, and a mask that cuts
  * everything (emblems too) to its outline, which is the base's field painted white. Null for a
  * normal flag. Used by the party game and build mode.
  */
@@ -518,10 +557,9 @@ export function shapeFrame(base: FlagData): { viewBox: string; mask: string; wra
   const shape = flagShape(base);
   if (!shape) return null;
   const [sx, sy, sw, sh] = shape;
-  const r = (n: number) => Math.round(n * 100) / 100;
   const outline = base.leaves.filter((l) => l.k === 'f').map((l) => l.m.replace(/(fill|stroke)="(?!none")[^"]*"/g, '$1="#fff"')).join('');
   return {
-    viewBox: `${r(sx - (W - sw) / 2)} ${r(sy - (H - sh) / 2)} ${W} ${H}`,
+    viewBox: `0 0 ${flagW(base)} ${H}`,
     mask: `<mask id="flag-shape" maskUnits="userSpaceOnUse" x="${-10 * W}" y="${-10 * H}" width="${21 * W}" height="${21 * H}">${outline}</mask>`,
     wrap: (body) => `<g mask="url(#flag-shape)">${body}</g>`,
     middle: [sx + sw / 2, sy + sh / 2],

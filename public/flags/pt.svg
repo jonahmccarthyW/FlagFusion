@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 600 400" preserveAspectRatio="none"><rect width="600" height="400" fill="#f00" xmlns="http://www.w3.org/2000/svg"/><rect width="240" height="400" fill="#060" xmlns="http://www.w3.org/2000/svg"/><g fill="#ff0" fill-rule="evenodd" stroke="#000" stroke-width="0.573" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><g transform="scale(1.2 1.2) translate(0 0)"><rect width="600" height="400" fill="#f00" xmlns="http://www.w3.org/2000/svg"/><rect width="240" height="400" fill="#060" xmlns="http://www.w3.org/2000/svg"/><g fill="#ff0" fill-rule="evenodd" stroke="#000" stroke-width="0.573" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
 		<path d="m318.24,262.04c-30.21-0.91-168.74-87.38-169.69-101.15l7.6496-12.757c13.741,19.966,155.36,104.06,169.27,101.08l-7.2299,12.823"/>
 		<path d="m154.59,146.4c-2.7101,7.2937,36.149,31.318,82.903,59.754,46.752,28.434,87.065,46.006,90.053,43.486,0.18256-0.32544,1.4701-2.5409,1.352-2.5232-0.56001,0.84402-1.9234,1.1104-4.0506,0.49741-12.631-3.6433-45.575-18.765-86.374-43.506-40.798-24.743-76.294-47.544-81.811-57.232-0.38363-0.67116-0.65702-1.8962-0.60146-2.8487l-0.13405-0.002-1.1747,2.0532-0.16139,0.32191h-0.00088zm164.36,116.04c-0.51238,0.92957-1.4675,0.96044-3.2816,0.76112-11.3-1.2506-45.589-17.925-86.162-42.213-47.21-28.26-86.2-54.01-81.97-60.74l1.1509-2.0346,0.22665,0.0706c-3.8037,11.405,76.948,57.578,81.702,60.522,46.724,28.947,86.115,45.851,89.601,41.458l-1.2682,2.181v-0.002z"/>
 		<path d="m240.17,169.23c30.237-0.23901,67.55-4.1319,89.023-12.69l-4.6265-7.5168c-12.692,7.0247-50.21,11.644-84.652,12.335-40.736-0.37483-69.49-4.1681-83.897-13.835l-4.3672,8.0045c26.484,11.207,53.623,13.587,88.52,13.703"/>
@@ -54,4 +54,4 @@
 		<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmpt-quina" x="-20.799"/>
 		<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmpt-quina" x="20.745"/>
 		<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmpt-quina" y="25.784"/>
-	</g></svg></svg>
+	</g></g></svg>

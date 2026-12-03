@@ -30,11 +30,17 @@ const OVERRIDES = path.join(ROOT, 'scripts/overrides.json');
 const OUT_DATA = path.join(ROOT, 'public/data');
 const OUT_FLAGS = path.join(ROOT, 'public/flags');
 
-const W = 640;
+// Every flag is H flag units high and as wide as its real shape (W, set per flag by setWidth:
+// 640 for a 4:3 flag, 480 for Switzerland, 960 for the UK). Extraction runs one flag at a time.
+let W = 640;
 const H = 480;
-const RW = 320; // measuring resolution
-const RH = 240;
-const S = RW / W; // pixels per flag unit
+const S = 0.5; // measuring pixels per flag unit
+let RW = W * S; // measuring resolution
+const RH = H * S;
+function setWidth(w: number) {
+  W = w;
+  RW = Math.round(w * S);
+}
 const EDGE = 3; // flag units: "touches the edge" tolerance
 
 // Elements that never draw by themselves; they go into the defs pool.
@@ -60,11 +66,9 @@ interface Overrides {
     recolor?: Record<string, string>; // fix wrong colours in the source SVG: { "#3b5aa3": "#003893" }
     replace?: [string, string][]; // exact text swaps in the source SVG, e.g. a cut-out circle -> a real crescent path
     name?: string; // the name players see, when flag-icons' name isn't the usual one
+    covers?: number[]; // pieces painted in the background colour over an emblem: they become holes in the emblem pieces drawn before them (indexes as for holes)
     holes?: { cut: number[]; from: number[] }[]; // pieces "cut" become see-through holes in pieces "from" (indexes as before; every other override counts pieces after the holes are taken out)
-    wikimediaEmblem?: boolean; // use the detailed emblem from sources/wikimedia/<code>.svg (see scripts/wikimedia.ts)
     writing?: number[][]; // [from, to] piece ranges (final indexes, as in public/data) that are a country's name written on an emblem: hidden by the host setting "Hide names on emblems"
-    wikimediaDrop?: string[]; // with wikimediaEmblem: Wikimedia pieces whose markup contains one of these texts are left out of the emblem (e.g. a background panel)
-    wikimediaFlag?: boolean; // use the whole flag from sources/wikimedia/<code>.svg (stretched to 4:3), for flags flag-icons draws wrong (e.g. the French tricolour for territories with their own flag)
     noCanton?: boolean;
     cantonBox?: number[]; // exact canton box when the drawing spills past it
     noStriped?: boolean;
@@ -208,6 +212,11 @@ function measure(svg: string): Measure {
 
 function wrap(defs: string, body: string, width = RW): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${width}" height="${(width * H) / W}"><defs>${defs}</defs>${body}</svg>`;
+}
+
+/** The flag squashed into a 4:3 picture `width` wide (thumbnails and look-alike signatures are always 16 x 12). */
+function wrap43(defs: string, body: string, width: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${width}" height="${(width * 3) / 4}" preserveAspectRatio="none"><defs>${defs}</defs>${body}</svg>`;
 }
 
 const touches = (b: Box) => ({
@@ -365,33 +374,58 @@ function splitCompoundPaths(root: Element, inNonRender = false) {
   }
 }
 
-/** The flag-icons SVG, with any colour fixes from overrides.json applied, and the detailed
- *  Wikimedia emblem swapped in when the override asks for it. */
-function sourceSvg(code: string, ov: Overrides[string] = {}): string {
-  const extra = EXTRA_BY_CODE.get(code); // not in flag-icons: the Wikimedia drawing (a logo goes on a plain field)
-  let src = extra?.logoOn ? logoFlagSvg(code, extra.logoOn) : ov.wikimediaFlag || extra ? wikimediaFlagSvg(code) : fs.readFileSync(path.join(SRC, `${code}.svg`), 'utf8');
+/**
+ * The drawing a flag is cut up from, at its real shape (H high, `w` wide), with any colour fixes
+ * from overrides.json applied. It's the Wikimedia drawing (sources/true-shape, else
+ * sources/wikimedia); only flags with neither keep flag-icons' 4:3 drawing. The same drawing is the
+ * picture players see of the flag (public/flags).
+ */
+export function sourceSvg(code: string, ov: Overrides[string] = {}): { svg: string; w: number } {
+  const file = drawingFile(code);
+  let src: string, w: number;
+  if (file) ({ normalized: src, w } = readWikimedia(code, file));
+  else [src, w] = [fs.readFileSync(path.join(SRC, `${code}.svg`), 'utf8'), 640];
   for (const [from, to] of Object.entries(ov.recolor ?? {})) src = src.replace(new RegExp(from, 'gi'), to);
   for (const [from, to] of ov.replace ?? []) {
     if (!src.includes(from)) throw new Error(`${code}: override "replace" text not found: ${from}`);
     src = src.replace(from, to);
   }
-  if (ov.wikimediaEmblem) src = hybridSvg(code, src, ov);
-  return src;
+  return { svg: src, w };
 }
 
 const WIKI = path.join(ROOT, 'sources/wikimedia');
 
+const TRUE_SHAPE = path.join(ROOT, 'sources/true-shape');
+/** sources/wikimedia files that aren't the flag the game shows (Commons' Cocos (Keeling) Islands file is the Australian flag). */
+const NOT_TRUE_SHAPE = new Set(['cc']);
+
+/** The Wikimedia drawing of a flag, if there is one. */
+function drawingFile(code: string): string | null {
+  const files = [path.join(TRUE_SHAPE, `${code}.svg`), ...(NOT_TRUE_SHAPE.has(code) ? [] : [path.join(WIKI, `${code}.svg`)])];
+  return files.find((f) => fs.existsSync(f)) ?? null;
+}
+
 /**
- * The Wikimedia SVG of a flag, cleaned of editor data, ids prefixed (so they can't clash) and put on
- * the 640 x 480 canvas: scaled uniformly (fw x fh, top-left) or, with `stretch`, filling all of it.
+ * A Wikimedia SVG, cleaned of editor data, ids prefixed (so they can't clash) and scaled to H high
+ * at its own shape: `w` x H (w rounded to an even number, so measuring pixels come out whole).
  */
-function readWikimedia(code: string, stretch: boolean, file = path.join(WIKI, `${code}.svg`)): { normalized: string; fw: number; fh: number; inner: string; ns: string; presentation: string; vb: number[] } {
+function readWikimedia(code: string, file: string): { normalized: string; w: number } {
   let wm = fs.readFileSync(file, 'utf8')
     // drop editor annotations (Inkscape/Sodipodi) and metadata: they draw nothing and confuse renderers
     .replace(/<(sodipodi|inkscape):[\w-]+[^>]*\/>/g, '')
     .replace(/<(sodipodi|inkscape):([\w-]+)[^>]*>[\s\S]*?<\/\1:\2>/g, '')
     .replace(/<metadata[\s\S]*?<\/metadata>/g, '')
     .replace(/\s(sodipodi|inkscape|rdf|cc|dc):[\w-]+="[^"]*"/g, '');
+  // A shape drawn huge and scaled down by a tiny amount (Pakistan's and Niue's stars) is lost by the
+  // renderer's rounding: scale its numbers directly instead. Every number of points / a path without
+  // arcs scales the same way.
+  wm = wm.replace(/<(polygon|path)\b([^>]*?)\s(points|d)="([^"]*)"([^>]*?)\stransform="([^"]*?)\s*scale\(([\d.e-]+)\)"/g, (all, tag, a, attr, val, b, tf, k) => {
+    const f = +k;
+    if (!(f > 0 && f < 1e-3) || /[aA]/.test(val)) return all;
+    const scaled = val.replace(/-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g, (n: string) => String(Math.round(+n * f * 1e4) / 1e4));
+    const rest = tf.trim();
+    return `<${tag}${a} ${attr}="${scaled}"${b}${rest ? ` transform="${rest}"` : ''}`;
+  });
   const pre = `wm${code.replace(/[^a-z]/g, '')}-`;
   wm = wm
     .replace(/(\sid=")([^"]+)(")/g, (_, a, id, b) => a + pre + id + b)
@@ -402,105 +436,27 @@ function readWikimedia(code: string, stretch: boolean, file = path.join(WIKI, `$
   const vbAttr = root.getAttribute('viewBox');
   const num = (v: string | null) => parseFloat(v ?? '') || 0;
   const vb = vbAttr ? vbAttr.trim().split(/[\s,]+/).map(Number) : [0, 0, num(root.getAttribute('width')), num(root.getAttribute('height'))];
-  const s = Math.min(W / vb[2], H / vb[3]);
-  const sx = stretch ? W / vb[2] : s, sy = stretch ? H / vb[3] : s;
-  const fw = vb[2] * sx, fh = vb[3] * sy;
-  const inner = children(root).map((c) => serialize(c)).join('');
+  // Qatar's file draws in a 75 x 18 box stretched to its real 28:11 (preserveAspectRatio="none"): then
+  // the width and height give the shape.
+  const [aw, ah] = [num(root.getAttribute('width')), num(root.getAttribute('height'))];
+  const stretched = root.getAttribute('preserveAspectRatio') === 'none' && aw > 0 && ah > 0;
+  const w = Math.round(((stretched ? aw / ah : vb[2] / vb[3]) * H) / 2) * 2;
+  const [sx, sy] = [w / vb[2], H / vb[3]]; // the same, give or take the rounding (unless stretched)
+  // Sizes in % mean "of the drawing" (Paraíba's width="100%"): spell them out, as pieces get moved into groups.
+  const pct = (v: string, of: number) => String((parseFloat(v) / 100) * of);
+  const inner = children(root)
+    .map((c) => serialize(c))
+    .join('')
+    .replace(/\s(width|x|cx|x1|x2)="(-?[\d.]+)%"/g, (_, a, v) => ` ${a}="${pct(v, vb[2])}"`)
+    .replace(/\s(height|y|cy|y1|y2)="(-?[\d.]+)%"/g, (_, a, v) => ` ${a}="${pct(v, vb[3])}"`);
   const presentation = attrString(root, new Set([...ROOT_SKIP, 'preserveAspectRatio', 'class']));
   // keep the file's namespace declarations (Inkscape files use inkscape:/sodipodi: attributes)
   const ns = Array.from({ length: root.attributes.length }, (_, i) => root.attributes[i])
     .filter((a) => a.name.startsWith('xmlns:') && a.name !== 'xmlns:xlink')
     .map((a) => ` ${a.name}="${a.value}"`)
     .join('');
-  const normalized = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} viewBox="0 0 ${W} ${H}"><g transform="scale(${sx} ${sy}) translate(${-vb[0]} ${-vb[1]})"${presentation}>${inner}</g></svg>`;
-  return { normalized, fw, fh, inner, ns, presentation, vb };
-}
-
-const TRUE_SHAPE = path.join(ROOT, 'sources/true-shape');
-/** sources/wikimedia files that aren't the flag the game shows (not used for its picture). */
-const NOT_TRUE_SHAPE = new Set(['cc']);
-
-/**
- * The picture players see of a single flag (cards, solo, View flags, the reveal): its real shape,
- * 480 high and as wide as its ratio, from the Wikimedia drawing (sources/true-shape, else
- * sources/wikimedia). Flags with neither, and logos on a plain field, stay the 4:3 sourceSvg.
- * Only the picture: the parts players fuse (public/data) always come from the 4:3 drawing.
- */
-export function displaySvg(code: string, ov: Overrides[string] = {}): string {
-  const extra = EXTRA_BY_CODE.get(code);
-  if (extra?.logoOn) return sourceSvg(code, ov);
-  // (Commons' Cocos (Keeling) Islands file is the Australian flag now: that one stays 4:3)
-  const file = [path.join(TRUE_SHAPE, `${code}.svg`), ...(NOT_TRUE_SHAPE.has(code) ? [] : [path.join(WIKI, `${code}.svg`)])].find((f) => fs.existsSync(f));
-  if (!file) return sourceSvg(code, ov);
-  const { inner, ns, presentation, vb } = readWikimedia(code, false, file);
-  const k = H / vb[3];
-  const w = Math.round(vb[2] * k * 100) / 100;
-  // a nested <svg> with the file's own viewBox, so sizes like width="100%" still mean the file's own size
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} viewBox="0 0 ${w} ${H}"><svg width="${w}" height="${H}" viewBox="${vb.join(' ')}" preserveAspectRatio="none"${presentation}>${inner}</svg></svg>`;
-  // the colour fixes made for this Wikimedia drawing (whole-flag ones) apply here too
-  if (extra || ov.wikimediaFlag) for (const [from, to] of Object.entries(ov.recolor ?? {})) svg = svg.replace(new RegExp(from, 'gi'), to);
-  return svg;
-}
-
-/** A logo (a space agency's): centred on a plain 4:3 field, 70% of the flag's height at most. */
-function logoFlagSvg(code: string, field: string): string {
-  const { normalized, fw, fh } = readWikimedia(code, false);
-  const k = Math.min((0.7 * H) / fh, (0.8 * W) / fw);
-  const inner = normalized.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
-  const open = normalized.match(/^<svg[^>]*>/)![0];
-  return `${open}<rect width="${W}" height="${H}" fill="${field}"/><g transform="translate(${(W - fw * k) / 2} ${(H - fh * k) / 2}) scale(${k})">${inner}</g></svg>`;
-}
-
-/** The whole Wikimedia flag, stretched to 4:3 like flag-icons' flags. */
-function wikimediaFlagSvg(code: string): string {
-  return readWikimedia(code, true).normalized;
-}
-
-/**
- * flag-icons' field (stripes etc, already 4:3) with the emblem taken from the detailed Wikimedia
- * drawing of the same flag. The Wikimedia emblem is found where the flag-icons emblem sits (same
- * place relative to the flag), then fitted into the flag-icons emblem box without stretching.
- */
-export function hybridSvg(code: string, fiSrc: string, ov: Overrides[string] = {}): string {
-  // flag-icons pieces, to know where its emblem is and which pieces are field
-  // piece-number overrides are for the final pieces (with the Wikimedia emblem), not these
-  const fi = extractFlag(code, code, { ...ov, wikimediaEmblem: false, field: undefined, emblem: undefined, groups: undefined, writing: undefined }).data;
-  const emb = new Set(emblemGroupsOf(fi.groups, fi.leaves, fi.primary));
-  if (!emb.size) return fiSrc;
-  const T = emb.size ? [...emb].map((gi) => fi.groups[gi].b).reduce(union) : null;
-  if (!T) return fiSrc;
-
-  // Wikimedia flag, ids prefixed (so they can't clash), scaled uniformly into the 640 x 480 canvas
-  const { normalized, fw, fh } = readWikimedia(code, false);
-  const { defs: wmDefs, rawLeaves } = piecesOf(normalized);
-
-  // Where the emblem is on the Wikimedia flag: around the same centre (relative to the flag).
-  // Its size can differ a lot (flag-icons squeezes flags to 4:3 and often shrinks emblems), so the
-  // search area is generous, sized by the flag's height; pieces reaching the flag's edges are field.
-  const cx = ((T[0] + T[2] / 2) / W) * fw, cy = ((T[1] + T[3] / 2) / H) * fh;
-  const rw = Math.min(fw, ((T[2] / H) * fh) * 1.7), rh = Math.min(fh, ((T[3] / H) * fh) * 1.7);
-  const area: Box = [cx - rw / 2, cy - rh / 2, rw, rh];
-  const edge = 2;
-  const picked: { m: string; b: Box }[] = [];
-  for (const raw of rawLeaves) {
-    const { box } = measure(wrap(wmDefs, raw.m));
-    if (!box) continue;
-    const mx = box[0] + box[2] / 2, my = box[1] + box[3] / 2;
-    const reachesEdge = box[0] <= edge || box[1] <= edge || box[0] + box[2] >= fw - edge || box[1] + box[3] >= fh - edge;
-    const dropped = ov.wikimediaDrop?.some((t) => raw.m.includes(t));
-    if (mx >= area[0] && mx <= area[0] + area[2] && my >= area[1] && my <= area[1] + area[3] && !reachesEdge && box[2] < 0.9 * fw && !dropped)
-      picked.push({ m: raw.m, b: box });
-  }
-  if (!picked.length) {
-    console.log(`  ${code}: no Wikimedia emblem found in its area, keeping flag-icons`);
-    return fiSrc;
-  }
-  const E = picked.map((p) => p.b).reduce(union);
-  const k = Math.min(T[2] / E[2], T[3] / E[3]);
-  const ox = T[0] + (T[2] - E[2] * k) / 2, oy = T[1] + (T[3] - E[3] * k) / 2;
-  const field = fi.leaves.filter((l) => !emb.has(l.g)).map((l) => l.m).join('');
-  const emblem = `<g transform="translate(${ox} ${oy}) scale(${k}) translate(${-E[0]} ${-E[1]})">${picked.map((p) => p.m).join('')}</g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}"><defs>${fi.defs}${wmDefs}</defs>${field}${emblem}</svg>`;
+  const normalized = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} viewBox="0 0 ${w} ${H}"><g transform="scale(${sx} ${sy}) translate(${-vb[0]} ${-vb[1]})"${presentation}>${inner}</g></svg>`;
+  return { normalized, w };
 }
 
 /** Do two shapes touch (within 2 measuring pixels, about 4 flag units)? */
@@ -581,7 +537,8 @@ function piecesOf(src: string): { defs: string; rawLeaves: { m: string }[] } {
 }
 
 function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
-  const src = sourceSvg(code, ov);
+  const { svg: src, w } = sourceSvg(code, ov);
+  setWidth(w);
   const { defs: srcDefs, rawLeaves } = piecesOf(src);
   let defs = srcDefs;
 
@@ -597,8 +554,26 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   // Hand fix: pieces painted in the background colour to look like gaps (India's white disc, the
   // Star of David's insides) become real see-through holes, so they don't carry that colour onto
   // another flag. The flag itself looks the same.
+  // "covers": pieces painted in the background colour to hide part of an emblem (a crescent drawn as a
+  // white disc with a green disc over it). Each becomes a see-through hole in the emblem pieces drawn
+  // before it, so the trick doesn't carry the old background onto another flag.
+  if (ov.covers?.length) {
+    const fieldish = (b: Box) => {
+      const t = touches(b);
+      return ((t.l || t.t || t.r || t.b) && (b[2] >= 0.25 * W || b[3] >= 0.25 * H)) || boxArea(b) >= 0.5;
+    };
+    const hit = (a: Box, b: Box) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    const covers = new Set(ov.covers);
+    ov.holes = [
+      ...(ov.holes ?? []),
+      ...[...covers].sort((a, b) => a - b).map((c) => ({
+        cut: [c],
+        from: leaves.map((l, j) => (j < c && !covers.has(j) && !fieldish(l.b) && hit(l.b, leaves[c].b) ? j : -1)).filter((j) => j >= 0),
+      })),
+    ];
+  }
   if (ov.holes?.length) {
-    const R = 'x="-640" y="-480" width="1920" height="1440"';
+    const R = `x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}"`;
     const black = (m: string) => m.replace(/\b(fill|stroke)="(?!none")[^"]*"/g, '$1="black"');
     const cut = new Set(ov.holes.flatMap((h) => h.cut));
     ov.holes.forEach((h, n) => {
@@ -629,7 +604,30 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
 
   // Canton: field pieces in the top-left corner (not full-width / full-height).
   let canton: FlagData['canton'] = null;
-  if (!ov.noCanton) {
+  const bgUnder = (first: number, cb: Box): string | null => {
+    // Background colour under the canton: last full-flag field piece drawn before it.
+    for (let i = first - 1; i >= 0; i--) {
+      if (leaves[i].k === 'f' && inside(cb, leaves[i].b, 2)) return (leaves[i].m.match(/fill="(#[0-9a-f]{6})"/g) ?? []).pop()?.slice(6, 13) ?? null;
+    }
+    return null;
+  };
+  if (ov.cantonBox && !ov.noCanton) {
+    // A set corner box: its pieces are the ones mostly inside it, even ones a later piece cuts short
+    // (Chile's blue runs down under the red; the Union Jack's cross runs on under the blue).
+    const cb = ov.cantonBox as Box;
+    const members = leaves
+      .map((l, i) => {
+        if (l.b[2] >= 0.9 * W || l.b[3] >= 0.9 * H) return -1; // a whole-flag piece: the background
+        const ix = Math.max(0, Math.min(l.b[0] + l.b[2], cb[0] + cb[2]) - Math.max(l.b[0], cb[0]));
+        const iy = Math.max(0, Math.min(l.b[1] + l.b[3], cb[1] + cb[3]) - Math.max(l.b[1], cb[1]));
+        return ix * iy >= 0.5 * l.b[2] * l.b[3] ? i : -1;
+      })
+      .filter((i) => i >= 0);
+    if (members.length) {
+      canton = { b: roundBox(cb), bg: bgUnder(Math.min(...members), cb), leaves: members };
+      members.forEach((i) => (leaves[i].c = true));
+    }
+  } else if (!ov.noCanton) {
     const cornerField = leaves.filter((l) => {
       if (l.k !== 'f') return false;
       const x1 = l.b[0] + l.b[2], y1 = l.b[1] + l.b[3];
@@ -644,16 +642,7 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
       const members = leaves.map((l, i) => (inside(l.b, cb) ? i : -1)).filter((i) => i >= 0);
       // Needs something inside it: a plain coloured quarter (Norway, Dominican Rep.) is not a canton.
       if (anchored && sized && cover >= 0.45 && members.length >= 2) {
-        // Background colour under the canton: last full-flag field piece drawn before it.
-        const first = Math.min(...members);
-        let bg: string | null = null;
-        for (let i = first - 1; i >= 0; i--) {
-          if (leaves[i].k === 'f' && inside(cb, leaves[i].b, 2)) {
-            bg = (leaves[i].m.match(/fill="(#[0-9a-f]{6})"/g) ?? []).pop()?.slice(6, 13) ?? null;
-            break;
-          }
-        }
-        canton = { b: roundBox((ov.cantonBox as Box) ?? cb), bg, leaves: members };
+        canton = { b: roundBox(cb), bg: bgUnder(Math.min(...members), cb), leaves: members };
         members.forEach((i) => (leaves[i].c = true));
       }
     }
@@ -827,13 +816,13 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   const palette = paletteOf(leaves);
   // Field colours with the main emblem taken out (Japan -> just white).
   // Field colours with the emblems taken out (Japan -> just white). This is what a new colour scheme repaints.
-  const allEmblems = new Set(emblemGroupsOf(groups, leaves, primary));
+  const allEmblems = new Set(emblemGroupsOf(groups, leaves, primary, W));
   const fieldPalette = paletteOf(leaves.filter((l) => !allEmblems.has(l.g)));
   const fieldColors = majorColors(fieldPalette).length; // same rule as a colours flag, on the field alone
 
   // Tiny thumbnails: 32px for spotting look-alike flags here, 16px stored for the game.
-  const thumb = renderRGBA(wrap(defs, leaves.map((l) => l.m).join(''), 32), 32);
-  const t16 = renderRGBA(wrap(defs, leaves.map((l) => l.m).join(''), 16), 16);
+  const thumb = renderRGBA(wrap43(defs, leaves.map((l) => l.m).join(''), 32), 32);
+  const t16 = renderRGBA(wrap43(defs, leaves.map((l) => l.m).join(''), 16), 16);
   const rgb16 = Buffer.alloc((t16.px.length / 4) * 3);
   for (let p = 0; p < t16.px.length / 4; p++) for (let k = 0; k < 3; k++) rgb16[p * 3 + k] = t16.px[p * 4 + k];
 
@@ -846,7 +835,7 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   const sigSvg = (vb: Box, body: string, w: number, h: number, par = 'none') =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(' ')}" width="${w}" height="${h}" preserveAspectRatio="${par}"><defs>${defs}</defs>${body}</svg>`;
   const markupOf = (idx: number[]) => idx.map((i) => leaves[i].m).join('');
-  const baseSig = rgbOf(renderRGBA(wrap(defs, leaves.filter((l) => primary < 0 || l.g !== primary).map((l) => l.m).join(''), 16), 16, '#ffffff').px);
+  const baseSig = rgbOf(renderRGBA(wrap43(defs, leaves.filter((l) => primary < 0 || l.g !== primary).map((l) => l.m).join(''), 16), 16, '#ffffff').px);
   const emblemSig =
     primary >= 0 ? rgbOf(renderRGBA(sigSvg(groups[primary].b, markupOf(groups[primary].leaves), 16, 16, 'xMidYMid meet'), 16, '#808080').px) : null;
   const cantonSig = canton
@@ -868,7 +857,7 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   };
   const layout = layoutOf(rgb16, palette);
   // The same with all emblems taken off: the pattern a party "base" really shows.
-  const field16 = rgbOf(renderRGBA(wrap(defs, leaves.filter((l) => !allEmblems.has(l.g)).map((l) => l.m).join(''), 16), 16, '#ffffff').px);
+  const field16 = rgbOf(renderRGBA(wrap43(defs, leaves.filter((l) => !allEmblems.has(l.g)).map((l) => l.m).join(''), 16), 16, '#ffffff').px);
   const fieldLayout = layoutOf(field16, fieldPalette);
 
   if (!fieldLeaves.length) warnings.push('no field pieces');
@@ -879,6 +868,7 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   const data: FlagData = {
     code,
     name,
+    w: W,
     defs,
     leaves: leaves.map(({ area, color, mask, ...l }, i) => ({ ...l, b: roundBox(l.b), ...((ov.writing ?? []).some(([a, z]) => i >= a && i <= z) ? { t: true } : {}) })),
     groups,
@@ -890,6 +880,7 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   const meta: FlagMeta = {
     code,
     name,
+    w: W,
     emblem: primary >= 0 ? groups[primary].b : null,
     emblems: groups.map((g) => g.b),
     canton: canton ? canton.b : null,
@@ -939,7 +930,7 @@ function worker(dir: string, codes: string[]) {
     try {
       const { data, meta, thumb, sigs } = extractFlag(code, ov?.name ?? names.get(code)!, ov);
       fs.writeFileSync(path.join(OUT_DATA, 'flags', `${code}.json`), JSON.stringify(data));
-      fs.writeFileSync(path.join(OUT_FLAGS, `${code}.svg`), displaySvg(code, ov)); // the real shape (with any colour fixes)
+      fs.writeFileSync(path.join(OUT_FLAGS, `${code}.svg`), sourceSvg(code, ov).svg); // the drawing it was cut from (real shape, colour fixes)
       const g = data.groups.length;
       console.log(
         `${code.padEnd(7)} ${String(data.leaves.length).padStart(4)} pieces  ${g} emblem group${g === 1 ? ' ' : 's'}` +

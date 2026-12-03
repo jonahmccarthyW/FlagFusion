@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><svg width="960" height="480" viewBox="0 0 1200 600" preserveAspectRatio="none"><clipPath id="wmautas-c" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><g transform="scale(0.8 0.8) translate(0 0)"><clipPath id="wmautas-c" xmlns="http://www.w3.org/2000/svg">
   <path d="M0,0V150H700V300H600zM0,300V350H300V0H600z"/>
  </clipPath><rect width="1200" height="600" fill="#012169" xmlns="http://www.w3.org/2000/svg"/><g fill="none" xmlns="http://www.w3.org/2000/svg">
   <path d="m0 0 600 300m0-300-600 300" stroke="#fff" stroke-width="60"/>
@@ -93,4 +93,4 @@
   <path d="m876.6 276.89c2.1205 3.3928 3.3928 6.7855 3.8168 10.178.8482-3.6755-.42409-7.0683-3.8168-10.178z"/>
   <path d="m876.32 287.91c3.3928 5.3719 5.3719 11.168 6.0787 16.964.84819-7.0682-1.2723-12.864-6.0787-16.964z"/>
   <path d="m879.43 275.9c6.3614 9.7542 9.1887 19.508 3.6755 29.404 6.5028-10.461 6.3614-20.357-3.6755-29.404z"/>
- </g></svg></svg>
+ </g></g></svg>

@@ -3,7 +3,7 @@
 
 import { flagUrl, loadFlag } from './data';
 import { el, esc } from './dom';
-import { colorMap as colorMapOf, defaultPlacements, emblemGroups, flagArea, H, keepOnFlag, majorColors, recolorer, shapeFrame, snapToCorner, W } from './fusion';
+import { clipToFlag, colorMap as colorMapOf, defaultPlacements, emblemGroups, emblemsBox, flagArea, flagBox, flagW, H, keepOnFlag, majorColors, ownSpot, recolorer, shapeFrame, snapToCorner, W } from './fusion';
 import { flagSet, REGION_GROUP_NAME, REGION_GROUPS, type RegionGroup, regionGroup, type SetChoice, setAllowed } from './sets';
 import type { Box, FlagData, FlagMeta } from './types';
 
@@ -167,7 +167,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
     return `translate(${r(l.x)} ${r(l.y)}) scale(${r(l.s)}) translate(${r(-l.from[0])} ${r(-l.from[1])})`;
   }
 
-  /** Everything except the selection outline. A base that isn't a rectangle (Nepal) is centred and everything is cut to its outline. */
+  /** Everything except the selection outline, at the base's own shape. A base that isn't a rectangle (Nepal) cuts everything to its outline. */
   function content(): { defs: string; body: string; viewBox: string; shaped: boolean } {
     const base = state.base!;
     const map = colorMap();
@@ -183,9 +183,10 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
         return `<g data-layer="${l.id}" transform="${transformOf(l)}">${l.code === base.code ? recolor(markup) : markup}</g>`;
       })
       .join('');
+    const under = `<rect width="${flagW(base)}" height="${H}" fill="#fff"/>`; // white behind see-through bits
     const frame = shapeFrame(base);
-    if (!frame) return { defs, body: field + layers, viewBox: `0 0 ${W} ${H}`, shaped: false };
-    return { defs: defs + frame.mask, body: frame.wrap(field + layers), viewBox: frame.viewBox, shaped: true };
+    if (!frame) return { defs, body: clipToFlag(under + field + layers, flagW(base)), viewBox: `0 0 ${flagW(base)} ${H}`, shaped: false };
+    return { defs: defs + frame.mask, body: frame.wrap(under + field + layers), viewBox: frame.viewBox, shaped: true };
   }
 
   function render() {
@@ -321,12 +322,17 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
 
   async function setBase(code: string) {
     const base = await get(code);
+    const was = state.base ? flagW(state.base) : flagW(base);
     state.base = base;
-    // Just the base, without its own emblems (add them from the Emblems tab); added emblems stay.
+    // Just the base, without its own emblems (add them from the Emblems tab); added emblems stay, at
+    // the same place relative to the flag if it's a different width (centres move, sizes don't).
+    for (const l of state.layers) {
+      const w = l.from[2] * l.s;
+      l.x = ((l.x + w / 2) / was) * flagW(base) - w / 2;
+    }
     // On a base that isn't a rectangle (Nepal) they'd be cut off outside it: move them onto it.
-    const area = flagArea(base);
-    if (area)
-      for (const l of state.layers) Object.assign(l, keepOnFlag(flags.get(l.code)!, l.group, { x: l.x, y: l.y, s: l.s }, area));
+    if (flagArea(base))
+      for (const l of state.layers) Object.assign(l, keepOnFlag(flags.get(l.code)!, l.group, { x: l.x, y: l.y, s: l.s }, flagBox(base)));
     state.selected = -1;
     render();
     refreshTab();
@@ -357,10 +363,16 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
     // On a base that isn't a rectangle (Nepal), their own spot is often off it (cut away): fit them
     // into the base's emblem spot instead, as the party game does.
     const fitted = !center && state.base && flagArea(state.base) ? defaultPlacements(state.base, f) : null;
-    const added = groups.map((gi, k): Layer => {
+    // Its own spot: the same place relative to the flag (flags can be different widths), its own size.
+    const all = emblemsBox(f);
+    const own = ownSpot(all, flagW(f), flagW(state.base ?? f));
+    const k = own[2] / all[2];
+    const added = groups.map((gi, n): Layer => {
       const b = f.groups[gi].b;
-      const p = fitted?.[k];
-      return p ? { id: nextId++, code, group: gi, from: b, x: p.x, y: p.y, s: p.s, batch } : { id: nextId++, code, group: gi, from: b, x: b[0] + dx, y: b[1] + dy, s: 1, batch };
+      const p = fitted?.[n];
+      if (p) return { id: nextId++, code, group: gi, from: b, x: p.x, y: p.y, s: p.s, batch };
+      if (center) return { id: nextId++, code, group: gi, from: b, x: b[0] + dx, y: b[1] + dy, s: 1, batch };
+      return { id: nextId++, code, group: gi, from: b, x: own[0] + (b[0] - all[0]) * k, y: own[1] + (b[1] - all[1]) * k, s: k, batch };
     });
     state.layers.push(...added);
     state.selected = added[0].id;
@@ -451,15 +463,16 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
       // Snap to its original spot, the base flag's main emblem spot, the four corners, or the middle lines.
       const w = l.from[2] * l.s, h = l.from[3] * l.s;
       const cx = l.x + w / 2, cy = l.y + h / 2;
-      const spots: [number, number][] = [[l.from[0] + l.from[2] / 2, l.from[1] + l.from[3] / 2]];
       const base = state.base!;
+      const own = ownSpot(l.from, flagW(flags.get(l.code)!), flagW(base)); // its own spot, on this base
+      const spots: [number, number][] = [[own[0] + own[2] / 2, own[1] + own[3] / 2]];
       if (base.primary >= 0) {
         const b = base.groups[base.primary].b;
         spots.push([b[0] + b[2] / 2, b[1] + b[3] / 2]);
       }
       const spot = snapping ? spots.find(([sx, sy]) => Math.hypot(cx - sx, cy - sy) < SNAP) : undefined;
       // corners only on a rectangular base (Nepal's outline has no corners there)
-      const corner = snapping && !flagArea(base) ? snapToCorner(l.x, l.y, w, h, SNAP) : null;
+      const corner = snapping && !flagArea(base) ? snapToCorner(l.x, l.y, w, h, SNAP, flagW(base)) : null;
       if (spot) {
         l.x = spot[0] - w / 2;
         l.y = spot[1] - h / 2;
@@ -467,7 +480,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
         [l.x, l.y] = corner;
       } else if (snapping) {
         // The flag's vertical and horizontal middle lines, each on its own (Nepal's own middle).
-        const [mx, my] = shapeFrame(base)?.middle ?? [W / 2, H / 2];
+        const [mx, my] = shapeFrame(base)?.middle ?? [flagW(base) / 2, H / 2];
         if (Math.abs(cx - mx) < SNAP) l.x = mx - w / 2;
         if (Math.abs(cy - my) < SNAP) l.y = my - h / 2;
       }
@@ -656,12 +669,13 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
   async function savePng() {
     if (!state.base) return;
     const { defs, body, viewBox } = content();
-    const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${W * 2}" height="${H * 2}"><defs>${defs}</defs>${body}</svg>`;
+    const fw = flagW(state.base);
+    const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${fw * 2}" height="${H * 2}"><defs>${defs}</defs>${body}</svg>`;
     const img = new Image();
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc);
     await img.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = W * 2;
+    canvas.width = fw * 2;
     canvas.height = H * 2;
     canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
     canvas.toBlob((blob) => {

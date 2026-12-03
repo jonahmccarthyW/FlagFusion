@@ -9,83 +9,62 @@
   },
   "ir": {
     "emblemBox": [
-      240,
+      315.0,
       162,
-      160,
+      210.0,
       150
     ],
     "note": "only the centre emblem; the script bands are field"
   },
   "lk": {
     "emblemBox": [
-      285,
-      120,
-      280,
-      235
+      430,
+      70,
+      400,
+      330
     ],
-    "note": "green/orange bands and the maroon panel are field; the lion is the main emblem, the four corner bo leaves are another",
-    "wikimediaEmblem": true,
-    "wikimediaDrop": [
-      "M424 206h720v488H424z"
-    ],
-    "emblem": [
-      4,
-      5,
-      6,
-      7
-    ],
-    "groups": [
-      [
-        4,
-        5,
-        6,
-        7
-      ]
-    ]
+    "note": "green/orange bands, the maroon panel and the corner bo leaves are field; the lion is the emblem"
   },
   "ai": {
     "cantonBox": [
+      0.0,
       0,
-      0,
-      320,
+      480.0,
       240
     ],
     "note": "Union Jack is drawn oversized and masked; clip it to the real canton"
   },
   "tm": {
     "emblemBox": [
-      240,
+      270.0,
       35,
-      180,
+      202.5,
       150
     ],
     "note": "carpet strip is field, crescent+stars are the emblem"
   },
-  "aq": {
-    "emblem": [
-      1
-    ],
-    "note": "the continent is the emblem (its box is big enough to look like field)"
-  },
-  "ag": {
-    "field": [
-      2
-    ],
-    "note": "blue band is part of the field, only the sun is the emblem"
-  },
-  "gb-wls": {
-    "emblem": [
-      2,
-      3
-    ],
-    "note": "the red dragon body is the emblem (its box is big enough to look like field)"
-  },
   "mw": {
-    "field": [
-      36
-    ],
     "mergeEmblems": true,
-    "note": "the black bar under the sun belongs to the black stripe; the sun (rays don't touch its middle) is one emblem"
+    "note": "the sun and its rays are one emblem; the black between the rays and over the sun's lower half is cut out (covers)",
+    "covers": [
+      3,
+      5,
+      7,
+      9,
+      11,
+      13,
+      15,
+      17,
+      19,
+      21,
+      23,
+      25,
+      27,
+      29,
+      31,
+      33,
+      34
+    ]
   },
   "ba": {
     "mergeEmblems": true,
@@ -102,39 +81,20 @@
   "mo": {
     "mergeEmblems": true,
     "note": "lotus, bridge and water are one emblem; the five stars are another",
-    "groups": [
-      [
-        1,
-        8,
-        9,
-        16,
-        17
-      ]
+    "covers": [
+      3,
+      4,
+      12,
+      13,
+      16,
+      17,
+      31,
+      32
     ]
   },
   "mn": {
     "mergeEmblems": true,
-    "note": "the Soyombo symbol is one emblem; its red bits are see-through",
-    "holes": [
-      {
-        "cut": [
-          3
-        ],
-        "from": [
-          2
-        ]
-      },
-      {
-        "cut": [
-          13,
-          14,
-          15
-        ],
-        "from": [
-          12
-        ]
-      }
-    ]
+    "note": "the Soyombo symbol is one emblem; its red bits are see-through"
   },
   "pc": {
     "mergeEmblems": true,
@@ -179,54 +139,6 @@
     "mergeEmblems": true,
     "note": "the three diamonds are one emblem"
   },
-  "kz": {
-    "note": "the sun and the eagle are separate parts; the ornament strip is another",
-    "groups": [
-      [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15,
-        16,
-        17,
-        18,
-        19,
-        20,
-        21,
-        22,
-        23,
-        24,
-        25,
-        26,
-        27,
-        28,
-        29,
-        30,
-        31,
-        32,
-        33
-      ],
-      [
-        34,
-        35,
-        36,
-        37,
-        38,
-        39
-      ]
-    ]
-  },
   "mh": {
     "recolor": {
       "#3b5aa3": "#003893",
@@ -236,116 +148,31 @@
   },
   "va": {
     "name": "Vatican",
-    "note": "flag-icons calls it Holy See",
-    "wikimediaEmblem": true
+    "note": "flag-icons calls it Holy See"
   },
-  "md": {
-    "wikimediaEmblem": true
-  },
-  "bo": {
-    "wikimediaEmblem": true,
-    "writing": [
-      [
-        706,
-        712
-      ]
-    ],
-    "note": "name written on the emblem: BOLIVIA"
-  },
-  "ec": {
-    "wikimediaEmblem": true
-  },
-  "mx": {
-    "wikimediaEmblem": true
-  },
-  "gt": {
-    "wikimediaEmblem": true
-  },
-  "ht": {
-    "wikimediaEmblem": true
-  },
-  "sv": {
-    "wikimediaEmblem": true,
-    "writing": [
-      [
-        2,
-        42
-      ]
-    ],
-    "note": "name written on the emblem: REPUBLICA DE EL SALVADOR EN LA AMERICA CENTRAL"
-  },
-  "ni": {
-    "wikimediaEmblem": true,
-    "writing": [
-      [
-        2,
-        37
-      ]
-    ],
-    "note": "name written on the emblem: REPUBLICA DE NICARAGUA AMERICA CENTRAL"
-  },
-  "sm": {
-    "wikimediaEmblem": true
-  },
-  "mp": {
-    "wikimediaEmblem": true
-  },
-  "sh-ta": {
-    "wikimediaEmblem": true
-  },
-  "sh-ac": {
-    "wikimediaEmblem": true
-  },
-  "gs": {
-    "wikimediaEmblem": true
-  },
-  "es": {
-    "wikimediaEmblem": true
-  },
-  "me": {
-    "wikimediaEmblem": true
-  },
-  "af": {
-    "wikimediaEmblem": true
-  },
+  "md": {},
+  "ec": {},
+  "mx": {},
+  "gt": {},
+  "ht": {},
+  "sm": {},
+  "mp": {},
+  "sh-ta": {},
+  "sh-ac": {},
+  "gs": {},
+  "es": {},
+  "me": {},
+  "af": {},
   "vg": {
-    "wikimediaEmblem": true
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
   },
-  "om": {
-    "wikimediaEmblem": true
-  },
-  "sx": {
-    "wikimediaEmblem": true
-  },
-  "mv": {
-    "replace": [
-      [
-        "<circle cx=\"350\" cy=\"240\" r=\"80\" fill=\"#fff\"/>",
-        "<path fill=\"#fff\" d=\"M365 161.42A80 80 0 1 0 365 318.58A80 80 0 0 1 365 161.42Z\"/>"
-      ],
-      [
-        "<circle cx=\"380\" cy=\"240\" r=\"80\" fill=\"#007e3a\"/>",
-        ""
-      ]
-    ],
-    "field": [
-      1
-    ],
-    "note": "the green panel is part of the field, only the crescent is the emblem; the crescent is drawn as a real crescent instead of a white circle with a green circle over it"
-  },
-  "az": {
-    "replace": [
-      [
-        "<circle cx=\"304\" cy=\"240\" r=\"72\" fill=\"#fff\"/>",
-        "<path fill=\"#fff\" d=\"M361.5 196.67A72 72 0 1 0 361.5 283.33A60 60 0 1 1 361.5 196.67Z\"/>"
-      ],
-      [
-        "<circle cx=\"320\" cy=\"240\" r=\"60\" fill=\"#ed2939\"/>",
-        ""
-      ]
-    ],
-    "note": "crescent drawn as a real crescent instead of a circle with a background-coloured circle over it (that circle travelled with the emblem)"
-  },
+  "om": {},
+  "sx": {},
   "cc": {
     "replace": [
       [
@@ -359,32 +186,6 @@
     ],
     "note": "crescent drawn as a real crescent instead of a circle with a background-coloured circle over it (that circle travelled with the emblem)"
   },
-  "eh": {
-    "replace": [
-      [
-        "<circle cx=\"352.3\" cy=\"255.3\" r=\"68.1\" fill=\"#c4111b\"/>",
-        "<path fill=\"#c4111b\" d=\"M365.1 188.41A68.1 68.1 0 1 0 365.1 322.19A68.1 68.1 0 0 1 365.1 188.41Z\"/>"
-      ],
-      [
-        "<circle cx=\"377.9\" cy=\"255.3\" r=\"68.1\" fill=\"#fff\"/>",
-        ""
-      ]
-    ],
-    "note": "crescent drawn as a real crescent instead of a circle with a background-coloured circle over it (that circle travelled with the emblem)"
-  },
-  "uz": {
-    "replace": [
-      [
-        "<circle cx=\"134.4\" cy=\"76.8\" r=\"57.6\" fill=\"#fff\"/>",
-        "<path fill=\"#fff\" d=\"M144 20.01A57.6 57.6 0 1 0 144 133.59A57.6 57.6 0 0 1 144 20.01Z\"/>"
-      ],
-      [
-        "<circle cx=\"153.6\" cy=\"76.8\" r=\"57.6\" fill=\"#0099b5\"/>",
-        ""
-      ]
-    ],
-    "note": "crescent drawn as a real crescent instead of a circle with a background-coloured circle over it (that circle travelled with the emblem)"
-  },
   "ws": {
     "mergeEmblems": true,
     "note": "the Southern Cross is one emblem"
@@ -393,387 +194,17 @@
     "mergeEmblems": true,
     "note": "the two stars are one emblem"
   },
-  "pg": {
-    "holes": [
-      {
-        "cut": [
-          3
-        ],
-        "from": [
-          2
-        ]
-      }
-    ],
-    "groups": [
-      [
-        3,
-        4,
-        5,
-        6,
-        7
-      ]
-    ],
-    "note": "the red streak in the bird is the flag showing through (a hole, so it isn't red on other flags); the Southern Cross is one emblem; the bird is separate"
-  },
-  "au": {
-    "groups": [
-      [
-        8,
-        9,
-        10,
-        11,
-        12
-      ]
-    ],
-    "note": "the Southern Cross is one emblem; the Commonwealth star is separate"
-  },
   "hm": {
     "exclude": true,
     "note": "no flag of its own (same as Australia)"
   },
-  "tk": {
-    "groups": [
-      [
-        1,
-        2
-      ],
-      [
-        3,
-        4,
-        5,
-        6
-      ]
-    ],
-    "note": "the canoe (with its bottom line) is one emblem, the Southern Cross another"
-  },
-  "as": {
-    "emblem": [
-      3
-    ],
-    "note": "black outline under the eagle is part of the emblem, not the field"
-  },
-  "km": {
-    "groups": [
-      [
-        5
-      ],
-      [
-        6,
-        7,
-        8,
-        9
-      ]
-    ],
-    "note": "crescent and the four stars are separate parts"
-  },
-  "nf": {
-    "holes": [
-      {
-        "cut": [
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          17,
-          18,
-          19,
-          20,
-          21,
-          22,
-          23,
-          24,
-          25,
-          26,
-          27,
-          28,
-          29,
-          30,
-          31
-        ],
-        "from": [
-          3
-        ]
-      }
-    ],
-    "note": "the white details inside the tree are see-through"
-  },
-  "il": {
-    "holes": [
-      {
-        "cut": [
-          4,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11
-        ],
-        "from": [
-          3,
-          5
-        ]
-      }
-    ],
-    "note": "the insides of the Star of David are see-through"
-  },
-  "tw": {
-    "holes": [
-      {
-        "cut": [
-          51
-        ],
-        "from": [
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          17,
-          18,
-          19,
-          20,
-          21,
-          22,
-          23,
-          24,
-          25,
-          26,
-          27,
-          28,
-          29,
-          30,
-          31,
-          32,
-          33,
-          34,
-          35,
-          36,
-          37,
-          38,
-          39,
-          40,
-          41,
-          42,
-          43,
-          44,
-          45,
-          46,
-          47,
-          48,
-          49,
-          50
-        ]
-      }
-    ],
-    "note": "the blue ring of the sun is see-through: the emblem is just the white sun"
-  },
-  "in": {
-    "holes": [
-      {
-        "cut": [
-          4
-        ],
-        "from": [
-          3
-        ]
-      }
-    ],
-    "note": "the white inside the wheel is see-through"
-  },
-  "kp": {
-    "holes": [
-      {
-        "cut": [
-          5
-        ],
-        "from": [
-          4
-        ]
-      }
-    ],
-    "note": "the red star is a see-through hole in the white disc"
-  },
-  "bi": {
-    "field": [
-      5
-    ],
-    "note": "the white disc is part of the base; only the three stars are the emblem"
-  },
-  "tr": {
-    "holes": [
-      {
-        "cut": [
-          2
-        ],
-        "from": [
-          1
-        ]
-      }
-    ],
-    "groups": [
-      [
-        2
-      ]
-    ],
-    "note": "the red disc is a hole that makes the crescent; the star is its own part (piece 2 once the hole is out)"
-  },
-  "sa": {
-    "holes": [
-      {
-        "cut": [
-          13,
-          25,
-          34,
-          35,
-          36
-        ],
-        "from": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          14,
-          15,
-          16,
-          17,
-          18,
-          19,
-          20,
-          21,
-          22,
-          23,
-          24,
-          26,
-          27,
-          28,
-          29,
-          30,
-          31,
-          32,
-          33
-        ]
-      }
-    ],
-    "note": "the green bits in the writing and sword are see-through"
-  },
-  "rw": {
-    "replace": [
-      [
-        "<circle r=\"34.3\" fill=\"#e5be01\" stroke=\"#00a1de\" stroke-width=\"3.4\"/>",
-        "<circle r=\"34.3\" fill=\"none\" stroke=\"#00a1de\" stroke-width=\"3.4\"/><circle r=\"32.6\" fill=\"#e5be01\"/>"
-      ]
-    ],
-    "holes": [
-      {
-        "cut": [
-          7
-        ],
-        "from": [
-          3,
-          4,
-          5,
-          6
-        ]
-      }
-    ],
-    "note": "the blue ring round the sun is a see-through gap (split out of the disc, then made a hole in the rays)"
-  },
-  "lb": {
-    "holes": [
-      {
-        "cut": [
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          17,
-          18,
-          19,
-          20,
-          21,
-          22,
-          23
-        ],
-        "from": [
-          3
-        ]
-      }
-    ],
-    "note": "the white details in the cedar are see-through"
-  },
-  "ls": {
-    "holes": [
-      {
-        "cut": [
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          17,
-          18
-        ],
-        "from": [
-          3
-        ]
-      }
-    ],
-    "note": "the white marks along the bottom of the hat are see-through"
-  },
   "gf": {
-    "wikimediaFlag": true,
     "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
   },
   "gp": {
-    "wikimediaFlag": true,
     "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
   },
   "yt": {
-    "wikimediaFlag": true,
     "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia; name written on the emblem: MAYOTTE; the letters of MAYOTTE are one part; the whole middle (shield, mermaids, MAYOTTE) is one emblem",
     "writing": [
       [
@@ -784,11 +215,9 @@
     "mergeEmblems": true
   },
   "re": {
-    "wikimediaFlag": true,
     "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
   },
   "bl": {
-    "wikimediaFlag": true,
     "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia; name written on the emblem: OUANALAO (the island's own name)",
     "writing": [
       [
@@ -798,17 +227,15 @@
     ]
   },
   "pm": {
-    "wikimediaFlag": true,
     "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia. Only the ship is the emblem: the Basque/Breton/Norman panel and the waves are field",
     "emblemBox": [
-      190,
+      213.8,
       30,
-      430,
+      483.8,
       362
     ]
   },
   "wf": {
-    "wikimediaFlag": true,
     "note": "flag-icons draws the French tricolour; this is the local flag from Wikimedia"
   },
   "cp": {
@@ -839,71 +266,6 @@
     "exclude": true,
     "note": "no flag of its own (same as Norway)"
   },
-  "cx": {
-    "holes": [
-      {
-        "cut": [
-          5
-        ],
-        "from": [
-          4
-        ]
-      }
-    ],
-    "note": "the bird's eye is the flag showing through (a hole, so it isn't green on other flags)"
-  },
-  "na": {
-    "holes": [
-      {
-        "cut": [
-          5
-        ],
-        "from": [
-          4
-        ]
-      }
-    ],
-    "note": "the ring between the sun's rays and its disc is the flag showing through (a hole, so it isn't blue on other flags)"
-  },
-  "nu": {
-    "groups": [
-      [
-        9,
-        10
-      ],
-      [
-        11,
-        12,
-        13,
-        14
-      ]
-    ],
-    "note": "the star in the blue disc is one emblem; the four small stars are another"
-  },
-  "ke": {
-    "replace": [
-      [
-        "<path fill=\"#b00\" d=\"M640.5 168H377c-9-24-39-72-57-72s-48 48-57 72H-.2v144H263c9 24 39 72 57 72s48-48 57-72h263.5z\"/>",
-        "<path fill=\"#b00\" d=\"M-.2 168h640.7v144H-.2z\"/><path fill=\"#b00\" d=\"M320 96c18 0 48 48 57 72c9 24 15 48 15 72s-6 48-15 72c-9 24-39 72-57 72s-48-48-57-72c-9-24-15-48-15-72s6-48 15-72c9-24 39-72 57-72z\"/>"
-      ]
-    ],
-    "note": "the red stripe and the red of the shield are separate pieces, so the shield keeps its red as an emblem and the base is a plain stripe"
-  },
-  "py": {
-    "replace": [
-      [
-        "<circle cx=\"300\" cy=\"165\" r=\"42.2\" stroke-width=\"1.1\"/>",
-        "<circle cx=\"300\" cy=\"165\" r=\"42.2\" stroke-width=\"1.1\" fill=\"#fff\"/>"
-      ]
-    ],
-    "note": "the seal gets its white disc, so it isn't see-through on other flags; name written on the emblem: REPUBLICA DEL PARAGUAY",
-    "writing": [
-      [
-        6,
-        25
-      ]
-    ]
-  },
   "eac": {
     "writing": [
       [
@@ -916,33 +278,6 @@
       ]
     ],
     "note": "name written on the emblem: JUMUIYA YA AFRIKA MASHARIKI and EAC"
-  },
-  "gu": {
-    "writing": [
-      [
-        13,
-        16
-      ]
-    ],
-    "note": "name written on the emblem: GUAM"
-  },
-  "do": {
-    "writing": [
-      [
-        180,
-        198
-      ]
-    ],
-    "note": "name written on the emblem: REPUBLICA DOMINICANA"
-  },
-  "vi": {
-    "note": "name written on the emblem: the V and I (Virgin Islands)",
-    "writing": [
-      [
-        91,
-        92
-      ]
-    ]
   },
   "er": {
     "recolor": {
@@ -972,9 +307,9 @@
   "au-nt": {
     "mergeBoxes": [
       [
+        0.0,
         0,
-        0,
-        213,
+        319.5,
         480
       ]
     ],
@@ -987,5 +322,350 @@
   "ch-nw": {
     "mergeEmblems": true,
     "note": "the emblem is one piece (it was split into several)"
+  },
+  "ky": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "ck": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "fj": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "ms": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "nu": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "pn": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "sh-hl": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "tc": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "tv": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "au-navy": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "nz-navy": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "au-nsw": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "au-qld": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "au-sa": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "au-tas": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "us-hawaii": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      240
+    ]
+  },
+  "my": {
+    "cantonBox": [
+      0,
+      0,
+      480,
+      274
+    ]
+  },
+  "cl": {
+    "cantonBox": [
+      0,
+      0,
+      240,
+      240
+    ]
+  },
+  "gr": {
+    "cantonBox": [
+      0,
+      0,
+      267,
+      267
+    ]
+  },
+  "lr": {
+    "cantonBox": [
+      0,
+      0,
+      218,
+      218
+    ]
+  },
+  "aq": {
+    "emblem": [
+      1
+    ]
+  },
+  "ag": {
+    "field": [
+      3
+    ]
+  },
+  "bi": {
+    "field": [
+      2
+    ]
+  },
+  "tj": {
+    "field": [
+      0,
+      25
+    ]
+  },
+  "tk": {
+    "emblem": [
+      1
+    ],
+    "groups": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26
+      ]
+    ]
+  },
+  "gb-wls": {
+    "emblem": [
+      7
+    ]
+  },
+  "az": {
+    "covers": [
+      4
+    ],
+    "note": "crescent/wheel drawn with a disc painted over it in the background colour: that disc is cut out (covers)"
+  },
+  "ly": {
+    "covers": [
+      4
+    ],
+    "note": "crescent/wheel drawn with a disc painted over it in the background colour: that disc is cut out (covers)"
+  },
+  "mv": {
+    "covers": [
+      2
+    ],
+    "note": "crescent/wheel drawn with a disc painted over it in the background colour: that disc is cut out (covers)"
+  },
+  "pk": {
+    "covers": [
+      3
+    ],
+    "note": "crescent/wheel drawn with a disc painted over it in the background colour: that disc is cut out (covers)"
+  },
+  "sg": {
+    "covers": [
+      3
+    ],
+    "note": "crescent/wheel drawn with a disc painted over it in the background colour: that disc is cut out (covers)"
+  },
+  "uz": {
+    "covers": [
+      5
+    ],
+    "note": "crescent/wheel drawn with a disc painted over it in the background colour: that disc is cut out (covers)"
+  },
+  "eh": {
+    "covers": [
+      5
+    ],
+    "note": "crescent/wheel drawn with a disc painted over it in the background colour: that disc is cut out (covers)"
+  },
+  "in": {
+    "covers": [
+      4
+    ],
+    "note": "crescent/wheel drawn with a disc painted over it in the background colour: that disc is cut out (covers)"
+  },
+  "ca": {
+    "replace": [
+      [
+        "zm2490 4430",
+        "z\"/><path fill=\"#f00\" d=\"m4890 4430"
+      ]
+    ],
+    "note": "the maple leaf is cut out of the white square in the drawing: draw it as its own red piece"
+  },
+  "jo": {
+    "replace": [
+      [
+        "V0m1557 2160",
+        "V0z\"/><path fill=\"#fff\" d=\"m1557 2160"
+      ]
+    ],
+    "note": "the star is cut out of the red triangle in the drawing: draw it as its own white piece"
+  },
+  "py": {
+    "writing": [
+      [
+        5,
+        24
+      ]
+    ]
+  },
+  "bo": {
+    "writing": [
+      [
+        708,
+        714
+      ]
+    ]
+  },
+  "do": {
+    "writing": [
+      [
+        180,
+        198
+      ]
+    ]
+  },
+  "sv": {
+    "writing": [
+      [
+        3,
+        43
+      ]
+    ]
+  },
+  "gu": {
+    "writing": [
+      [
+        16,
+        16
+      ]
+    ]
+  },
+  "ni": {
+    "writing": [
+      [
+        2,
+        37
+      ]
+    ]
+  },
+  "vi": {
+    "writing": [
+      [
+        103,
+        104
+      ]
+    ]
   }
 }

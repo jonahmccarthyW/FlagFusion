@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><svg width="960" height="480" viewBox="0 0 378 189" preserveAspectRatio="none"><title xmlns="http://www.w3.org/2000/svg">Flag of Belarus</title><defs xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><g transform="scale(2.5396825396825395 2.5396825396825395) translate(0 0)"><title xmlns="http://www.w3.org/2000/svg">Flag of Belarus</title><defs xmlns="http://www.w3.org/2000/svg">
 		<clipPath id="wmby-p">
 			<path d="m0 0h200v608h8v284l-8 8H0z"/>
 		</clipPath>
@@ -10,4 +10,4 @@
 		</g>
 		<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmby-b" transform="matrix(1,0,0,-1,0,900)"/>
 		<path d="m-8 408H8v14h7v8h8v14h7v12h-7v14h-8v8H8v14H-8zm216 0v84h-16v-14h-7v-8h-8v-14h-7v-12h7v-14h8v-8h7v-14zM62 459h8v-18h-8zm76 0v-18h-8v18zm-42-59h8v-18h-8zm0 100v18h8v-18zm-50-75h14v-11h10v-10h5v-10h6v-14h8v-14h4v-13h14v13h4v14h8v14h6v10h5v10h10v11h14v50h-14v11h-10v10h-5v10h-6v14h-8v14h-4v13H93v-13h-4v-14h-8v-14h-6v-10h-5v-10H60v-11H46zm50 9v-15h-8v-10h-8v25h8v9h5v14h-5v9h-8v25h8v-10h8v-15h8v15h8v10h8v-25h-8v-9h-5v-14h5v-9h8v-25h-8v10h-8v15z"/>
-	</g><path fill="#007c30" d="m44 126h334v63H44z" xmlns="http://www.w3.org/2000/svg"/></svg></svg>
+	</g><path fill="#007c30" d="m44 126h334v63H44z" xmlns="http://www.w3.org/2000/svg"/></g></svg>

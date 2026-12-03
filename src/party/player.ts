@@ -7,7 +7,7 @@
 import './party.css';
 import { addHomeButton } from '../home';
 import { loadFlag } from '../data';
-import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagArea, keepOnFlag, mergeEmblems, onFlag, type Placement, snapToCorner, withoutWriting } from '../fusion';
+import { composeParty, defaultPlacements, emblemGroups, emblemTransform, flagArea, flagBox as flagAreaOf, flagW, keepOnFlag, mergeEmblems, onFlag, type Placement, snapToCorner, withoutWriting } from '../fusion';
 import type { FlagData } from '../types';
 import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
@@ -743,7 +743,7 @@ function makeScreen(body: HTMLElement) {
       p.s = drag.p.s; // keeping it on Nepal's pennant may shrink it: only while it needs to
       // Snap flush into a corner when dragged close to one (not on Nepal's outline, which has no corners there).
       const { w, h } = boxOf(drag.k);
-      const corner = !snapping || flagArea(flags.get(choice.base)!) ? null : snapToCorner(p.x, p.y, w, h, CORNER_SNAP);
+      const corner = !snapping || flagArea(flags.get(choice.base)!) ? null : snapToCorner(p.x, p.y, w, h, CORNER_SNAP, flagW(flags.get(choice.base)!));
       if (corner) [p.x, p.y] = corner;
     } else {
       const { from } = boxOf(drag.k);
@@ -787,7 +787,7 @@ function makeScreen(body: HTMLElement) {
   const fitOnFlag = (k: number, resizing: boolean) => {
     const p = places![k];
     const F = emblemFlag(), gi = groupsOf()[k];
-    const area = flagArea(flags.get(choice.base)!) ?? undefined; // a base that isn't a rectangle (Nepal): its own outline
+    const area = flagAreaOf(flags.get(choice.base)!); // the base's own size (and outline: Nepal)
     const min = 20 / boxOf(k).from[2];
     if (resizing) while (p.s > min && !onFlag(F, gi, p, area)) p.s = Math.max(min, p.s * 0.98);
     Object.assign(p, keepOnFlag(F, gi, p, area));

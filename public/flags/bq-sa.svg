@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="-750 -500 1500 1000" preserveAspectRatio="none"><path d="M750,500H-750V-500H750z" fill="#dc171d" xmlns="http://www.w3.org/2000/svg"/><path d="M750,500H-750V0H750z" fill="#012a87" xmlns="http://www.w3.org/2000/svg"/><path d="M0,500 -750,0 0,-500 750,0z" fill="#fff" xmlns="http://www.w3.org/2000/svg"/><g id="wmbqsa-f" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><g transform="scale(0.48 0.48) translate(750 500)"><path d="M750,500H-750V-500H750z" fill="#dc171d" xmlns="http://www.w3.org/2000/svg"/><path d="M750,500H-750V0H750z" fill="#012a87" xmlns="http://www.w3.org/2000/svg"/><path d="M0,500 -750,0 0,-500 750,0z" fill="#fff" xmlns="http://www.w3.org/2000/svg"/><g id="wmbqsa-f" xmlns="http://www.w3.org/2000/svg">
 <g id="wmbqsa-t">
 <path d="M0,-283V0H142z" fill="#f9d90f" transform="rotate(18,0,-283)" id="wmbqsa-o"/>
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbqsa-o" transform="scale(-1,1)"/>
 </g>
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbqsa-t" transform="rotate(72)"/>
-</g><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbqsa-t" transform="rotate(-72)" xmlns="http://www.w3.org/2000/svg"/><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbqsa-f" transform="rotate(144)" xmlns="http://www.w3.org/2000/svg"/></svg></svg>
+</g><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbqsa-t" transform="rotate(-72)" xmlns="http://www.w3.org/2000/svg"/><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmbqsa-f" transform="rotate(144)" xmlns="http://www.w3.org/2000/svg"/></g></svg>

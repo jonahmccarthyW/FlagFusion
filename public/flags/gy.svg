@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 480"><svg width="800" height="480" viewBox="0 0 100 60" preserveAspectRatio="none"><title xmlns="http://www.w3.org/2000/svg">Flag of Guyana</title><defs xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 480"><g transform="scale(8 8) translate(0 0)"><title xmlns="http://www.w3.org/2000/svg">Flag of Guyana</title><defs xmlns="http://www.w3.org/2000/svg">
 		<clipPath id="wmgy-w">
 			<path d="m0 0 100 30L0 60z"/>
 		</clipPath>
 		<clipPath id="wmgy-b">
 			<path d="m0 0 50 30L0 60z"/>
 		</clipPath>
-	</defs><path fill="#2A936A" d="m0 0h100v60H0z" xmlns="http://www.w3.org/2000/svg"/><path clip-path="url(#wmgy-w)" fill="#FFC20E" stroke="#fff" stroke-width="4" d="m0 0 100 30L0 60" xmlns="http://www.w3.org/2000/svg"/><path clip-path="url(#wmgy-b)" fill="#BE1E2D" stroke="#000" stroke-width="4" d="m0 0 50 30L0 60" xmlns="http://www.w3.org/2000/svg"/></svg></svg>
+	</defs><path fill="#2A936A" d="m0 0h100v60H0z" xmlns="http://www.w3.org/2000/svg"/><path clip-path="url(#wmgy-w)" fill="#FFC20E" stroke="#fff" stroke-width="4" d="m0 0 100 30L0 60" xmlns="http://www.w3.org/2000/svg"/><path clip-path="url(#wmgy-b)" fill="#BE1E2D" stroke="#000" stroke-width="4" d="m0 0 50 30L0 60" xmlns="http://www.w3.org/2000/svg"/></g></svg>

@@ -1,4 +1,5 @@
-// All boxes are [x, y, width, height] in flag units (every flag is 640 x 480).
+// All boxes are [x, y, width, height] in flag units. Every flag is 480 high and as wide as its real
+// shape (w: 640 for 4:3, 480 for Switzerland, 960 for the UK).
 export type Box = [number, number, number, number];
 
 export interface Leaf {
@@ -24,6 +25,7 @@ export interface PaletteEntry {
 export interface FlagData {
   code: string;
   name: string;
+  w: number; // width in flag units (480 high)
   defs: string;
   leaves: Leaf[];
   groups: Group[];
@@ -38,6 +40,7 @@ export interface FlagData {
 export interface FlagMeta {
   code: string;
   name: string;
+  w: number; // width in flag units (480 high)
   emblem: Box | null; // main emblem box
   emblems: Box[];
   canton: Box | null;

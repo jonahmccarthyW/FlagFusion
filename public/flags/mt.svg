@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 82944 55296" preserveAspectRatio="none"><title xmlns="http://www.w3.org/2000/svg">Flag of Malta</title><path fill="#fff" d="m0 0h82944v55296H0z" xmlns="http://www.w3.org/2000/svg"/><path fill="#cf142b" d="m41472 0h41472v55296H41472z" xmlns="http://www.w3.org/2000/svg"/><g id="wmmt-cross" transform="translate(10368,10368)" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><g transform="scale(0.008680555555555556 0.008680555555555556) translate(0 0)"><title xmlns="http://www.w3.org/2000/svg">Flag of Malta</title><path fill="#fff" d="m0 0h82944v55296H0z" xmlns="http://www.w3.org/2000/svg"/><path fill="#cf142b" d="m41472 0h41472v55296H41472z" xmlns="http://www.w3.org/2000/svg"/><g id="wmmt-cross" transform="translate(10368,10368)" xmlns="http://www.w3.org/2000/svg">
 		<g id="wmmt-outer" fill="#fff" stroke="#000" stroke-width="96">
 			<path fill="none" stroke="#cf142b" stroke-width="512" d="m-2048-7168h4096v3890.8A1094 964 45 0 1 3277.2-2048H7168v4096H3277.2A964 1094 45 0 1 2048 3277.2V7168h-4096V3277.2A1094 964 45 0 1-3277.2 2048H-7168v-4096h3890.8A964 1094 45 0 1-2048-3277.2z"/>
 			<path stroke="none" d="m2024-3275.2A1094 964 45 0 1 3275.2-2024v4048A964 1094 45 0 1 2024 3275.2h-4048A1094 964 45 0 1-3275.2 2024v-4048A964 1094 45 0 1-2024-3275.2z"/>
@@ -65,4 +65,4 @@
 				<path stroke-width="8" d="m-1476-519 73-66m-106 36 70-63m-108 28 76-64m1343-311 71-3m-77-58 67-2m-63 35 66-6m86-620c15 9 29 16 43 18"/>
 			</g>
 		</g>
-	</g></svg></svg>
+	</g></g></svg>

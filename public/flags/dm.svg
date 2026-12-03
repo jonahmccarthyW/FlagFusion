@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><svg width="960" height="480" viewBox="-7200 -3600 14400 7200" preserveAspectRatio="none" fill="#046a38" stroke="#000" stroke-width="7"><title xmlns="http://www.w3.org/2000/svg">Flag of Dominica</title><g transform="scale(300)" stroke="none" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><g transform="scale(0.06666666666666667 0.06666666666666667) translate(7200 3600)" fill="#046a38" stroke="#000" stroke-width="7"><title xmlns="http://www.w3.org/2000/svg">Flag of Dominica</title><g transform="scale(300)" stroke="none" xmlns="http://www.w3.org/2000/svg">
 		<path d="m-24-12h48v24h-48z"/>
 		<path fill="#ffcd00" d="m-24-3h48v3h-48zm21-9h3v24h-3z"/>
 		<path fill="#fff" d="m-24 0h48v3h-48zM0-12h3v24H0z"/>
@@ -74,4 +74,4 @@
 	</g><g fill="#ffcd00" xmlns="http://www.w3.org/2000/svg">
 		<ellipse transform="rotate(69.6)" cx="-747" cy="-11" rx="45" ry="73"/>
 		<path d="m-206-786c5 23-12 55-50 66-38 16-67 52-84 111-58-134-21-191 41-205 53-17 85-15 93 28z"/>
-	</g><circle fill="#000" stroke="none" cx="-262" cy="-756" r="13" xmlns="http://www.w3.org/2000/svg"/></svg></svg>
+	</g><circle fill="#000" stroke="none" cx="-262" cy="-756" r="13" xmlns="http://www.w3.org/2000/svg"/></g></svg>

@@ -155,7 +155,7 @@ h1 span { color: var(--accent); }
 /* making */
 .turn-title { margin: 4px 0; }
 .preview { background: #0b0d12; border-radius: 10px; padding: 8px; margin-top: 12px; }
-.preview svg { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; background: #fff; touch-action: none; user-select: none; }
+.preview svg { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; touch-action: none; user-select: none; filter: drop-shadow(0 6px 18px #0008); }
 .preview [data-emblem] { cursor: move; }
 .preview-tools { display: flex; justify-content: flex-end; margin-top: 6px; }
 .preview-tools button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
@@ -180,7 +180,7 @@ h1 span { color: var(--accent); }
 .guess-head h2 { margin: 4px 0 10px; font-size: 20px; }
 .timer { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
 .timer.low { color: var(--bad); }
-.fused svg { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 6px; box-shadow: 0 8px 30px #0008; background: #fff; }
+.fused svg { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; filter: drop-shadow(0 8px 22px #0008); }
 .role-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .role-tabs button { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; min-height: 62px; }
 .role-tabs button small { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
@@ -243,10 +243,8 @@ h1 span { color: var(--accent); }
   position: relative; display: grid; gap: 4px; align-content: start; padding: 8px; border-radius: 12px;
   border: 2px solid var(--line); background: var(--panel); text-align: left; font: inherit; color: inherit;
 }
-.g-flag { width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; background: #fff; box-shadow: 0 4px 16px #0007; }
-/* A flag that isn't a rectangle (Nepal base): no white box, the shadow follows its outline. */
-.g-flag.shaped, .fused svg[data-shaped] { background: none; box-shadow: none; filter: drop-shadow(0 6px 16px #000a); }
-.preview svg[data-shaped] { background: none; }
+/* Built flags are at their base's own shape, centred in a 4:3 box: the white is inside the flag, the shadow follows it. */
+.g-flag { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; filter: drop-shadow(0 4px 12px #0009); }
 .g-title { font-size: 14px; line-height: 1.25; }
 #host .g-title { font-size: 17px; }
 .g-maker, .g-votes { font-size: 12px; color: var(--muted); }

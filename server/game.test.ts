@@ -39,8 +39,10 @@ describe('which colours count', () => {
     assert.equal(colorCount('cn'), 2);
     assert.equal(colorCount('vn'), 2);
   });
-  it('near-identical shades are one colour (Ecuador has one yellow)', () => {
-    const yellows = majorColors(meta('ec').palette).filter((p) => p.shades.includes('#ffe800') || p.shades.includes('#ffdd00'));
+  it('near-identical shades are one colour (two yellows on one flag are one yellow)', () => {
+    const cols = majorColors([{ c: '#ff0000', a: 0.5 }, { c: '#ffe800', a: 0.3 }, { c: '#ffdd00', a: 0.2 }]);
+    const yellows = cols.filter((p) => p.shades.includes('#ffe800') || p.shades.includes('#ffdd00'));
+    assert.equal(cols.length, 2);
     assert.equal(yellows.length, 1);
     assert.ok(yellows[0].shades.includes('#ffe800') && yellows[0].shades.includes('#ffdd00'));
   });
@@ -821,7 +823,8 @@ describe('voting for your own flag', () => {
 
 describe('keep emblems on the flag (host setting)', () => {
   it('refuses an emblem past the edge only when switched on', async () => {
-    const { onFlag, keepOnFlag, W: FW, H: FH } = await import('../src/fusion');
+    const { onFlag, keepOnFlag, flagBox, flagW, H: FH } = await import('../src/fusion');
+    const widthOf = (x: { choice: { base: string } }) => flagW(loadFlag(x.choice.base)); // the base's own width
     const play = (on: boolean) => {
       const { g } = setup(['Ana', 'Ben']);
       g.updateSettings({ guessSeconds: 0, emblemsOnFlag: on });
@@ -833,7 +836,7 @@ describe('keep emblems on the flag (host setting)', () => {
       return { g, choice, places };
     };
     const off = play(false);
-    off.places[0].x = FW - 10; // hanging off the right edge
+    off.places[0].x = widthOf(off) - 10; // hanging off the right edge
     off.g.make(off.g.makerId!, off.choice, off.places);
     assert.equal(off.g.stage, 'guessing');
 
@@ -847,14 +850,15 @@ describe('keep emblems on the flag (host setting)', () => {
     assert.throws(() => bad.g.make(bad.g.makerId!, bad.choice, bad.places), /isn't valid/);
 
     const on = play(true);
-    on.places[0].x = FW - 10;
+    on.places[0].x = widthOf(on) - 10;
     assert.throws(() => on.g.make(on.g.makerId!, on.choice, on.places), GameError);
     // the phone's clamp always gives a position the server accepts
     const em = loadFlag(on.choice.emblem);
     const gis = (await import('../src/fusion')).emblemGroups(em);
-    const fixed = on.places.map((p, k) => keepOnFlag(em, gis[k], { ...p, s: p.s * 50 }));
-    assert.ok(fixed.every((p, k) => onFlag(em, gis[k], p)));
-    assert.ok(fixed.every((p) => p.x >= 0 && p.y >= 0 && p.x <= FW && p.y <= FH));
+    const area = flagBox(loadFlag(on.choice.base));
+    const fixed = on.places.map((p, k) => keepOnFlag(em, gis[k], { ...p, s: p.s * 50 }, area));
+    assert.ok(fixed.every((p, k) => onFlag(em, gis[k], p, area)));
+    assert.ok(fixed.every((p) => p.x >= 0 && p.y >= 0 && p.x <= widthOf(on) && p.y <= FH));
     on.g.make(on.g.makerId!, on.choice, fixed);
     assert.equal(on.g.stage, 'guessing');
   });
@@ -985,16 +989,17 @@ describe('mirror, rotate and stretch emblems (host setting)', () => {
   });
 
   it('keeps a turned or stretched emblem on the flag when that is on too', async () => {
-    const { keepOnFlag, onFlag, emblemGroups, placedBounds, emblemTransform } = await import('../src/fusion');
+    const { keepOnFlag, onFlag, emblemGroups, placedBounds, emblemTransform, flagBox } = await import('../src/fusion');
     const { places, choice } = play(true, true);
     const em = loadFlag(choice.emblem);
+    const area = flagBox(loadFlag(choice.base));
     const gi = emblemGroups(em)[0];
     let seed = 3;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 200; i++) {
       const p = { x: rnd() * 900 - 200, y: rnd() * 700 - 150, s: places[0].s * (0.3 + rnd() * 6), r: rnd() * 360, f: rnd() < 0.5, a: 0.3 + rnd() * 3 };
-      const q = keepOnFlag(em, gi, p);
-      assert.ok(onFlag(em, gi, q), `inside after keepOnFlag: ${JSON.stringify(placedBounds(em, gi, q))}`);
+      const q = keepOnFlag(em, gi, p, area);
+      assert.ok(onFlag(em, gi, q, area), `inside after keepOnFlag: ${JSON.stringify(placedBounds(em, gi, q))}`);
     }
     // A plain placement draws exactly as before (no rotate/mirror in the transform).
     assert.doesNotMatch(emblemTransform(em, gi, places[0]), /rotate|-1 1/);
@@ -1507,7 +1512,7 @@ describe('flags that are not rectangles (Nepal)', () => {
     const svg = composeParty(np, loadFlag('jp'), em, defaultPlacements(np, em));
     assert.match(svg, / data-shaped="1"/);
     assert.match(svg, /<mask id="flag-shape"/);
-    assert.match(svg, /viewBox="-\d+(\.\d+)? 0 640 480"/, 'moved to the middle');
+    assert.match(svg, new RegExp(`viewBox="0 0 ${np.w} 480"`), 'its own frame, centred by the page');
     assert.doesNotMatch(composeParty(loadFlag('fr'), loadFlag('jp'), em, defaultPlacements(loadFlag('fr'), em)), /data-shaped/);
     // "Keep emblems on the flag" keeps it on the pennant
     const area = flagArea(np)!;
@@ -1530,6 +1535,72 @@ describe('flags that are not rectangles (Nepal)', () => {
     const cut = { ...small, x: 250 - sw / 2, y: 300 - sh / 2 };
     assert.ok(onFlag(em, gi, cut, { box: area.box }) && !onFlag(em, gi, cut, area));
     assert.ok(onFlag(em, gi, keepOnFlag(em, gi, cut, area), area));
+  });
+});
+
+describe('flags at their real shape', () => {
+  it('every flag knows its width, 480 high, from square to very wide', () => {
+    const all = index;
+    for (const m of all) {
+      const d = loadFlag(m.code);
+      assert.equal(d.w, m.w, m.code);
+      assert.ok(Number.isInteger(m.w) && m.w % 2 === 0 && m.w >= 300 && m.w <= 1300, `${m.code}: ${m.w}`);
+      for (const l of d.leaves) assert.ok(l.b[0] + l.b[2] <= m.w + 8, `${m.code}: a piece past the right edge`);
+    }
+    assert.equal(meta('ch').w, 480, 'Switzerland is square');
+    assert.equal(meta('gb').w, 960, 'the UK is 1:2');
+    assert.equal(meta('fr').w, 720, 'France is 2:3');
+    assert.ok(meta('np').w < 480, 'Nepal is taller than wide');
+  });
+
+  it('a built flag takes its base flag shape, and nothing spills past its edges', () => {
+    for (const [code, w] of [['ch', 480], ['gb', 960], ['fr', 720]] as const) {
+      const base = loadFlag(code), em = loadFlag('ca');
+      const svg = composeParty(base, loadFlag('jp'), em, defaultPlacements(base, em));
+      assert.match(svg, new RegExp(`viewBox="0 0 ${w} 480"`), code);
+      assert.match(svg, new RegExp(`<svg width="${w}" height="480" overflow="hidden">`), `${code}: clipped to the flag`);
+      assert.match(svg, /preserveAspectRatio="xMidYMid meet"/, `${code}: centred, never stretched`);
+    }
+  });
+
+  it("an emblem from a flag without one in the middle keeps its spot, scaled to the base's width", async () => {
+    const { ownSpot, placedBounds, emblemGroups } = await import('../src/fusion');
+    // an emblem in the right half of a 1:2 flag lands in the right half of a square one
+    const spot = ownSpot([600, 100, 200, 200], 960, 480);
+    assert.deepEqual(spot, [250, 100, 200, 200]);
+    // too wide for the base: shrunk to fit, centred where it was
+    const wide = ownSpot([0, 200, 900, 60], 960, 480);
+    assert.ok(wide[2] <= 480 && wide[0] >= 0 && wide[0] + wide[2] <= 480);
+    // every base: the usual spot of a big emblem is on the flag
+    const em = loadFlag('ca');
+    for (const code of ['ch', 'gb', 'np', 'qa', 'fr']) {
+      const base = loadFlag(code);
+      for (const [n, p] of defaultPlacements(base, em).entries()) {
+        const [x, , w] = placedBounds(em, emblemGroups(em)[n], p);
+        assert.ok(x >= -1 && x + w <= base.w + 1, `${code}: emblem at ${x}..${x + w} on a ${base.w} wide flag`);
+      }
+    }
+  });
+
+  it('corners keep to their own box, even where the drawing runs on under the next piece', () => {
+    for (const code of ['ky', 'fj', 'nz', 'au', 'us', 'cl', 'gr', 'lr', 'my']) {
+      const c = loadFlag(code).canton;
+      assert.ok(c, `${code} has a corner`);
+      const m = meta(code);
+      assert.ok(c.b[2] <= m.w / 2 + 2 && c.b[3] <= 300, `${code}: corner ${c.b}`);
+      assert.ok(c.leaves.length >= 2, `${code}: corner pieces`);
+    }
+    assert.deepEqual(loadFlag('ky').canton!.b, [0, 0, 480, 240], 'Union Jack: half the width, half the height');
+  });
+
+  it('crescents drawn with a cover disc lose the disc, so it never lands on another flag', () => {
+    for (const code of ['pk', 'sg', 'az', 'ly', 'mv', 'uz', 'eh', 'in', 'mo', 'mw']) {
+      const d = loadFlag(code);
+      const masked = d.leaves.filter((l) => l.m.includes(`mask="url(#${code}-hole`));
+      assert.ok(masked.length > 0, `${code}: the emblem is cut, not painted over`);
+    }
+    // Pakistan's star (drawn huge and scaled down tiny) survives
+    assert.ok(loadFlag('pk').leaves.filter((l) => l.k === 'e').length >= 2, 'crescent and star');
   });
 });
 

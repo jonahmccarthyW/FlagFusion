@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><svg width="720" height="480" viewBox="0 0 30 20" preserveAspectRatio="none" fill="#f00"><title xmlns="http://www.w3.org/2000/svg">Flag of Georgia</title><path fill="#fff" d="m0 0h30v20H0z" xmlns="http://www.w3.org/2000/svg"/><path d="m13 0h4v20h-4zM0 8h30v4H0z" xmlns="http://www.w3.org/2000/svg"/><g id="wmge-c" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480"><g transform="scale(24 24) translate(0 0)" fill="#f00"><title xmlns="http://www.w3.org/2000/svg">Flag of Georgia</title><path fill="#fff" d="m0 0h30v20H0z" xmlns="http://www.w3.org/2000/svg"/><path d="m13 0h4v20h-4zM0 8h30v4H0z" xmlns="http://www.w3.org/2000/svg"/><g id="wmge-c" xmlns="http://www.w3.org/2000/svg">
 		<g id="wmge-b">
 			<path id="wmge-a" d="m5.7968 1.954a5.4 5.4 0 0 0 1.4064 0 10.4 10.4 0 0 0 0 4.092 5.4 5.4 0 0 0-1.4064 0 10.4 10.4 0 0 0 0-4.092z"/>
 			<use transform="rotate(90,6.5,4)" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmge-a"/>
 		</g>
 		<use x="17" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmge-b"/>
-	</g><use y="12" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmge-c" xmlns="http://www.w3.org/2000/svg"/></svg></svg>
+	</g><use y="12" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmge-c" xmlns="http://www.w3.org/2000/svg"/></g></svg>

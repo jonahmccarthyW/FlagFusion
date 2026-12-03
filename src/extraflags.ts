@@ -13,7 +13,6 @@ export interface ExtraFlag {
   commons: string; // file name on Wikimedia Commons
   continent: Continent | null;
   /** A logo, not a flag: drawn centred on a plain field of this colour. */
-  logoOn?: string;
   /** Regions: which country's group it's in (each group has its own switch). */
   group?: RegionGroup;
 }

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 479.46 480"><svg width="479.46" height="480" viewBox="-204.487 -206.031 469.61002 470.13998" preserveAspectRatio="none" xml:space="preserve"><g transform="translate(-4.9e-7 .00000173)" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 480"><g transform="scale(1.022124698276242 1.020972519716362) translate(204.487 206.031)" xml:space="preserve"><g transform="translate(-4.9e-7 .00000173)" xmlns="http://www.w3.org/2000/svg">
     <path style="fill:#fff" transform="translate(-.83099414 -1.6980134)" d="m265.438-204.072-468.028.258v-.258 469.879h468.028z"/>
     <path style="fill:#ffd100" d="M-204.487-206.01323H31.38v470.14218h-235.867z"/>
     <path style="fill:#ef3340" d="M31.107006-206.03101h234.14131v470.13718H31.107006z"/>
@@ -167,4 +167,4 @@
     <path style="fill:#ffd100" d="M146.38801 244.26499c.125 0 .25.031.359.031 4.266 0 7.734-3.471 7.734-7.721 0-4.266-3.469-7.733-7.734-7.733h-33.297c-4.266 0-7.727 3.469-7.727 7.733 0 4.25 3.461 7.721 7.727 7.721.109 0 .219-.031.375-.031h32.563z"/>
     <path stroke-miterlimit="10" d="M146.38801 244.26499c.125 0 .25.031.359.031 4.266 0 7.734-3.471 7.734-7.721 0-4.266-3.469-7.733-7.734-7.733h-33.297c-4.266 0-7.727 3.469-7.727 7.733 0 4.25 3.461 7.721 7.727 7.721.109 0 .219-.031.375-.031h32.563z" style="fill:none;stroke:#010202;stroke-width:3.55200005;stroke-miterlimit:10"/>
     <path style="fill:none;stroke:#010202;stroke-width:3.55388069" d="M30.450006-205.95114v470.12945"/>
-  </g></svg></svg>
+  </g></g></svg>

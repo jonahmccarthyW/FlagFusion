@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 480"><svg width="800" height="480" viewBox="0 0 300 180" preserveAspectRatio="none" xml:space="preserve"><defs xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 480"><g transform="scale(2.6666666666666665 2.6666666666666665) translate(0 0)" xml:space="preserve"><defs xmlns="http://www.w3.org/2000/svg">
     <clipPath clipPathUnits="userSpaceOnUse" id="wmgbanglesey-a">
       <path d="M0 144h240V0H0v144z"/>
     </clipPath>
@@ -133,4 +133,4 @@
     <path d="M0 0c-.055-.118.022-.583.13-.67.108-.087.605.066.648.194C.821-.346.13.28 0 0" style="fill:#fee111;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="translate(118.1895 67.2803)"/>
     <path d="M0 0c-.168-.101.064-.627.13-.713.064-.087.863-.194.907 0 .043.194 0 .432-.108.562C.821-.021.108.064 0 0" style="fill:#fee111;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="translate(119.1836 67.4531)"/>
     <path d="m0 0 119.998 118.991L240 .063V-20.26h-20.408l-99.589 98.698-99.53-98.698H0V0z" style="fill:#fee111;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="translate(0 20.2598)"/>
-  </g></svg></svg>
+  </g></g></svg>

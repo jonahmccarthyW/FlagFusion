@@ -22,7 +22,7 @@ export function galleryCard(item: GalleryItem, i: number, opts: { button?: boole
   return `
     <${tag} class="g-card${item.winner ? ' winner' : ''}${item.yours ? ' yours' : ''}" data-id="${item.id}" style="--i:${i}">
       ${item.winner ? '<span class="crown">👑</span>' : ''}
-      <img class="g-flag${item.shaped ? ' shaped' : ''}" src="${item.img}" alt="">
+      <img class="g-flag" src="${item.img}" alt="">
       <b class="g-title">${esc(item.title)}</b>
       ${item.maker ? `<span class="g-maker">by ${esc(item.maker)}</span>` : item.yours ? '<span class="g-maker">Your flag</span>' : ''}
       ${parts}
@@ -90,15 +90,13 @@ function fit(ctx: CanvasRenderingContext2D, text: string, width: number): string
   return `${t}…`;
 }
 
-const FLAG_W = 640, FLAG_H = 480;
-
-/** One flag as a PNG (full size, 640×480). */
+/** One flag as a PNG, full size at its own shape (480 high, as wide as its base flag). */
 export async function saveFlag(item: GalleryItem) {
   const img = await loadImage(item.img);
   const c = document.createElement('canvas');
-  c.width = FLAG_W;
-  c.height = FLAG_H;
-  c.getContext('2d')!.drawImage(img, 0, 0, FLAG_W, FLAG_H);
+  c.width = img.naturalWidth || 640;
+  c.height = img.naturalHeight || 480;
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
   await saveCanvas(c, `${slug(item.title)}.png`);
 }
 
@@ -131,7 +129,11 @@ export async function saveGallery(items: GalleryItem[]) {
   list.forEach((g, i) => {
     const x = pad + (i % cols) * (cw + pad);
     const y = head + Math.floor(i / cols) * (fh + th + pad);
-    ctx.drawImage(imgs[i], x, y, cw, fh);
+    // its own shape, centred in its cell
+    const im = imgs[i];
+    const k = Math.min(cw / (im.naturalWidth || 640), fh / (im.naturalHeight || 480));
+    const [dw, dh] = [(im.naturalWidth || 640) * k, (im.naturalHeight || 480) * k];
+    ctx.drawImage(im, x + (cw - dw) / 2, y + (fh - dh) / 2, dw, dh);
     if (g.winner) {
       ctx.font = '56px system-ui, sans-serif';
       ctx.fillText('👑', x + cw - 52, y - 30);

@@ -4,7 +4,7 @@
 
 import { flagUrl, loadFlag } from './data';
 import { el, esc } from './dom';
-import { composeParty, confusable, defaultPlacements, majorColorCount, samePalette, W, H } from './fusion';
+import { composeParty, confusable, defaultPlacements, flagW, majorColorCount, samePalette, H } from './fusion';
 import { isCanonical } from './rounds';
 import { flagSet, setAllowed, type SetChoice } from './sets';
 import type { FlagData, FlagMeta } from './types';
@@ -143,7 +143,7 @@ export class Deck {
     const counts = new Map<number, number>();
     for (const m of colorFlags) counts.set(colors(m), (counts.get(colors(m)) ?? 0) + 1);
     const bases = pool.filter((m) => m.fieldColors >= 2 && (counts.get(m.fieldColors) ?? 0) >= 2 && !this.patternTwins(m).some((c) => inPool.has(c)));
-    const emblems = pool.filter((m) => m.emblem && (m.emblem[2] * m.emblem[3]) / (W * H) >= 0.01 && !m.emblemTwins.some((c) => inPool.has(c)));
+    const emblems = pool.filter((m) => m.emblem && (m.emblem[2] * m.emblem[3]) / (flagW(m) * H) >= 0.01 && !m.emblemTwins.some((c) => inPool.has(c)));
     if (!bases.length || !emblems.length) throw new Error('Not enough flags for fusion. Switch on more flag kinds.');
     const clash = (a: FlagMeta, b: FlagMeta) => a.code === b.code || a.twins.includes(b.code) || b.twins.includes(a.code);
 

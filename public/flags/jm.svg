@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><svg width="960" height="480" viewBox="0 0 12 6" preserveAspectRatio="none"><title xmlns="http://www.w3.org/2000/svg">Flag of Jamaica</title><defs xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><g transform="scale(80 80) translate(0 0)"><title xmlns="http://www.w3.org/2000/svg">Flag of Jamaica</title><defs xmlns="http://www.w3.org/2000/svg">
 		<clipPath id="wmjm-f">
 			<path d="m0 0h12v6H0z"/>
 		</clipPath>
-	</defs><path fill="#007749" d="m0 0h12v6H0z" xmlns="http://www.w3.org/2000/svg"/><path fill="#2d2926" stroke="#ffb81c" clip-path="url(#wmjm-f)" d="m-2-1v8l16-8v8z" xmlns="http://www.w3.org/2000/svg"/></svg></svg>
+	</defs><path fill="#007749" d="m0 0h12v6H0z" xmlns="http://www.w3.org/2000/svg"/><path fill="#2d2926" stroke="#ffb81c" clip-path="url(#wmjm-f)" d="m-2-1v8l16-8v8z" xmlns="http://www.w3.org/2000/svg"/></g></svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 912 480"><svg width="912" height="480" viewBox="0 0 209 110" preserveAspectRatio="none"><path d="M0 0H209V110H0z" fill="#bf0a30" xmlns="http://www.w3.org/2000/svg"/><path d="M0,15H209 m0,20H0" stroke="#fff" stroke-width="10" xmlns="http://www.w3.org/2000/svg"/><path d="M0 0H50V55H0z" fill="#00205b" xmlns="http://www.w3.org/2000/svg"/><path d="M0,55H209 m0,20H0 M0,95H209" stroke="#fff" stroke-width="10" xmlns="http://www.w3.org/2000/svg"/><g transform="translate(25,25) scale(15)" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 912 480"><g transform="scale(4.363636363636363 4.363636363636363) translate(0 0)"><path d="M0 0H209V110H0z" fill="#bf0a30" xmlns="http://www.w3.org/2000/svg"/><path d="M0,15H209 m0,20H0" stroke="#fff" stroke-width="10" xmlns="http://www.w3.org/2000/svg"/><path d="M0 0H50V55H0z" fill="#00205b" xmlns="http://www.w3.org/2000/svg"/><path d="M0,55H209 m0,20H0 M0,95H209" stroke="#fff" stroke-width="10" xmlns="http://www.w3.org/2000/svg"/><g transform="translate(25,25) scale(15)" xmlns="http://www.w3.org/2000/svg">
 <g id="wmlr-B">
 <polygon id="wmlr-A" fill="#fff" points="0,0 0,1 .5,1" transform="translate(0,-1) rotate(18)"/>
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmlr-A" transform="scale(-1,1)"/>
@@ -8,4 +8,4 @@
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmlr-B" transform="rotate(216)"/>
 </g>
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmlr-C" transform="rotate(72)"/>
-</g></svg></svg>
+</g></g></svg>

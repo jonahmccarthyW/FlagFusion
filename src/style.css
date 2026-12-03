@@ -53,9 +53,10 @@ button { font: inherit; cursor: pointer; }
 
 .hint { text-align: center; color: var(--muted); margin: 0 0 12px; }
 .fused { display: flex; justify-content: center; }
+/* Built flags are at their base's own shape, centred in a 4:3 box; the white is drawn inside the flag, the shadow follows it. */
 .fused svg {
   width: min(100%, 560px); height: auto; aspect-ratio: 4 / 3;
-  border-radius: 6px; box-shadow: 0 10px 40px #0008; background: #fff;
+  filter: drop-shadow(0 10px 24px #0008);
 }
 
 .questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
@@ -93,9 +94,8 @@ button { font: inherit; cursor: pointer; }
 .build-main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 24px; align-items: start; }
 @media (max-width: 860px) { .build-main { grid-template-columns: minmax(0, 1fr); } }
 .canvas-wrap { background: #0b0d12; border-radius: 8px; padding: 12px; }
-.canvas { width: 100%; height: auto; aspect-ratio: 4 / 3; display: block; background: #fff; touch-action: none; user-select: none; box-shadow: 0 10px 40px #0008; }
-/* A base that isn't a rectangle (Nepal): no white box, the shadow follows its outline. */
-.canvas[data-shaped] { background: none; box-shadow: none; filter: drop-shadow(0 10px 30px #000a); }
+.canvas { width: 100%; height: auto; aspect-ratio: 4 / 3; display: block; touch-action: none; user-select: none; filter: drop-shadow(0 10px 30px #000a); }
+/* the flag is at its base's own shape, centred; the white is drawn inside it and the shadow follows it */
 .canvas [data-layer] { cursor: move; }
 .build-help { color: var(--muted); font-size: 13px; margin: 10px 2px 16px; }
 .muted { color: var(--muted); font-size: 14px; }

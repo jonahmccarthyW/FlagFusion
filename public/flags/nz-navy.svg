@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><svg width="960" height="480" viewBox="0 0 1008 504" preserveAspectRatio="none" fill="#c8102e"><defs xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><g transform="scale(0.9523809523809523 0.9523809523809523) translate(0 0)" fill="#c8102e"><defs xmlns="http://www.w3.org/2000/svg">
 <path id="wmnznavy-a" d="M-21-6.823314h42L-12.978714 17.863667 0-22.080707 12.978714 17.863667z"/>
 <clipPath id="wmnznavy-c1"><path d="M0 0H65V35H0z"/></clipPath>
 <clipPath id="wmnznavy-c2"><path d="M0 0V15H65V30H60zM0,30V35H30V0H60z"/></clipPath>
@@ -16,4 +16,4 @@
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmnznavy-a" transform="translate(638.4 201.6) rotate(8) scale(1.2)" stroke-width="7"/>
 <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmnznavy-a" transform="translate(856.8 201.6) rotate(8)" stroke-width="8.4"/>
 </g>
-</g></svg></svg>
+</g></g></svg>
