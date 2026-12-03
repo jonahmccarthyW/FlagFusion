@@ -8,6 +8,10 @@ code { background: #232936; padding: 1px 5px; border-radius: 4px; font-size: 0.9
 .controls input.search { padding: 7px 10px; border-radius: 8px; border: 1px solid #2c3340; background: #1c212b; color: inherit; width: 240px; }
 .controls a { color: #8f98a8; }
 .count { color: #8f98a8; }
+.set-filter, .region-filter { gap: 6px 14px; font-size: 14px; }
+.set-filter label, .region-filter label { white-space: nowrap; }
+.set-filter small, .region-filter small { color: #8f98a8; }
+.region-filter { padding-left: 12px; border-left: 2px solid #2c3340; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 .card { background: #1c212b; border: 1px solid #2c3340; border-radius: 10px; padding: 8px; cursor: pointer; }
 .card:hover { border-color: #f5b83d; }
@@ -26,3 +30,4 @@ dialog::backdrop { background: #000a; }
 .pieces table { width: 100%; border-collapse: collapse; }
 .pieces th, .pieces td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #2c3340; }
 .pieces tr[data-i]:hover { background: #2c3340; }
+.controls[hidden] { display: none; }

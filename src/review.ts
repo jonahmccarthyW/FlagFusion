@@ -5,9 +5,17 @@ import './review.css';
 import { addHomeButton } from './home';
 import { loadFlag, loadIndex } from './data';
 import { svgDoc } from './fusion';
+import { flagSet, regionGroup, REGION_GROUP_NAME, REGION_GROUPS, type FlagSet, type RegionGroup } from './sets';
 import type { FlagData, FlagMeta } from './types';
 
 const root = document.getElementById('review')!;
+const KINDS: [FlagSet, string][] = [
+  ['country', 'Countries'],
+  ['territory', 'Territories'],
+  ['region', 'Regions'],
+  ['org', 'Organisations'],
+  ['war', 'War flags'],
+];
 const HUES = ['#ff00ff', '#00e5ff', '#ffea00', '#00ff6a', '#ff6d00', '#2979ff', '#ff1744'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -31,6 +39,19 @@ function overlay(d: FlagData, highlight = -1): string {
 
 async function main() {
   const index = await loadIndex();
+  // Which kinds of flag (and which countries' regions) are shown. Remembered between visits.
+  const KEY = 'ff-review-sets';
+  let saved: { shown?: FlagSet[]; groupsOff?: RegionGroup[] } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+  } catch {}
+  const shown = new Set<FlagSet>(saved.shown ?? KINDS.map(([k]) => k));
+  const groupsOff = new Set<RegionGroup>(saved.groupsOff ?? []);
+  const save = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ shown: [...shown], groupsOff: [...groupsOff] }));
+    } catch {}
+  };
   root.innerHTML = `
     <header>
       <h1>Flag parts review</h1>
@@ -41,6 +62,8 @@ async function main() {
         <label><input type="checkbox" class="warn-only"> Only flags with warnings</label>
         <span class="count"></span>
       </div>
+      <div class="controls set-filter">${KINDS.map(([k, label]) => `<label><input type="checkbox" data-set="${k}"${shown.has(k) ? ' checked' : ''}> ${label} <small>${index.filter((m) => flagSet(m.code) === k).length}</small></label>`).join('')}</div>
+      <div class="controls region-filter">${REGION_GROUPS.map((g) => `<label><input type="checkbox" data-group="${g}"${groupsOff.has(g) ? '' : ' checked'}> ${REGION_GROUP_NAME[g]} <small>${index.filter((m) => regionGroup(m.code) === g).length}</small></label>`).join('')}</div>
     </header>
     <div class="grid"></div>
     <dialog class="detail"></dialog>`;
@@ -78,7 +101,12 @@ async function main() {
     const q = search.value.trim().toLowerCase();
     let n = 0;
     for (const m of index) {
-      const show = (!q || m.name.toLowerCase().includes(q) || m.code.includes(q)) && (!warnOnly.checked || m.warnings.length > 0);
+      const g = regionGroup(m.code);
+      const show =
+        (!q || m.name.toLowerCase().includes(q) || m.code.includes(q)) &&
+        (!warnOnly.checked || m.warnings.length > 0) &&
+        shown.has(flagSet(m.code)) &&
+        !(g && groupsOff.has(g));
       cards.get(m.code)!.hidden = !show;
       if (show) n++;
     }
@@ -86,6 +114,27 @@ async function main() {
   };
   search.oninput = filter;
   warnOnly.onchange = filter;
+  const regionRow = root.querySelector<HTMLElement>('.region-filter')!;
+  regionRow.hidden = !shown.has('region');
+  root.querySelectorAll<HTMLInputElement>('.set-filter input').forEach((c) => {
+    c.onchange = () => {
+      const k = c.dataset.set as FlagSet;
+      if (c.checked) shown.add(k);
+      else shown.delete(k);
+      regionRow.hidden = !shown.has('region');
+      save();
+      filter();
+    };
+  });
+  root.querySelectorAll<HTMLInputElement>('.region-filter input').forEach((c) => {
+    c.onchange = () => {
+      const g = c.dataset.group as RegionGroup;
+      if (c.checked) groupsOff.delete(g);
+      else groupsOff.add(g);
+      save();
+      filter();
+    };
+  });
   filter();
 
   async function openDetail(m: FlagMeta) {
