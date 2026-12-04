@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 480"><g transform="scale(0.8 0.8) translate(0 0)"><clipPath id="wmsbnavy-rect" xmlns="http://www.w3.org/2000/svg">
+ <rect width="560" height="260"/>
+</clipPath><rect fill="#fff" width="1200" height="600" xmlns="http://www.w3.org/2000/svg"/><rect fill="#215b33" width="560" height="260" xmlns="http://www.w3.org/2000/svg"/><path fill="#0051ba" d="M0,260 V0 H560" xmlns="http://www.w3.org/2000/svg"/><path clip-path="url(#wmsbnavy-rect)" stroke="#fcd116" stroke-width="23.4" d="M0,260 560,0" xmlns="http://www.w3.org/2000/svg"/><path stroke-width="80" stroke="#ce1126" d="M0,300 H1200 M600,0 V600" xmlns="http://www.w3.org/2000/svg"/><g transform="scale(2.6) translate(35,30)" xmlns="http://www.w3.org/2000/svg">
+<g id="wmsbnavy-star" fill="white" transform="scale(10)">
+ <g id="wmsbnavy-cone">
+  <polygon id="wmsbnavy-triangle" points="0,0 0,1 .5,1" transform="translate(0,-1) rotate(18)"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-triangle" transform="scale(-1,1)"/>
+ </g>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-cone" transform="rotate(72)"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-cone" transform="rotate(-72)"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-cone" transform="rotate(144)"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-cone" transform="rotate(-144)"/>
+</g>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-star" transform="rotate(-40.6) translate(26,0) rotate(40.6)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-star" transform="rotate(40.6) translate(26,0) rotate(-40.6)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-star" transform="rotate(-40.6) translate(-26,0) rotate(40.6)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#wmsbnavy-star" transform="rotate(40.6) translate(-26,0) rotate(-40.6)"/>
+ </g></g></svg>

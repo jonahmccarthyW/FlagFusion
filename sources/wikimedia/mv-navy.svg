@@ -1,0 +1,8 @@
+<svg version="1.2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480" width="720" height="480">
+	<style>
+		.s0 { fill: #007e3a;stroke: #d21034;stroke-width: 120 } 
+		.s1 { fill: #ffffff } 
+	</style>
+	<path fill-rule="evenodd" class="s0" d="m60 60h600v360h-600z"/>
+	<path id="Shape 1" fill-rule="evenodd" class="s1" d="m359.19 152.44l22.87 65.81 69.65 1.42-55.51 42.08 20.17 66.68-57.18-39.79-57.18 39.79 20.17-66.68-55.51-42.08 69.65-1.42z"/>
+</svg>
