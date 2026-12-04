@@ -25,7 +25,7 @@ export const STREAK_POINTS = 1;
 
 /**
  * Hints, per part, whenever a player wants them: switched on in the lobby, while waiting, or while
- * guessing (then it shows at once). They stay on for every flag until switched off. A part you had a
+ * guessing (then it shows at once). They're for one flag: all off again after it. A part you had a
  * hint for scores HINT_SHARE of its points (right, first and streak). Colours: a pie chart of the
  * colours flag's colours. Base: the base flag, tiny and blurry. Emblem: the emblem's own flag, tiny
  * and blurry.
@@ -248,7 +248,7 @@ export interface View {
   peeked?: boolean; // you showed the flag again (extra hard)
   extraHardLevel?: number; // ...at this level (its bonus: EXTRA_HARD_BONUS)
   flagShown?: boolean; // extra hard: you've tapped Show the flag (svg is only sent from then, for a short while)
-  yourHintsOn?: Record<Role, boolean>; // your hint switches (they stay on for every flag)
+  yourHintsOn?: Record<Role, boolean>; // your hint switches (for one flag)
   reveal?: RevealView;
   millisUntilNext?: number;
   next?: NextView; // reveal

@@ -7,7 +7,7 @@ import { composeParty, defaultPlacements, majorColors, mergeEmblems } from '../s
 import { NameMatcher } from '../src/party/names';
 import { FEWER_OPTIONS as FO, FEWER_PENALTY as FP, FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, extraHardBonus, PEEK_SHARE as PK, LOOK_ALIKE_BONUS as LB, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
-import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, scrubIds } from './game';
+import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, quarter, scrubIds } from './game';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const index: FlagMeta[] = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/index.json'), 'utf8'));
@@ -734,7 +734,7 @@ describe('hints (switched on by each player)', () => {
     assert.deepEqual(row.hinted, ['colors']);
     assert.equal(row.points, 2 * G + G * HS);
     g.next(null);
-    assert.equal(g.viewFor(ana).yourHintsOn!.colors, true, 'stays on for the next flags');
+    assert.equal(g.viewFor(ana).yourHintsOn!.colors, false, 'off again for the next flag');
   });
 
   it('shows a hint switched on while guessing at once; switched off, it still counts for that flag', () => {
@@ -1778,5 +1778,20 @@ describe('6 options (per player, easier)', () => {
     assert.equal(g.optionsFor(x.id).length, FO);
     g.setFewer(x.id, false, x.id);
     assert.equal(g.optionsFor(x.id).length, FO);
+  });
+});
+
+describe('points come in steps of 0.25', () => {
+  it('rounds to the nearest 0.25, halfway down', () => {
+    assert.equal(quarter(0.875), 0.75); // a hinted right part with 6 options: (2 - 0.25) / 2
+    assert.equal(quarter(1.75), 1.75);
+    assert.equal(quarter(6 / 7), 0.75); // the winner's points split 7 ways
+    assert.equal(quarter(1.2), 1.25);
+    assert.equal(quarter(0.4375), 0.5);
+    for (let i = 0; i < 200; i++) {
+      const n = Math.random() * 20;
+      assert.equal((quarter(n) * 4) % 1, 0);
+      assert.ok(Math.abs(quarter(n) - n) <= 0.125 + 1e-9);
+    }
   });
 });

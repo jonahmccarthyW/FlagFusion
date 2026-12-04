@@ -5,7 +5,6 @@ import './review.css';
 import { addHomeButton } from './home';
 import { loadFlag, loadIndex } from './data';
 import { flagW, H, svgDoc } from './fusion';
-import { RECUT } from './recut';
 import { flagSet, regionGroup, REGION_GROUP_NAME, REGION_GROUPS, type FlagSet, type RegionGroup } from './sets';
 import type { FlagData, FlagMeta } from './types';
 
@@ -61,7 +60,6 @@ async function main() {
       <div class="controls">
         <input class="search" placeholder="Search name or code">
         <label><input type="checkbox" class="warn-only"> Only flags with warnings</label>
-        <label title="Cut up again from a new drawing when flags got their real shapes: check their emblems"><input type="checkbox" class="recut-only"> Only re-cut flags <small>${index.filter((m) => RECUT.has(m.code)).length}</small></label>
         <span class="count"></span>
       </div>
       <div class="controls set-filter">${KINDS.map(([k, label]) => `<label><input type="checkbox" data-set="${k}"${shown.has(k) ? ' checked' : ''}> ${label} <small>${index.filter((m) => flagSet(m.code) === k).length}</small></label>`).join('')}</div>
@@ -72,7 +70,6 @@ async function main() {
   const grid = root.querySelector('.grid')!;
   const search = root.querySelector<HTMLInputElement>('.search')!;
   const warnOnly = root.querySelector<HTMLInputElement>('.warn-only')!;
-  const recutOnly = root.querySelector<HTMLInputElement>('.recut-only')!;
   const count = root.querySelector('.count')!;
   const dialog = root.querySelector<HTMLDialogElement>('.detail')!;
 
@@ -108,7 +105,6 @@ async function main() {
       const show =
         (!q || m.name.toLowerCase().includes(q) || m.code.includes(q)) &&
         (!warnOnly.checked || m.warnings.length > 0) &&
-        (!recutOnly.checked || RECUT.has(m.code)) &&
         shown.has(flagSet(m.code)) &&
         !(g && groupsOff.has(g));
       cards.get(m.code)!.hidden = !show;
@@ -118,7 +114,6 @@ async function main() {
   };
   search.oninput = filter;
   warnOnly.onchange = filter;
-  recutOnly.onchange = filter;
   const regionRow = root.querySelector<HTMLElement>('.region-filter')!;
   regionRow.hidden = !shown.has('region');
   root.querySelectorAll<HTMLInputElement>('.set-filter input').forEach((c) => {

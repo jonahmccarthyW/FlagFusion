@@ -47,7 +47,7 @@ export interface Player {
   joinedAt: number;
   device: string | null; // the phone it joined from
   streaks: Record<Role, number>; // right in a row, per part (see STREAK_LENGTH)
-  hintsOn: Record<Role, boolean>; // hints they've switched on (they stay on for every flag until switched off)
+  hintsOn: Record<Role, boolean>; // hints they've switched on for their next (or this) flag; all off after each flag they guess
   half: boolean; // the host gave this player a handicap: every point they earn is halved
   hard: boolean; // extra hard mode: the flag shows for a moment, then a bonus per right part (from the next flag on)
   hardLevel: number; // 0-2 (EXTRA_HARD_BONUS), their choice or the host's; its seconds are settings.hardSeconds
@@ -829,8 +829,8 @@ export class PartyGame {
   // ------------------------------------------------------------ hints
 
   /**
-   * A player switches a hint on or off for a part. It stays that way for every flag until they switch
-   * it again. Switched on while guessing (before locking in), it shows on this flag at once. A hint
+   * A player switches a hint on or off for a part, for one flag: they all go off once that flag is
+   * revealed. Switched on while guessing (before locking in), it shows on this flag at once. A hint
    * seen on a flag counts for that flag even if it's switched off again (half points for that part).
    */
   setHint(id: string, role: unknown, on: boolean) {
@@ -1025,7 +1025,7 @@ export class PartyGame {
       const points = ROLES.reduce((sum, r) => sum + partPoints(r), 0);
       return {
         id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(p.id, g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus, hinted,
-        points: round2(points * pointShare(p)),
+        points: quarter(points * pointShare(p)),
         hard: hardSecs !== undefined,
         hardLevel: hardSecs?.level ?? p.hardLevel,
         hardSeconds: hardSecs?.secs ?? this.settings.hardSeconds[p.hardLevel],
@@ -1044,6 +1044,11 @@ export class PartyGame {
     const maker = this.player(this.makerId);
     if (maker)
       this.gallery.push({ id: this.makeId(), makerId: maker.id, maker: maker.name, round: this.round, svg: made.svg, title: made.title, answer: { ...made.answer }, votes: 0 });
+    // Hints are for one flag: whoever guessed this one starts the next with them all off.
+    for (const row of rows) {
+      const p = this.player(row.id);
+      if (p) p.hintsOn = { base: false, colors: false, emblem: false };
+    }
     this.reveal = { rows };
     this.stage = 'reveal';
     this.guessDeadline = null;
@@ -1162,7 +1167,7 @@ export class PartyGame {
       for (const s of this.gallery) {
         s.votes = count.get(s) ?? 0;
         const p = this.player(s.makerId);
-        if (p) p.score = round2(p.score + s.votes * VOTE_POINT * pointShare(p));
+        if (p) p.score = round2(p.score + quarter(s.votes * VOTE_POINT * pointShare(p)));
       }
       if (top.length > 1 && !final) {
         this.tieBreak = top.map((s) => s.id);
@@ -1179,10 +1184,10 @@ export class PartyGame {
     }
     // A tie-break nobody voted in leaves every tied flag a winner.
     const winners = this.tieBreak && !top.length ? this.ballot() : top;
-    const share = winners.length ? round2(WINNER_POINTS / winners.length) : 0;
+    const share = winners.length ? quarter(WINNER_POINTS / winners.length) : 0;
     for (const s of winners) {
       const p = this.player(s.makerId);
-      if (p) p.score = round2(p.score + share * pointShare(p));
+      if (p) p.score = round2(p.score + quarter(share * pointShare(p)));
     }
     this.voteResult = { winners: winners.map((s) => s.id), winnerPoints: share, tieBreak: !!this.tieBreak };
     this.tieBreak = null;
@@ -1391,6 +1396,11 @@ const FLAG_SETS = ['countries', 'territories', 'regions', 'orgs', 'war'] as cons
 /** The share of points a player keeps: half with the host's handicap, else all. */
 function pointShare(p: Player): number {
   return p.half ? 0.5 : 1;
+}
+
+/** Points always come in steps of 0.25: rounded to the nearest, halfway rounds down (0.875 -> 0.75). */
+export function quarter(n: number) {
+  return Math.ceil(Math.round((n * 4 - 0.5) * 1e6) / 1e6) / 4 + 0; // + 0: no -0
 }
 
 function round2(n: number) {

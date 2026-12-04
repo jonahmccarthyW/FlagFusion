@@ -258,7 +258,7 @@ function patch() {
     b.classList.toggle('on', on || showing);
     b.setAttribute('aria-pressed', String(on));
   });
-  set('.hint-when', guessing ? 'tap one to see it now' : 'stays on until you tap it off');
+  set('.hint-when', guessing ? 'tap one to see it now' : 'for the next flag only');
   root.querySelectorAll<HTMLElement>('.mini-slot').forEach((slot) => (slot.innerHTML = miniHint(v.hints ?? {}, slot.dataset.role as Role)));
   const fused = root.querySelector<HTMLElement>('.fused');
   if (guessing && fused && v.svg && !fused.classList.contains('flag-gone') && fused.dataset.svg !== v.svg) {
@@ -366,7 +366,7 @@ function howToPlay(v: View) {
     <h3>Hints</h3>
     <p class="tip">Stuck on a part? Tap its hint button. You can do it any time, even while you're guessing.</p>
     <p class="tip"><b>The cost:</b> using a hint halves the points for that part. Get the colours right with the colours hint on and you get +${GUESS_POINT * HINT_SHARE} instead of +${GUESS_POINT}. The other parts aren't affected.</p>
-    <p class="tip">A hint stays on for every flag until you tap it off.</p>
+    <p class="tip">A hint is for one flag only: tap it again for the next one if you still want it.</p>
     <ul class="points hint-list">
       ${ROLES.map((r) => row(HINT_ICON[r], `<b>${ROLE_NAME[r]}</b>: ${HINT_WHAT[r]}`, '½')).join('')}
     </ul>`;
