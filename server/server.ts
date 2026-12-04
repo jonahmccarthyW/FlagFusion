@@ -323,6 +323,29 @@ async function handle(conn: Conn, msg: ClientMsg) {
       broadcast(r);
       return;
     }
+    case 'host-code': {
+      const r = needHost();
+      if (r.game.stage !== 'lobby') throw new GameError('The room code can only change before the game starts.');
+      const next = String(msg.code ?? '').toUpperCase().trim();
+      if (!/^[A-Z]{5}$/.test(next)) throw new GameError('A room code is 5 letters.');
+      if (next === r.game.code) return;
+      if (rooms.has(next)) throw new GameError('That code is taken. Try another.');
+      console.log(`Room ${r.game.code} is now ${next}`);
+      rooms.delete(r.game.code);
+      r.game.code = next;
+      rooms.set(next, r);
+      const hosting = await hostingMsg(r);
+      // Players already in stay in, and their phones save the new code (to rejoin with it).
+      for (const c of r.conns) {
+        if (c.host) send(c.ws, hosting);
+        else {
+          const p = c.playerId ? r.game.players.find((x) => x.id === c.playerId) : undefined;
+          if (p) send(c.ws, { t: 'joined', code: next, id: p.id, token: p.token });
+        }
+      }
+      broadcast(r);
+      return;
+    }
     case 'settings': {
       const asked = msg.settings && typeof msg.settings === 'object' ? msg.settings : {};
       if (conn.host) g!.updateSettings(asked);

@@ -266,6 +266,7 @@ export interface View {
 export type ClientMsg =
   | { t: 'host-create' }
   | { t: 'host-resume'; code: string; token: string }
+  | { t: 'host-code'; code: string } // host, in the lobby: the room's new code (5 letters)
   | { t: 'settings'; settings: Partial<Settings> }
   | { t: 'start' }
   | { t: 'continent'; continent: Continent; on: boolean } // host or any player, in the lobby

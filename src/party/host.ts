@@ -64,10 +64,12 @@ const socket = new PartySocket(
   },
   (msg) => {
     if (msg.t === 'hosting') {
+      const renamed = hosting?.token === msg.token && hosting.code !== msg.code; // same room, new code
       hosting = msg;
       localStorage.setItem(STORE, JSON.stringify({ code: msg.code, token: msg.token }));
       playToggle.disabled = false;
-      if (playFrame) pointFrame(); // a new room (the old one had gone): play in that one
+      if (playFrame && !renamed) pointFrame(); // a new room (the old one had gone): play in that one
+      if (renamed) showJoinCard();
     } else if (msg.t === 'state') {
       view = msg.view;
       render();
@@ -152,16 +154,28 @@ function render() {
 
 // ---------------------------------------------------------------- lobby
 
+/** QR code, link and room code (redrawn when the host changes the code). */
+function joinCardInner() {
+  return `<div class="qr">${hosting!.qrSvg}</div>
+        <div class="join-url">${esc(hosting!.joinUrl.replace(/^https?:\/\//, ''))}</div>
+        ${hosting!.lanUrl ? `<div class="lan-url muted">Online game. Same Wi-Fi also works: ${esc(hosting!.lanUrl.replace(/^https?:\/\//, ''))}</div>` : ''}
+        <div class="room-code">${hosting!.code}</div>
+        <button class="change-code" title="Pick your own 5 letter code">✏️ Change code</button>`;
+}
+
+function showJoinCard() {
+  const box = root.querySelector('.join-info');
+  if (box) box.innerHTML = joinCardInner();
+  // The Play too screen (if open) got the new code itself and keeps going: no reload.
+}
+
 function lobbyHtml() {
   return `
     <div class="host-lobby">
       <section class="join-card">
         <h1>Flag <span>Fusion</span> Party</h1>
         <p class="muted">Join on your phone (same Wi-Fi)</p>
-        <div class="qr">${hosting!.qrSvg}</div>
-        <div class="join-url">${esc(hosting!.joinUrl.replace(/^https?:\/\//, ''))}</div>
-        ${hosting!.lanUrl ? `<div class="lan-url muted">Online game. Same Wi-Fi also works: ${esc(hosting!.lanUrl.replace(/^https?:\/\//, ''))}</div>` : ''}
-        <div class="room-code">${hosting!.code}</div>
+        <div class="join-info">${joinCardInner()}</div>
         <p><a class="link" href="/party.html">Join someone else's game instead</a></p>
       </section>
       <section class="setup">
@@ -285,6 +299,14 @@ function wire() {
   const chips = root.querySelector('.continent-chips');
   if (chips) wireContinentChips(chips, () => view, (m) => socket.send(m));
   wireSettings(root, () => view, (m) => socket.send(m));
+  root.querySelector('.join-info')?.addEventListener('click', (e) => {
+    if (!(e.target as Element).closest?.('.change-code')) return;
+    const asked = prompt('New room code (5 letters):', hosting?.code ?? '');
+    if (asked === null) return;
+    const next = asked.toUpperCase().replace(/\s+/g, '');
+    if (!/^[A-Z]{5}$/.test(next)) return alert('A room code is 5 letters, like FLAGS.');
+    socket.send({ t: 'host-code', code: next });
+  });
   root.querySelector<HTMLButtonElement>('.start')?.addEventListener('click', () => {
     socket.send({ t: 'start' });
   });

@@ -120,7 +120,7 @@ export interface GameDeps {
 export class GameError extends Error {}
 
 export class PartyGame {
-  readonly code: string;
+  code: string; // the host can change it in the lobby (server.ts renames the room)
   stage: Stage = 'lobby';
   settings: Settings = { ...DEFAULT_SETTINGS };
   players: Player[] = [];

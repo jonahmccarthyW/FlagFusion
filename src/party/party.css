@@ -53,6 +53,7 @@ h1 span { color: var(--accent); }
 .qr.small { width: 120px; padding: 6px; border-radius: 8px; margin: 0; }
 .join-url { font-size: 20px; font-family: ui-monospace, monospace; color: var(--muted); }
 .room-code { font-size: 72px; font-weight: 800; letter-spacing: 10px; margin-top: 8px; color: var(--accent); }
+.change-code { margin-top: 6px; font-size: 14px; padding: 6px 12px; }
 /* One column (a phone): the join card scrolls away instead of covering the settings, and is smaller. */
 @media (max-width: 860px) {
   #host { padding: 16px 14px 40px; }

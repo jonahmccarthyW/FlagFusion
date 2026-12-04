@@ -228,12 +228,12 @@ function patch() {
   const mine = v.players.find((p) => p.id === me!.id);
   const set = (sel: string, html: string) => root.querySelectorAll(sel).forEach((e) => (e.innerHTML = html));
   set('.who', esc(mine?.name ?? ''));
+  // 6 options switched on mid-flag: the names to pick from shrink at once (before the switches below, as it redraws the 6 options switch)
+  if (v.stage === 'guessing' && choice?.area.isConnected && v.options && v.options.length !== choice.options.length) choiceGuess(choice.area, v.options, v.hints ?? {});
   root.querySelectorAll<HTMLInputElement>('.hard-box').forEach((b) => (b.checked = !!mine?.hard));
   root.querySelectorAll<HTMLInputElement>('.look-box').forEach((b) => (b.checked = !!mine?.lookAlike));
   root.querySelectorAll<HTMLInputElement>('.fewer-box').forEach((b) => (b.checked = !!mine?.fewer));
   root.querySelectorAll<HTMLElement>('.look-toggle, .fewer-toggle').forEach((t) => (t.hidden = v.settings.typing)); // typing mode has no names to pick from
-  // 6 options switched on mid-flag: the names to pick from shrink at once
-  if (v.stage === 'guessing' && choice?.area.isConnected && v.options && v.options.length !== choice.options.length) choiceGuess(choice.area, v.options, v.hints ?? {});
   set('.fewer-when', v.stage === 'guessing' && !mine?.fewer && v.options?.length === FEWER_OPTIONS ? 'Back to 8 from the next flag.' : '');
   // switched while a flag is being guessed: it counts from the next one
   set('.hard-when', v.stage === 'guessing' ? 'Counts from the next flag.' : '');
@@ -983,7 +983,6 @@ function guessScreen(body: HTMLElement) {
     <div class="guess-head"><h2>${esc(maker?.name ?? 'Someone')}'s flag</h2><span class="timer" hidden></span></div>
     ${flagBox(v.svg ?? '')}
     ${hintSwitches()}
-    ${v.settings.typing ? '' : fewerToggle()}
     <p class="timeout-note" hidden>Not finished? When time runs out, whatever you've picked so far counts.</p>
     <div class="guess-area"></div>`;
   if (v.extraHard) extraHardFlag(body.querySelector<HTMLElement>('.fused')!, v.extraHard, v.extraHardLevel ?? 0);
@@ -1011,7 +1010,10 @@ function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {
     <div class="role-tabs">${ROLES.map((r) => `<button data-role="${r}"><small>${ROLE_NAME[r]}<span class="mini-slot" data-role="${r}">${miniHint(hints, r)}</span>${myStreak(r)}</small><span class="pick-name">?</span></button>`).join('')}</div>
     <p class="muted small pick-hint"></p>
     <div class="options">${options.map((o, i) => `<button class="option" data-i="${i}"><span class="tag"></span>${esc(shortName(o))}</button>`).join('')}</div>
+    ${fewerToggle()}
     <button class="big lock" disabled>Lock in</button>`;
+  const fewer = view?.players.find((p) => p.id === me?.id)?.fewer;
+  area.querySelector<HTMLInputElement>('.fewer-box')!.checked = !!fewer; // sits under the names it changes
   const lock = area.querySelector<HTMLButtonElement>('.lock')!;
 
   const refresh = () => {
