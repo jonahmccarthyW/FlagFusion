@@ -667,5 +667,13 @@
         104
       ]
     ]
+  },
+  "tibet": {
+    "field": [2],
+    "note": "the top-left blue ray is field; the sun, jewels and snow lions are the emblem"
+  },
+  "innermongolia": {
+    "mergeEmblems": true,
+    "note": "the Soyombo symbol is one emblem"
   }
 }

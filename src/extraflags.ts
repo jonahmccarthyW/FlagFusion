@@ -90,6 +90,9 @@ export const EXTRA_FLAGS: ExtraFlag[] = [
   { code: 'bq-se', name: 'Sint Eustatius', set: 'territory', commons: 'Flag of Sint Eustatius.svg', continent: 'northAmerica' },
   { code: 'gg-alderney', name: 'Alderney', set: 'territory', commons: 'Flag of Alderney.svg', continent: 'europe' },
   { code: 'gg-sark', name: 'Sark', set: 'territory', commons: 'Flag of Sark.svg', continent: 'europe' },
+  { code: 'tibet', name: 'Tibet', set: 'territory', commons: 'Flag of Tibet.svg', continent: 'asia' },
+  { code: 'eturkistan', name: 'East Turkistan', set: 'territory', commons: 'Flag of East Turkestan.svg', continent: 'asia' },
+  { code: 'innermongolia', name: 'Inner Mongolia', set: 'territory', commons: "Flag of the Inner Mongolian People's Party.svg", continent: 'asia' },
 
   // ---------------------------------------------------------------- regions, in groups by country (see REGION_GROUPS in sets.ts)
   // uk

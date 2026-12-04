@@ -5,6 +5,8 @@ import type { FlagMeta } from '../types';
 
 const ALIASES: Record<string, string[]> = {
   us: ['usa', 'us', 'united states', 'america', 'united states of america'],
+  eturkistan: ['east turkestan', 'uyghurstan', 'uyghuristan', 'xinjiang'],
+  innermongolia: ['southern mongolia', 'south mongolia'],
   gb: ['uk', 'great britain', 'britain', 'united kingdom'],
   ci: ['ivory coast', 'cote divoire'],
   cz: ['czechia', 'czech republic'],
