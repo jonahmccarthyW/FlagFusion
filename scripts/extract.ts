@@ -1045,7 +1045,11 @@ function main() {
   let all = metas;
   if (only.length && fs.existsSync(indexPath)) {
     const prev: FlagMeta[] = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
-    all = [...prev.filter((p) => !only.includes(p.code)), ...metas].sort((a, b) => a.name.localeCompare(b.name));
+    // flags taken out of the game (their data file deleted) drop out of the index, and out of every twin list
+    const kept = prev.filter((p) => !only.includes(p.code) && fs.existsSync(path.join(OUT_DATA, 'flags', `${p.code}.json`)));
+    all = [...kept, ...metas].sort((a, b) => a.name.localeCompare(b.name));
+    const live = new Set(all.map((m) => m.code));
+    for (const m of all) for (const k of ['twins', 'baseTwins', 'emblemTwins', 'cantonTwins', 'layoutTwins', 'patternTwins'] as const) m[k] = m[k].filter((c) => live.has(c));
   }
   fs.writeFileSync(indexPath, JSON.stringify(all));
   console.log(`\n${metas.length} flags in ${((Date.now() - t0) / 1000).toFixed(1)}s`);

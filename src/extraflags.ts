@@ -41,9 +41,8 @@ const reg = (group: RegionGroup, code: string, name: string, commons: string, co
 const war = (code: string, name: string, commons: string, continent: Continent): ExtraFlag => ({ code, name, set: 'war', commons, continent });
 
 export const EXTRA_FLAGS: ExtraFlag[] = [
-  // ---------------------------------------------------------------- war flags (naval ensigns, armed forces)
+  // ---------------------------------------------------------------- navy flags (naval ensigns; the set is still called 'war' in code and settings)
   war('jp-navy', 'Japan Navy', 'Naval Ensign of Japan.svg', 'asia'),
-  war('jp-sdf', 'Japan Self-Defense Forces', 'Flag of the Japan Self-Defense Forces.svg', 'asia'),
   war('gb-navy', 'UK Navy', 'Naval ensign of the United Kingdom.svg', 'europe'),
   war('de-navy', 'Germany Navy', 'Naval Ensign of Germany.svg', 'europe'),
   war('ru-navy', 'Russia Navy', 'Naval ensign of Russia.svg', 'europe'),
@@ -66,22 +65,23 @@ export const EXTRA_FLAGS: ExtraFlag[] = [
   war('nz-navy', 'New Zealand Navy', 'Naval Ensign of New Zealand.svg', 'oceania'),
   war('ca-navy', 'Canada Navy', 'Naval ensign of Canada.svg', 'northAmerica'),
   war('us-navy', 'US Navy', 'Flag of the United States Navy.svg', 'northAmerica'),
-  war('us-army', 'US Army', 'Flag of the United States Army.svg', 'northAmerica'),
-  war('us-marines', 'US Marines', 'Flag of the United States Marine Corps.svg', 'northAmerica'),
-  war('us-airforce', 'US Air Force', 'Flag of the United States Air Force.svg', 'northAmerica'),
   war('za-navy', 'South Africa Navy', 'Naval Ensign of South Africa.svg', 'africa'),
   war('ng-navy', 'Nigeria Navy', 'Naval Ensign of Nigeria.svg', 'africa'),
   war('ke-navy', 'Kenya Navy', 'Naval Ensign of Kenya.svg', 'africa'),
   war('gh-navy', 'Ghana Navy', 'Naval Ensign of Ghana.svg', 'africa'),
 
   // ---------------------------------------------------------------- organisations
-  { code: 'nato', name: 'NATO', set: 'org', commons: 'Flag of NATO.svg', continent: null },
   { code: 'afrunion', name: 'African Union', set: 'org', commons: 'Flag of the African Union.svg', continent: 'africa' },
   { code: 'mercosur', name: 'Mercosur', set: 'org', commons: 'Flag of Mercosur.svg', continent: 'southAmerica' },
   { code: 'unasur', name: 'UNASUR', set: 'org', commons: 'Flag of UNASUR.svg', continent: 'southAmerica' },
   { code: 'caricom', name: 'CARICOM', set: 'org', commons: 'Flag of CARICOM.svg', continent: 'northAmerica' },
   { code: 'oas', name: 'Organization of American States', set: 'org', commons: 'Flag of the Organization of American States.svg', continent: null },
   { code: 'nordic', name: 'Nordic Council', set: 'org', commons: 'Flag of the Nordic Council.svg', continent: 'europe' },
+  { code: 'sadc', name: 'Southern African Development Community', set: 'org', commons: 'Flag of SADC.svg', continent: 'africa' },
+  { code: 'amu', name: 'Arab Maghreb Union', set: 'org', commons: 'Flag of Arab Maghreb Union.svg', continent: 'africa' },
+  { code: 'gcc', name: 'Gulf Cooperation Council', set: 'org', commons: 'Flag of the Cooperation Council for the Arab States of the Gulf.svg', continent: 'asia' },
+  { code: 'can', name: 'Andean Community', set: 'org', commons: 'Flag of the Andean Community of Nations.svg', continent: 'southAmerica' },
+  { code: 'sica', name: 'Central American Integration System', set: 'org', commons: 'Flag of the Central American Integration System.svg', continent: 'northAmerica' },
 
   // ---------------------------------------------------------------- territories
   { code: 'cl-rapanui', name: 'Easter Island', set: 'territory', commons: 'Flag of Rapa Nui, Chile.svg', continent: 'oceania' },
@@ -93,6 +93,12 @@ export const EXTRA_FLAGS: ExtraFlag[] = [
   { code: 'tibet', name: 'Tibet', set: 'territory', commons: 'Flag of Tibet.svg', continent: 'asia' },
   { code: 'eturkistan', name: 'East Turkistan', set: 'territory', commons: 'Flag of East Turkestan.svg', continent: 'asia' },
   { code: 'innermongolia', name: 'Inner Mongolia', set: 'territory', commons: "Flag of the Inner Mongolian People's Party.svg", continent: 'asia' },
+  { code: 'kurdistan', name: 'Kurdistan', set: 'territory', commons: 'Flag of Kurdistan.svg', continent: 'asia' },
+  { code: 'somaliland', name: 'Somaliland', set: 'territory', commons: 'Flag of Somaliland.svg', continent: 'africa' },
+  { code: 'ncyprus', name: 'Northern Cyprus', set: 'territory', commons: 'Flag of the Turkish Republic of Northern Cyprus.svg', continent: 'europe' },
+  { code: 'transnistria', name: 'Transnistria', set: 'territory', commons: 'Flag of Transnistria (state).svg', continent: 'europe' },
+  { code: 'abkhazia', name: 'Abkhazia', set: 'territory', commons: 'Flag of the Republic of Abkhazia.svg', continent: 'europe' },
+  { code: 'sossetia', name: 'South Ossetia', set: 'territory', commons: 'Flag of South Ossetia.svg', continent: 'europe' },
 
   // ---------------------------------------------------------------- regions, in groups by country (see REGION_GROUPS in sets.ts)
   // uk

@@ -38,8 +38,8 @@ export const extraFlagToggles = () => `
   <label class="toggle"><input type="checkbox" data-setting="territories"><span><b>🏝️ Territories</b><small>Greenland, Puerto Rico, Easter Island…</small></span></label>
   <label class="toggle"><input type="checkbox" data-setting="regions"><span><b>🏰 Regions</b><small>Scotland, Bavaria, Texas, Quebec… Pick the countries below.</small></span></label>
   <div class="region-chips"></div>
-  <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>🤝 Organisations</b><small>EU, UN, NATO, African Union…</small></span></label>
-  <label class="toggle"><input type="checkbox" data-setting="war"><span><b>⚓ War flags</b><small>Navy ensigns, US Army, Marines…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="orgs"><span><b>🤝 Organisations</b><small>EU, UN, African Union, ASEAN…</small></span></label>
+  <label class="toggle"><input type="checkbox" data-setting="war"><span><b>⚓ Navy flags</b><small>Japan's rising sun, Royal Navy, Russia…</small></span></label>
   </div>`;
 
 export const voteToggles = () => `

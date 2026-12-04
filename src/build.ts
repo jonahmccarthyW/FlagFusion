@@ -593,7 +593,7 @@ export function showBuild(app: HTMLElement, index: FlagMeta[], onLeave: (cleanup
         <label><input type="checkbox" data-set="territories"${sets.territories ? ' checked' : ''}> Territories <small>${counts.territory}</small></label>
         <label><input type="checkbox" data-set="regions"${sets.regions ? ' checked' : ''}> Regions <small>${counts.region}</small></label>
         <label><input type="checkbox" data-set="orgs"${sets.orgs ? ' checked' : ''}> Organisations <small>${counts.org}</small></label>
-        <label><input type="checkbox" data-set="war"${sets.war ? ' checked' : ''}> War flags <small>${counts.war}</small></label>
+        <label><input type="checkbox" data-set="war"${sets.war ? ' checked' : ''}> Navy flags <small>${counts.war}</small></label>
       </div>
       ${
         sets.regions

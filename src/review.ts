@@ -15,7 +15,7 @@ const KINDS: [FlagSet, string][] = [
   ['territory', 'Territories'],
   ['region', 'Regions'],
   ['org', 'Organisations'],
-  ['war', 'War flags'],
+  ['war', 'Navy flags'],
 ];
 const HUES = ['#ff00ff', '#00e5ff', '#ffea00', '#00ff6a', '#ff6d00', '#2979ff', '#ff1744'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

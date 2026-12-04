@@ -78,7 +78,7 @@ export interface Settings {
   territories: boolean;
   regions: boolean;
   orgs: boolean;
-  war: boolean; // naval ensigns, armed forces
+  war: boolean; // navy flags (naval ensigns)
   guessSeconds: number; // 0 = no timer
   makeSeconds: number; // time to make a flag, 0 = no timer (when it runs out the flag is sent as it is)
   bestFlagVote: boolean; // vote for the coolest flag at the end (the gallery is shown either way)
