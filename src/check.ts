@@ -58,7 +58,6 @@ export function judge(kind: FusionKind, px: Pixels, box: Box, index: FlagMeta[],
   if (kind === 'colors' && changed(px.F, px.orig, w, h) < 0.3) return 'colours barely changed';
   if (kind === 'emblem' && changed(px.F, px.base, w, h, box) < 0.12) return 'emblem hard to see';
   if (kind === 'emblem' && changed(px.F, px.orig, w, h) < 0.01) return 'same as base flag';
-  if (kind === 'canton' && changed(px.F, px.orig, w, h, box) < 0.15) return 'corner barely changed';
   // Must not look like a real flag. For emblem/corner swaps the base flag itself is skipped:
   // a small new emblem barely shows at this size, and visibility was checked above.
   for (const m of index) {

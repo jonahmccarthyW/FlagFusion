@@ -1,7 +1,7 @@
 // WebSocket to the party server that reconnects by itself (phones sleep, Wi-Fi drops, switching
 // from the camera app to the browser can kill the first connection).
 
-import { EXTRA_HARD_BONUS, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, LOOK_ALIKE_BONUS } from './protocol';
+import { EXTRA_HARD_BONUS, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, HINT_PENALTY, LOOK_ALIKE_BONUS } from './protocol';
 import type { ClientMsg, ServerMsg } from './protocol';
 
 const CONNECT_TIMEOUT = 4000; // a connection attempt that hangs this long is abandoned and retried
@@ -111,11 +111,11 @@ type BadgePlayer = { half?: boolean; hard?: boolean; hardLevel?: number; hardSec
 
 /**
  * One chip next to a player's name showing how hard they're playing, and it looks the part: the bonus
- * per right part (extra hard + hard options) less half a point per hint switched on, less FEWER_PENALTY
+ * per right part (extra hard + hard options) less HINT_PENALTY per hint switched on, less FEWER_PENALTY
  * for 4 options, decides the look.
  *   legend  (the fastest extra hard level + hard options, no hints, not 4 options): animated rainbow glow, ☠️
- *   intense (+1.5 to +2): red, pulsing
- *   hard    (+1): orange
+ *   intense (+3 or more): red, pulsing
+ *   hard    (+2 or more): orange
  *   chill   (some hints, no bonus to speak of): soft green
  *   easy    (all three hints or 4 options, and nothing making up for it): green 🌱
  */
@@ -125,12 +125,12 @@ export function modeBadge(p: BadgePlayer): string {
   const bonus = (p.hard ? extraHardBonus(level) : 0) + (p.lookAlike ? LOOK_ALIKE_BONUS : 0);
   const hints = Object.values(p.hintsOn ?? {}).filter(Boolean).length;
   if (!bonus && !hints && !p.fewer) return '';
-  const net = bonus - hints * 0.5 - (p.fewer ? FEWER_PENALTY : 0);
+  const net = bonus - hints * HINT_PENALTY - (p.fewer ? FEWER_PENALTY : 0);
   // The rainbow is only for the fastest level with hard options (and nothing making it easier).
   const tier =
-    p.hard && level === EXTRA_HARD_BONUS.length - 1 && p.lookAlike && !p.fewer && net >= 3 ? 'legend'
-    : net >= 1.5 ? 'intense'
-    : net >= 1 ? 'hard'
+    p.hard && level === EXTRA_HARD_BONUS.length - 1 && p.lookAlike && !p.fewer && net >= extraHardBonus(EXTRA_HARD_BONUS.length - 1) + LOOK_ALIKE_BONUS ? 'legend'
+    : net >= 3 ? 'intense'
+    : net >= 2 ? 'hard'
     : (hints >= 3 || p.fewer) && net <= 0 ? 'easy'
     : 'chill';
   const bits = [
@@ -145,7 +145,7 @@ export function modeBadge(p: BadgePlayer): string {
     p.hard ? `extra hard ${secs} s (+${extraHardBonus(level)} a right part)` : '',
     p.lookAlike ? `harder multiple choice options (+${LOOK_ALIKE_BONUS} a right part)` : '',
     p.fewer ? `${FEWER_OPTIONS} options (-${FEWER_PENALTY} a right part)` : '',
-    hints ? `${hints} hint${hints === 1 ? '' : 's'} on (half points for ${hints === 1 ? 'that part' : 'those parts'})` : '',
+    hints ? `${hints} hint${hints === 1 ? '' : 's'} on (−${HINT_PENALTY} for ${hints === 1 ? 'that part' : 'those parts'} if right)` : '',
   ].filter(Boolean);
   return ` <span class="mode-tag ${tier}" title="${what.join(', ')}">${bits.join(' ')}</span>`;
 }

@@ -26,10 +26,6 @@ function overlay(d: FlagData, highlight = -1): string {
   d.groups.forEach((g, gi) => {
     marks += `<rect x="${g.b[0]}" y="${g.b[1]}" width="${g.b[2]}" height="${g.b[3]}" fill="none" stroke="${HUES[gi % HUES.length]}" stroke-width="${gi === d.primary ? 12 : 5}"/>`;
   });
-  if (d.canton) {
-    const b = d.canton.b;
-    marks += `<rect x="${b[0] + 4}" y="${b[1] + 4}" width="${b[2] - 8}" height="${b[3] - 8}" fill="none" stroke="#000" stroke-width="8" stroke-dasharray="24 12"/>`;
-  }
   if (highlight >= 0) {
     const b = d.leaves[highlight].b;
     marks += `<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="#ff00ff33" stroke="#fff" stroke-width="4" stroke-dasharray="8 6"/>`;
@@ -55,7 +51,7 @@ async function main() {
   root.innerHTML = `
     <header>
       <h1>Flag parts review</h1>
-      <p>Grey wash = field. Coloured boxes = emblem groups (thick = main emblem). Dashed black = canton (corner).
+      <p>Grey wash = field. Coloured boxes = emblem groups (thick = main emblem).
       Click a flag to see every piece. Fixes go in <code>scripts/overrides.json</code>, then run <code>npm run extract</code>.</p>
       <div class="controls">
         <input class="search" placeholder="Search name or code">
@@ -78,7 +74,7 @@ async function main() {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `<div class="pic"></div><div class="info"><b>${esc(m.name)}</b> <code>${m.code}</code><br>
-      <small>${[m.emblem ? 'emblem' : 'no emblem', m.canton ? 'canton' : '', m.striped ? 'striped' : '', `${m.fieldColors} field colours`].filter(Boolean).join(' · ')}</small>
+      <small>${[m.emblem ? 'emblem' : 'no emblem', m.striped ? 'striped' : '', `${m.fieldColors} field colours`].filter(Boolean).join(' · ')}</small>
       ${m.warnings.length ? `<div class="warn">⚠ ${esc(m.warnings.join('; '))}</div>` : ''}</div>`;
     card.onclick = () => openDetail(m);
     grid.append(card);
@@ -145,7 +141,7 @@ async function main() {
         <div class="big-pic">${overlay(d)}</div>
         <div class="pieces">
           <table><thead><tr><th>#</th><th>kind</th><th>group</th><th>box (x, y, w, h)</th></tr></thead><tbody>
-          ${d.leaves.map((l, i) => `<tr data-i="${i}"><td>${i}</td><td>${l.k === 'f' ? 'field' : 'emblem'}${l.c ? ' (canton)' : ''}</td><td>${l.g >= 0 ? l.g + (l.g === d.primary ? ' ★' : '') : ''}</td><td>${l.b.join(', ')}</td></tr>`).join('')}
+          ${d.leaves.map((l, i) => `<tr data-i="${i}"><td>${i}</td><td>${l.k === 'f' ? 'field' : 'emblem'}</td><td>${l.g >= 0 ? l.g + (l.g === d.primary ? ' ★' : '') : ''}</td><td>${l.b.join(', ')}</td></tr>`).join('')}
           </tbody></table>
         </div>
       </div>`;

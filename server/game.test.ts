@@ -5,9 +5,11 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { composeParty, defaultPlacements, majorColors, mergeEmblems } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { FEWER_OPTIONS as FO, FEWER_PENALTY as FP, FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_SHARE as HS, STREAK_POINTS as S, extraHardBonus, PEEK_SHARE as PK, LOOK_ALIKE_BONUS as LB, VOTE_POINT as V, WINNER_POINTS as W } from '../src/party/protocol';
+import { FEWER_OPTIONS as FO, FEWER_PENALTY as FP, FIRST_PART_POINT as F, GUESS_POINT as G, ROLES, type Role, HINT_PENALTY as HP, STREAK_POINTS as S, extraHardBonus, EXTRA_HARD_BONUS, PEEK_POINT as PK, LOOK_ALIKE_BONUS as LB, votePoint, winnerPoints, tiePoints, DEFAULT_HARD_SECONDS } from '../src/party/protocol';
 import type { FlagData, FlagMeta } from '../src/types';
-import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, quarter, scrubIds } from './game';
+/** What votes are worth in this game (they grow with the number of flags made). */
+const votePts = (g: { gallery: unknown[] }) => ({ V: votePoint(g.gallery.length), W: winnerPoints(g.gallery.length), T: tiePoints(g.gallery.length) });
+import { CHAT_GAP_MS, CHAT_KEEP, GameError, nextNeeded, PartyGame, partScore, scrubIds } from './game';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const index: FlagMeta[] = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/index.json'), 'utf8'));
@@ -544,6 +546,7 @@ describe('gallery and coolest-flag vote', () => {
 
   it('scores points per vote and a winner bonus, then shows makers and votes', () => {
     const { g, players } = game(['Ana', 'Ben', 'Cy']);
+    const { V, W } = votePts(g);
     const [ana, ben, cy] = players.map((p) => p.id);
     const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
     g.vote(ben, shotsOf(g, ana));
@@ -564,6 +567,7 @@ describe('gallery and coolest-flag vote', () => {
 
   it('breaks a tie with a second round on only the tied flags, one vote each', () => {
     const { g, players } = game(['Ana', 'Ben', 'Cy']);
+    const { V, W } = votePts(g);
     const [ana, ben, cy] = players.map((p) => p.id);
     const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
     g.vote(cy, shotsOf(g, ana));
@@ -593,8 +597,9 @@ describe('gallery and coolest-flag vote', () => {
     assert.equal(g.gallery.find((s) => s.makerId === ben)!.votes, 1, 'the gallery shows first-round votes');
   });
 
-  it('splits the winner points when the tie-break ties too', () => {
+  it('gives each flag still tied after the tie-break tiePoints (nothing is split)', () => {
     const { g, players } = game(['Ana', 'Ben', 'Cy']);
+    const { V, T } = votePts(g);
     const [ana, ben, cy] = players.map((p) => p.id);
     const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
     g.vote(ana, shotsOf(g, ben));
@@ -609,10 +614,10 @@ describe('gallery and coolest-flag vote', () => {
     g.finish(); // host ends the tie-break: still a 3-way tie
     assert.equal(g.stage, 'end');
     assert.equal(g.voteResult!.winners.length, 3);
-    assert.equal(g.voteResult!.winnerPoints, W / 3);
+    assert.equal(g.voteResult!.winnerPoints, T);
     assert.equal(g.voteResult!.tieBreak, true);
-    for (const id of [ana, ben, cy]) assert.equal(g.players.find((p) => p.id === id)!.score - before[id], V + W / 3);
-    assert.ok(Number.isInteger(W / 2) && Number.isInteger(W / 3), 'a 2- or 3-way tie splits into whole points');
+    for (const id of [ana, ben, cy]) assert.equal(g.players.find((p) => p.id === id)!.score - before[id], V + T);
+    assert.equal(T, g.gallery.length * 1, '+1 per flag made');
   });
 
   it("waits for everyone in the tie-break, even phones that went to sleep, until its timer", () => {
@@ -654,7 +659,7 @@ describe('gallery and coolest-flag vote', () => {
     g.tick();
     assert.equal(g.stage, 'end');
     assert.equal(g.voteResult!.winners.length, 2);
-    assert.equal(g.voteResult!.winnerPoints, W / 2);
+    assert.equal(g.voteResult!.winnerPoints, votePts(g).T);
   });
 
   it('counts votes not yet finished when the timer runs out, and no winner if nobody voted', () => {
@@ -732,7 +737,7 @@ describe('hints (switched on by each player)', () => {
     g.guess(ana, picksFor(g));
     const row = g.reveal!.rows.find((r) => r.id === ana)!;
     assert.deepEqual(row.hinted, ['colors']);
-    assert.equal(row.points, 2 * G + G * HS);
+    assert.equal(row.points, 2 * G + G - HP);
     g.next(null);
     assert.equal(g.viewFor(ana).yourHintsOn!.colors, false, 'off again for the next flag');
   });
@@ -764,7 +769,7 @@ describe('hints (switched on by each player)', () => {
     assert.equal(g.viewFor(other).hints, undefined, 'nobody else sees it');
   });
 
-  it('halves first and streak points on a hinted part too', () => {
+  it("takes HINT_PENALTY off a hinted right part, but doesn't touch first and streak points", () => {
     const { g, ana, clock } = anaGuessing(['Ana', 'Ben', 'Cy']);
     makeFirst(g);
     g.setHint(ana, 'colors', true);
@@ -776,7 +781,7 @@ describe('hints (switched on by each player)', () => {
       }
     const row = g.reveal!.rows.find((r) => r.id === ana)!;
     assert.deepEqual([...row.first].sort(), ['base', 'colors', 'emblem']);
-    assert.equal(row.points, 2 * (G + F) + (G + F) * HS + row.streakBonus.length * S);
+    assert.equal(row.points, 2 * (G + F) + (G + F - HP) + row.streakBonus.length * S);
   });
 
   it("doesn't add a hint after locking in, and refuses unknown parts", () => {
@@ -876,11 +881,11 @@ describe('hide names on emblems (host setting)', () => {
     assert.equal(emblemGroups(bare).length, emblemGroups(py).length, 'the seal is still one part');
     for (const F of [bare, withoutWriting(loadFlag('yt'))])
       for (const [gi, g] of F.groups.entries()) assert.ok(g.leaves.every((i) => F.leaves[i] && F.leaves[i].g === gi), `${F.code}: parts point at their own pieces`);
-    // Mayotte's whole middle (shield, mermaids, MAYOTTE) is one emblem: the letters go, the coat of arms stays
+    // Mayotte: MAYOTTE is its own part, the coat of arms another; the word's part goes, the arms stay
     const yt = loadFlag('yt');
     const ytBare = withoutWriting(yt);
     assert.ok(ytBare.leaves.length < yt.leaves.length, 'MAYOTTE gone');
-    assert.equal(emblemGroups(ytBare).length, emblemGroups(yt).length);
+    assert.equal(emblemGroups(ytBare).length, emblemGroups(yt).length - 1, 'the word was a part of its own');
     assert.ok(ytBare.groups[ytBare.primary].leaves.length > 50);
     assert.equal(withoutWriting(loadFlag('fr')), loadFlag('fr'), 'a flag without names is untouched');
   });
@@ -1007,7 +1012,7 @@ describe('mirror, rotate and stretch emblems (host setting)', () => {
 });
 
 describe('half points handicap (host)', () => {
-  it('halves every point a marked player earns, and only theirs', () => {
+  it('halves every guessing point a marked player earns, and only theirs', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
     g.updateSettings({ rounds: 1, guessSeconds: 0, bestFlagVote: true });
     g.start();
@@ -1027,7 +1032,7 @@ describe('half points handicap (host)', () => {
     assert.throws(() => g.setHalf('nobody', true), GameError);
   });
 
-  it('halves a marked maker and their vote points', () => {
+  it("doesn't halve a marked maker's vote points", () => {
     const { g, players } = setup(['Ana', 'Ben', 'Cy']);
     g.updateSettings({ rounds: 1, guessSeconds: 0 });
     g.start();
@@ -1042,7 +1047,8 @@ describe('half points handicap (host)', () => {
     g.doneVoting(ben);
     g.doneVoting(cy);
     assert.equal(g.stage, 'end');
-    assert.equal(g.players.find((p) => p.id === ana)!.score - before, (2 * V + W) / 2);
+    const { V, W } = votePts(g);
+    assert.equal(g.players.find((p) => p.id === ana)!.score - before, 2 * V + W);
   });
 });
 
@@ -1067,7 +1073,7 @@ describe('hard options (per player)', () => {
     assert.deepEqual(rows[x.id].pickCodes, g.made!.answer);
   });
 
-  it('gives +1 per right part, adds up with extra hard, and a hint halves that part', () => {
+  it('gives LOOK_ALIKE_BONUS per right part, adds up with extra hard, and a hint takes HINT_PENALTY off that part', () => {
     const { g } = setup(['Ana', 'Ben']);
     g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
@@ -1078,9 +1084,9 @@ describe('hard options (per player)', () => {
     g.setHint(x.id, 'colors', true);
     g.guess(x.id, picksFor(g, ['emblem'], x.id));
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
-    // base right: 2 + 1 + 1; colours right with a hint: half of that; emblem wrong: 0
+    // base right: 4 + 2 + 0.5; colours right with a hint: 1 less; emblem wrong: 0
     const XB = extraHardBonus(0); // the default level
-    assert.equal(row.points, G + XB + LB + (G + XB + LB) * HS);
+    assert.equal(row.points, G + XB + LB + (G + XB + LB - HP));
   });
 
   it('counts a switch mid-flag from the next flag, and only for yourself', () => {
@@ -1124,7 +1130,7 @@ describe('extra hard mode', () => {
     clock.advance(10);
     g.guess(y.id, picksFor(g, ['base']));
     const rows = Object.fromEntries(g.reveal!.rows.map((r) => [r.id, r]));
-    assert.equal(rows[x.id].points, 3 * (G + extraHardBonus(0)) + 3 * F, '1 s by default: +1 a part');
+    assert.equal(rows[x.id].points, 3 * (G + extraHardBonus(0)) + 3 * F, 'level 0 by default');
     assert.equal(rows[x.id].hard, true);
     assert.equal(rows[y.id].points, 2 * G);
     assert.equal(rows[y.id].hard, false);
@@ -1148,7 +1154,8 @@ describe('extra hard mode', () => {
 
   it('host sets the seconds for each level (decimals, slowest first); the bonus goes by level', () => {
     const { g } = setup(['Ana', 'Ben']);
-    assert.deepEqual(g.settings.hardSeconds, [1, 0.5, 0.2], 'default');
+    assert.deepEqual(g.settings.hardSeconds, [3, 1, 0.2], 'default');
+    assert.deepEqual(DEFAULT_HARD_SECONDS, [3, 1, 0.2]);
     g.updateSettings({ hardSeconds: [0.25, 2.5, 1] });
     assert.deepEqual(g.settings.hardSeconds, [2.5, 1, 0.25], 'sorted, slowest first');
     g.updateSettings({ hardSeconds: [1, 2] as number[] });
@@ -1162,11 +1169,11 @@ describe('extra hard mode', () => {
     makeFirst(g);
     assert.equal(g.viewFor(x.id).extraHard, 1.5);
     g.guess(x.id, picksFor(g));
-    assert.equal(g.reveal!.rows.find((r) => r.id === x.id)!.points, 3 * (G + 1.5));
+    assert.equal(g.reveal!.rows.find((r) => r.id === x.id)!.points, 3 * (G + EXTRA_HARD_BONUS[1]));
   });
 
-  it('lets each player pick their level: 1 s +1, 0.5 s +1.5, 0.2 s +2', () => {
-    assert.deepEqual([0, 1, 2].map(extraHardBonus), [1, 1.5, 2]);
+  it('lets each player pick their level: 3 s +2, 1 s +3, 0.2 s +4', () => {
+    assert.deepEqual([0, 1, 2].map(extraHardBonus), [2, 3, 4]);
     const { g } = setup(['Ana', 'Ben']);
     g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
@@ -1186,10 +1193,10 @@ describe('extra hard mode', () => {
     g.guess(x.id, picksFor(g, ['emblem']));
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
     assert.equal(row.hardSeconds, 0.2);
-    assert.equal(row.points, 2 * (G + 2));
+    assert.equal(row.points, 2 * (G + 4));
   });
 
-  it('shows the flag again on request: no extra hard bonus, right parts worth half', () => {
+  it('shows the flag again on request: no extra hard bonus, right parts worth PEEK_POINT', () => {
     const { g } = setup(['Ana', 'Ben']);
     g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
@@ -1202,10 +1209,10 @@ describe('extra hard mode', () => {
     g.guess(x.id, picksFor(g));
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
     assert.equal(row.peeked, true);
-    assert.equal(row.points, 3 * G * PK);
+    assert.equal(row.points, 3 * PK);
   });
 
-  it('keeps first points in full after showing the flag again (at most 1 + 1 + 1 + first + streak)', () => {
+  it('keeps first points in full after showing the flag again', () => {
     const { g, clock } = setup(['Ana', 'Ben', 'Cy']);
     g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
@@ -1217,7 +1224,7 @@ describe('extra hard mode', () => {
     clock.advance(10);
     g.guess(y.id, picksFor(g));
     const row = g.reveal!.rows.find((r) => r.id === x.id)!;
-    assert.equal(row.points, 3 * G * PK + 3 * F);
+    assert.equal(row.points, 3 * PK + 3 * F);
   });
 
   it('only lets players switch it for themselves', () => {
@@ -1236,14 +1243,14 @@ describe('extra hard mode', () => {
     const [x, y] = g.players.filter((p) => p.id !== g.makerId);
     g.setHard(x.id, true, x.id, 1);
     makeFirst(g);
-    assert.equal(g.viewFor(x.id).extraHard, 0.5, 'their level, in seconds');
+    assert.equal(g.viewFor(x.id).extraHard, 1, 'their level, in seconds');
     assert.equal(g.viewFor(x.id).svg, undefined, 'not until they tap Show the flag');
     assert.ok(!g.viewFor(x.id).flagShown);
     clock.advance(20_000);
     g.showFlag(x.id);
     assert.ok(g.viewFor(x.id).flagShown);
     assert.ok(g.viewFor(x.id).svg, 'sent once they tap');
-    clock.advance(3000 + 500 + 1000);
+    clock.advance(3000 + 1000 + 1000);
     assert.ok(g.viewFor(x.id).svg, 'a slow phone can still load it');
     g.showFlag(x.id); // tapping again doesn't restart it
     clock.advance(60_000);
@@ -1282,8 +1289,8 @@ describe('extra hard mode', () => {
     g.showFlag(x.id);
     clock.advance(1000);
     g.setHint(x.id, 'emblem', true);
-    // sent until 3 + 1 + 7 s grace = 11 s after the tap (a reset would have stopped it at 9 s)
-    clock.advance(9000);
+    // sent until 3 + 3 + 7 s grace = 13 s after the tap (a reset at 1 s would keep it until 14 s)
+    clock.advance(11000);
     assert.ok(g.viewFor(x.id).svg, 'still the first flash');
     clock.advance(1500);
     assert.equal(g.viewFor(x.id).svg, undefined);
@@ -1781,17 +1788,35 @@ describe('4 options (per player, easier)', () => {
   });
 });
 
-describe('points come in steps of 0.25', () => {
-  it('rounds to the nearest 0.25, halfway down', () => {
-    assert.equal(quarter(0.875), 0.75); // a hinted right part with 4 options: (2 - 0.25) / 2
-    assert.equal(quarter(1.75), 1.75);
-    assert.equal(quarter(6 / 7), 0.75); // the winner's points split 7 ways
-    assert.equal(quarter(1.2), 1.25);
-    assert.equal(quarter(0.4375), 0.5);
-    for (let i = 0; i < 200; i++) {
-      const n = Math.random() * 20;
-      assert.equal((quarter(n) * 4) % 1, 0);
-      assert.ok(Math.abs(quarter(n) - n) <= 0.125 + 1e-9);
-    }
+
+describe('scoring never needs rounding', () => {
+  it('every combination: a right part is 0.5 to 11.5 in steps of 0.5, so half points is a step of 0.25', () => {
+    const bools = [false, true];
+    let least = Infinity;
+    let most = -Infinity;
+    for (const peeked of bools)
+      for (const hardLevel of [null, 0, 1, 2])
+        for (const lookAlike of bools)
+          for (const fewer of bools)
+            for (const hinted of bools)
+              for (const first of bools)
+                for (const streak of bools) {
+                  if (peeked && hardLevel === null) continue; // only extra hard can show the flag again
+                  const play = { peeked, hardLevel, lookAlike, fewer, hinted, first, streak };
+                  assert.equal(partScore({ ...play, right: false }), 0, 'a wrong part is 0');
+                  const n = partScore({ ...play, right: true });
+                  assert.equal((n * 2) % 1, 0, `${JSON.stringify(play)}: ${n} is a whole or half number`);
+                  assert.equal(((n / 2) * 4) % 1, 0, 'halved, a step of 0.25');
+                  least = Math.min(least, n);
+                  most = Math.max(most, n);
+                }
+    assert.equal(least, 0.5, 'shown again + hint + 4 options: 2 - 1 - 0.5');
+    assert.equal(most, 11.5, '4 + 4 extra hard + 0.5 + 1 first + 2 streak');
+  });
+
+  it('vote points are whole or half numbers for any number of flags', () => {
+    for (let flags = 2; flags <= 60; flags++)
+      for (const n of [votePoint(flags), winnerPoints(flags), tiePoints(flags)]) assert.equal((n * 2) % 1, 0);
+    assert.deepEqual([votePoint(8), winnerPoints(8), tiePoints(8)], [4, 12, 8]);
   });
 });

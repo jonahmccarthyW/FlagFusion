@@ -574,7 +574,8 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
   }
   if (ov.holes?.length) {
     const R = `x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}"`;
-    const black = (m: string) => m.replace(/\b(fill|stroke)="(?!none")[^"]*"/g, '$1="black"');
+    const black = (m: string) =>
+      m.replace(/\b(fill|stroke)="(?!none")[^"]*"/g, '$1="black"').replace(/\b(fill|stroke):(?!\s*none)[^;"]*/g, '$1:black');
     const cut = new Set(ov.holes.flatMap((h) => h.cut));
     ov.holes.forEach((h, n) => {
       const id = `${code}-hole${n}`;
@@ -891,7 +892,6 @@ function extractFlag(code: string, name: string, ov: Overrides[string] = {}) {
     twins: [],
     baseTwins: [],
     emblemTwins: [],
-    cantonTwins: [],
     layoutTwins: [],
     patternTwins: [],
     warnings,
@@ -1011,7 +1011,6 @@ function main() {
       const sb = sigs.get(b.code)!;
       if (diff(sa.base, sb.full) < 18 || diff(sa.base, sb.base) < 18) a.baseTwins.push(b.code);
       if (sa.emblem && sb.emblem && diff(sa.emblem, sb.emblem) < 22) a.emblemTwins.push(b.code);
-      if (sa.canton && ((sb.canton && diff(sa.canton, sb.canton) < 25) || diff(sa.canton, sb.full) < 25)) a.cantonTwins.push(b.code);
       if (agree(sa.layout, sb.layout) >= 0.9) a.layoutTwins.push(b.code);
       if (agree(sa.fieldLayout, sb.layout) >= 0.9 || agree(sa.fieldLayout, sb.fieldLayout) >= 0.9) a.patternTwins.push(b.code);
     }
@@ -1049,7 +1048,7 @@ function main() {
     const kept = prev.filter((p) => !only.includes(p.code) && fs.existsSync(path.join(OUT_DATA, 'flags', `${p.code}.json`)));
     all = [...kept, ...metas].sort((a, b) => a.name.localeCompare(b.name));
     const live = new Set(all.map((m) => m.code));
-    for (const m of all) for (const k of ['twins', 'baseTwins', 'emblemTwins', 'cantonTwins', 'layoutTwins', 'patternTwins'] as const) m[k] = m[k].filter((c) => live.has(c));
+    for (const m of all) for (const k of ['twins', 'baseTwins', 'emblemTwins', 'layoutTwins', 'patternTwins'] as const) m[k] = m[k].filter((c) => live.has(c));
   }
   fs.writeFileSync(indexPath, JSON.stringify(all));
   console.log(`\n${metas.length} flags in ${((Date.now() - t0) / 1000).toFixed(1)}s`);

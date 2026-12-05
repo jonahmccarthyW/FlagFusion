@@ -2,7 +2,7 @@
 // (PLAYER_SETTINGS in protocol.ts). Each control names its setting in data-setting.
 
 import { REGION_GROUP_NAME, REGION_GROUPS } from '../sets';
-import { type ClientMsg, EXTRA_HARD_BONUS, type Settings, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { type ClientMsg, EXTRA_HARD_BONUS, type Settings, TIE_PER_FLAG, type View, VOTE_PER_FLAG, WINNER_PER_FLAG } from './protocol';
 
 // Controls marked guess-only are hidden in Flag art mode (nobody guesses), art-only ones in the normal game.
 
@@ -44,7 +44,7 @@ export const extraFlagToggles = () => `
 
 export const voteToggles = () => `
   <label class="toggle guess-only"><input type="checkbox" data-setting="bestFlagVote"><span><b>Coolest flag vote</b>
-    <small>At the end everyone votes for their favourite flags. Each vote gives the flag's maker +${VOTE_POINT}, and the flag with the most votes gets +${WINNER_POINTS} more (split if it's a tie). Off: the flags are still shown, with no vote.</small></span></label>
+    <small>At the end everyone votes for their favourite flags. Each vote gives the flag's maker +${VOTE_PER_FLAG} for every flag made this game (8 flags: +${VOTE_PER_FLAG * 8}), and the flag with the most votes +${WINNER_PER_FLAG} per flag more (8 flags: +${WINNER_PER_FLAG * 8}; still tied after a tie-break: +${TIE_PER_FLAG} per flag each). Off: the flags are still shown, with no vote.</small></span></label>
   <label class="toggle sub-toggle"><input type="checkbox" data-setting="voteOwnFlag"><span><b>Can vote for your own flag</b>
     <small>On: you can vote for flags you made too. Off: only other people's flags.</small></span></label>`;
 

@@ -16,7 +16,7 @@ const index: FlagMeta[] = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/dat
 const load = (c: string): FlagData => JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/flags', `${c}.json`), 'utf8'));
 
 const items: { svg: string; label: string }[] = [];
-for (const kind of ['colors', 'emblem', 'canton'] as FusionKind[]) {
+for (const kind of ['colors', 'emblem'] as FusionKind[]) {
   const pairs: [FlagMeta, FlagMeta][] = [];
   for (const A of index) for (const B of index) if (canFuse(kind, A, B)) pairs.push([A, B]);
   console.log(kind, pairs.length, 'possible pairs');

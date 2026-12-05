@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { composeParty, defaultPlacements, emblemGroups, mergeEmblems, flagBox, flagW, confusable, majorColorCount, majorColors, onFlag, type Placement, samePalette, W, H, withoutWriting } from '../src/fusion';
 import { NameMatcher } from '../src/party/names';
-import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, LOOK_ALIKE_BONUS, PEEK_SHARE, FIRST_PART_POINT, HINT_SHARE, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, MAX_CHAT, type VoteResult, WINNER_POINTS } from '../src/party/protocol';
+import { type ChatMessage, DEFAULT_SETTINGS, type Difficulty, EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, EXTRA_HARD_DEFAULT_LEVEL, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, LOOK_ALIKE_BONUS, PEEK_POINT, FIRST_PART_POINT, HINT_PENALTY, GUESS_POINT, type FlagRef, type GalleryItem, type Hints, type NextView, type Picks, type PlayerView, REACTIONS, type RevealRow, ROLES, type Role, type Settings, type Stage, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, votePoint, MAX_CHAT, type VoteResult, winnerPoints, tiePoints } from '../src/party/protocol';
 import { cleanTitle, funnyTitle } from '../src/party/titles';
 import { isCanonical } from '../src/rounds';
 import { type Continent, CONTINENTS, continentOf } from '../src/continents';
@@ -48,7 +48,7 @@ export interface Player {
   device: string | null; // the phone it joined from
   streaks: Record<Role, number>; // right in a row, per part (see STREAK_LENGTH)
   hintsOn: Record<Role, boolean>; // hints they've switched on for their next (or this) flag; all off after each flag they guess
-  half: boolean; // the host gave this player a handicap: every point they earn is halved
+  half: boolean; // the host gave this player a handicap: their guessing points are halved (not votes)
   hard: boolean; // extra hard mode: the flag shows for a moment, then a bonus per right part (from the next flag on)
   hardLevel: number; // 0-2 (EXTRA_HARD_BONUS), their choice or the host's; its seconds are settings.hardSeconds
   lookAlike: boolean; // hard options: look-alike multiple-choice names, +1 per right part (from the next flag on)
@@ -316,7 +316,7 @@ export class PartyGame {
     this.bump();
   }
 
-  /** Host: this player earns half points from now on (a handicap for a strong player), or not. */
+  /** Host: this player earns half guessing points from now on (a handicap for a strong player; votes stay full), or not. */
   setHalf(id: string, on: boolean) {
     const p = this.player(id);
     if (!p) throw new GameError("That player isn't in this game.");
@@ -383,7 +383,7 @@ export class PartyGame {
     this.bump();
   }
 
-  /** Extra hard, while guessing: show the flag again. No extra hard bonus on this flag, and right parts are worth half. */
+  /** Extra hard, while guessing: show the flag again. No extra hard bonus on this flag, and right parts are worth PEEK_POINT. */
   peek(id: string) {
     if (this.stage !== 'guessing' || !this.made || !this.made.hard.has(id) || this.guesses.has(id)) throw new GameError('Nothing to show again.');
     this.made.peeked.add(id);
@@ -831,7 +831,7 @@ export class PartyGame {
   /**
    * A player switches a hint on or off for a part, for one flag: they all go off once that flag is
    * revealed. Switched on while guessing (before locking in), it shows on this flag at once. A hint
-   * seen on a flag counts for that flag even if it's switched off again (half points for that part).
+   * seen on a flag counts for that flag even if it's switched off again (HINT_PENALTY off that part if right).
    */
   setHint(id: string, role: unknown, on: boolean) {
     const p = this.player(id);
@@ -1011,21 +1011,24 @@ export class PartyGame {
       const streaks = Object.fromEntries(ROLES.map((r) => [r, correct[r] ? p.streaks[r] + 1 : 0])) as Record<Role, number>;
       const streakBonus = ROLES.filter((r) => streaks[r] >= STREAK_LENGTH);
       p.streaks = streaks;
-      // Per part: right (plus the extra hard and hard options bonuses), first and streak points, all
-      // halved for a part they had a hint for.
-      // Showing the flag again (extra hard): no extra hard bonus, and a right part is worth half
-      // (first and streak points stay as they are).
+      // Per right part: GUESS_POINT (PEEK_POINT if they showed the flag again in extra hard, and then no
+      // extra hard bonus), plus extra hard and hard options bonuses, less 4 options and a hint on that
+      // part, plus first and streak points. A wrong part is 0. Every amount is a whole or a half number;
+      // the host's half points then halves the flag's total (a step of 0.25 at worst). Never rounded.
       const hardSecs = made.hard.get(p.id);
       const peeked = made.peeked.has(p.id);
-      const bonus = (hardSecs !== undefined && !peeked ? extraHardBonus(hardSecs.level) : 0) + (made.lookAlike.has(p.id) ? LOOK_ALIKE_BONUS : 0) - (made.fewer.has(p.id) ? FEWER_PENALTY : 0);
-      const partPoints = (r: Role) => {
-        const right = correct[r] ? GUESS_POINT * (peeked ? PEEK_SHARE : 1) + bonus : 0;
-        return (right + (first.includes(r) ? FIRST_PART_POINT : 0) + (streakBonus.includes(r) ? STREAK_POINTS : 0)) * (hinted.includes(r) ? HINT_SHARE : 1);
-      };
-      const points = ROLES.reduce((sum, r) => sum + partPoints(r), 0);
+      const points = ROLES.reduce(
+        (sum, r) =>
+          sum +
+          partScore({
+            right: correct[r], peeked, hardLevel: hardSecs?.level ?? null, lookAlike: made.lookAlike.has(p.id), fewer: made.fewer.has(p.id),
+            hinted: hinted.includes(r), first: first.includes(r), streak: streakBonus.includes(r),
+          }),
+        0,
+      );
       return {
         id: p.id, name: p.name, picks, pickCodes: g ? pickCodesOf(p.id, g) : null, correct, first, auto: !!g?.auto, streaks, streakBonus, hinted,
-        points: quarter(points * pointShare(p)),
+        points: points * pointShare(p),
         hard: hardSecs !== undefined,
         hardLevel: hardSecs?.level ?? p.hardLevel,
         hardSeconds: hardSecs?.secs ?? this.settings.hardSeconds[p.hardLevel],
@@ -1039,7 +1042,7 @@ export class PartyGame {
     // The maker scores nothing for the flag itself (only votes at the end).
     for (const row of rows) {
       const p = this.player(row.id);
-      if (p) p.score = round2(p.score + row.points);
+      if (p) p.score += row.points;
     }
     const maker = this.player(this.makerId);
     if (maker)
@@ -1154,9 +1157,10 @@ export class PartyGame {
   }
 
   /**
-   * First round: each maker gets VOTE_POINT per vote. If flags tie for the most votes, a tie-break
+   * First round: each maker gets votePoint(flags) per vote. If flags tie for the most votes, a tie-break
    * round follows (only those flags, one vote each, no points per vote) unless `final` or nobody
-   * could vote in it. The winner gets WINNER_POINTS; flags still tied after the tie-break split them.
+   * could vote in it. The winner gets winnerPoints(flags); flags still tied after the tie-break get
+   * tiePoints(flags) each. Vote points are never halved by the host's half points.
    */
   private closeVote(final = false) {
     if (this.stage !== 'vote') return;
@@ -1167,7 +1171,7 @@ export class PartyGame {
       for (const s of this.gallery) {
         s.votes = count.get(s) ?? 0;
         const p = this.player(s.makerId);
-        if (p) p.score = round2(p.score + quarter(s.votes * VOTE_POINT * pointShare(p)));
+        if (p) p.score += s.votes * votePoint(this.gallery.length);
       }
       if (top.length > 1 && !final) {
         this.tieBreak = top.map((s) => s.id);
@@ -1184,10 +1188,10 @@ export class PartyGame {
     }
     // A tie-break nobody voted in leaves every tied flag a winner.
     const winners = this.tieBreak && !top.length ? this.ballot() : top;
-    const share = winners.length ? quarter(WINNER_POINTS / winners.length) : 0;
+    const share = !winners.length ? 0 : winners.length === 1 ? winnerPoints(this.gallery.length) : tiePoints(this.gallery.length);
     for (const s of winners) {
       const p = this.player(s.makerId);
-      if (p) p.score = round2(p.score + quarter(share * pointShare(p)));
+      if (p) p.score += share;
     }
     this.voteResult = { winners: winners.map((s) => s.id), winnerPoints: share, tieBreak: !!this.tieBreak };
     this.tieBreak = null;
@@ -1358,7 +1362,6 @@ export class PartyGame {
         const item: GalleryItem = { id: s.id, title: s.title, round: s.round, img: `/g/${this.code}/${s.id}.svg`, yours: s.makerId === you };
         if (!voting) {
           item.maker = s.maker;
-          if (this.player(s.makerId)?.half) item.makerHalf = true;
           Object.assign(item, partsOf(s));
           if (this.voteResult) {
             item.votes = s.votes;
@@ -1377,6 +1380,7 @@ export class PartyGame {
           voters: voters.length,
           millisLeft: Math.max(0, (this.voteDeadline ?? this.now()) - this.now()),
           tieBreak: !!this.tieBreak,
+          flags: this.gallery.length,
         };
       } else {
         v.voteResult = this.voteResult;
@@ -1393,18 +1397,38 @@ const HARD_GRACE_SECONDS = 7;
 /** The lobby's flag set switches. */
 const FLAG_SETS = ['countries', 'territories', 'regions', 'orgs', 'war'] as const;
 
-/** The share of points a player keeps: half with the host's handicap, else all. */
+export interface PartPlay {
+  right: boolean;
+  peeked: boolean; // showed the flag again (extra hard)
+  hardLevel: number | null; // extra hard level, or null
+  lookAlike: boolean; // harder multiple choice
+  fewer: boolean; // 4 options
+  hinted: boolean;
+  first: boolean;
+  streak: boolean; // on a paying streak
+}
+
+/**
+ * One part's points (before the host's half points). Right: GUESS_POINT, or PEEK_POINT after showing the
+ * flag again (and then no extra hard bonus), plus extra hard and hard options bonuses, first and streak
+ * points, less 4 options and a hint. Wrong: 0. Every amount is a whole or half number: never rounded.
+ */
+export function partScore(x: PartPlay): number {
+  if (!x.right) return 0;
+  return (
+    (x.peeked ? PEEK_POINT : GUESS_POINT) +
+    (x.hardLevel !== null && !x.peeked ? extraHardBonus(x.hardLevel) : 0) +
+    (x.lookAlike ? LOOK_ALIKE_BONUS : 0) -
+    (x.fewer ? FEWER_PENALTY : 0) -
+    (x.hinted ? HINT_PENALTY : 0) +
+    (x.first ? FIRST_PART_POINT : 0) +
+    (x.streak ? STREAK_POINTS : 0)
+  );
+}
+
+/** The share of guessing points a player keeps: half with the host's handicap, else all. Votes aren't halved. */
 function pointShare(p: Player): number {
   return p.half ? 0.5 : 1;
-}
-
-/** Points always come in steps of 0.25: rounded to the nearest, halfway rounds down (0.875 -> 0.75). */
-export function quarter(n: number) {
-  return Math.ceil(Math.round((n * 4 - 0.5) * 1e6) / 1e6) / 4 + 0; // + 0: no -0
-}
-
-function round2(n: number) {
-  return Math.round(n * 100) / 100;
 }
 
 function noStreaks(): Record<Role, number> {

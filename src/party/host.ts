@@ -8,7 +8,7 @@ import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
 import { extraFlagToggles, hardSecondsSetting, modeSetting, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_BONUS, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_BONUS, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, FIRST_PART_POINT, GUESS_POINT, HINT_PENALTY, type ServerMsg, STREAK_POINTS, TIE_PER_FLAG, type View, type PlayerView, VOTE_PER_FLAG, WINNER_PER_FLAG } from './protocol';
 import { floatReaction } from './reactions';
 import { type PlayerButton, scoreBars } from './scorebars';
 import { esc, playerBadges, PartySocket, standings, toast } from './socket';
@@ -28,7 +28,7 @@ let screen = '';
 const nextHard = (p: PlayerView): number | null => (!p.hard ? 0 : p.hardLevel < EXTRA_HARD_BONUS.length - 1 ? p.hardLevel + 1 : null);
 const allHints = (p: PlayerView) => Object.values(p.hintsOn ?? {}).every(Boolean);
 const PLAYER_BUTTONS: PlayerButton[] = [
-  { label: '½ points', on: (p) => p.half, title: (p) => (p.half ? 'Back to full points' : 'Give half points from now on (handicap)'), click: (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) },
+  { label: '½ points', on: (p) => p.half, title: (p) => (p.half ? 'Back to full points' : 'Half points for guessing from now on (handicap; vote points stay full)'), click: (p) => socket.send({ t: 'half', id: p.id, on: !p.half }) },
   // Extra hard: each tap goes off → 3 s → 2 s → 1 s → off (the player can change their level too).
   {
     label: (p) => (p.hard ? `Extra hard ${p.hardSeconds} s` : 'Extra hard'),
@@ -44,7 +44,7 @@ const PLAYER_BUTTONS: PlayerButton[] = [
   },
   { label: 'Harder multiple choice options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'From the next flag: the wrong choices look like the right flags, +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
   { label: `${FEWER_OPTIONS} options`, on: (p) => p.fewer, title: (p) => (p.fewer ? 'Back to 8 options (from the next flag)' : `Easier: ${FEWER_OPTIONS} names to pick from instead of 8, -${FEWER_PENALTY} per right part (at once)`), click: (p) => socket.send({ t: 'fewer', id: p.id, on: !p.fewer }) },
-  { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : 'Switch all their hints on (half points for each part; they can change them)'), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
+  { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : `Switch all their hints on (−${HINT_PENALTY} for each right part; they can change them)`), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
 ];
 /** Flag art: nobody guesses, so only ½ points is left. */
 const buttonsFor = (v: View) => (v.settings.mode === 'art' ? PLAYER_BUTTONS.slice(0, 1) : PLAYER_BUTTONS);
@@ -219,8 +219,8 @@ function lobbyHtml() {
         <div class="continent-chips"></div>
 
         <h2>Scoring</h2>
-        <p class="muted small art-only">🎨 Flag art: points only come from the vote. +${VOTE_POINT} for each vote your flag gets, +${WINNER_POINTS} for the flag with the most votes.</p>
-        <p class="muted small guess-only">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (when 2+ people guess), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 a hint halves that part's points. Makers score from votes only.</p>
+        <p class="muted small art-only">🎨 Flag art: points only come from the vote. For each vote your flag gets: +${VOTE_PER_FLAG} per flag made this game; the flag with the most votes: +${WINNER_PER_FLAG} per flag (still tied: +${TIE_PER_FLAG} per flag each).</p>
+        <p class="muted small guess-only">+${GUESS_POINT} per right part, ⚡ +${FIRST_PART_POINT} for first right (when 2+ people guess), 🔥 +${STREAK_POINTS} on a 3+ streak, 💡 a hint −${HINT_PENALTY} on that part. Makers score from votes only.</p>
         ${voteToggles()}
 
         <button class="big start">Start game</button>
@@ -264,7 +264,7 @@ function voteHtml() {
         <div>${v.vote?.tieBreak ? "It's a tie! Vote again for the coolest flag" : 'Vote for the coolest flag!'} <span class="muted">(on your phones)</span></div>
         <div class="room-small">Room <b>${hosting!.code}</b></div>
       </header>
-      ${voteRules(!!v.vote?.tieBreak)}
+      ${voteRules(!!v.vote?.tieBreak, v.vote?.flags ?? 0)}
       <p class="vote-status"><span class="vote-count"></span> <span class="timer"></span></p>
       <div class="gallery">${v.gallery!.map((g, i) => galleryCard(g, i)).join('')}</div>
       <div class="host-actions"><button class="end-vote">Finish voting now</button></div>

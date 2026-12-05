@@ -8,12 +8,11 @@ export const H = 480;
 /** A flag's width in flag units (data from before real shapes: 640). */
 export const flagW = (F: { w?: number }) => F.w ?? W;
 
-export type FusionKind = 'colors' | 'emblem' | 'canton';
+export type FusionKind = 'colors' | 'emblem';
 
 export const KIND_TEXT: Record<FusionKind, { a: string; b: string; hint: string }> = {
   colors: { a: 'Which flag gives the pattern?', b: 'Which flag gives the colors?', hint: "One flag's pattern, painted in another flag's colors" },
   emblem: { a: 'Which flag is the base?', b: 'Which flag is the emblem from?', hint: "One flag's emblem on another flag" },
-  canton: { a: 'Which flag is the base?', b: 'Which flag is the corner from?', hint: "One flag's corner (canton) on another flag" },
 };
 
 /** The share of a flag `w` wide that box b covers. */
@@ -67,13 +66,12 @@ export function confusable(kind: FusionKind, role: 'a' | 'b', answer: FlagMeta, 
   const out = new Set(answer.twins);
   const list =
     kind === 'colors' ? (role === 'a' ? answer.layoutTwins : index.filter((m) => samePalette(answer, m)).map((m) => m.code))
-    : kind === 'emblem' ? (role === 'a' ? answer.baseTwins : answer.emblemTwins)
-    : role === 'a' ? answer.baseTwins : answer.cantonTwins;
+    : role === 'a' ? answer.baseTwins : answer.emblemTwins;
   list.forEach((c) => out.add(c));
   // and anything that lists the answer the other way round
   for (const m of index) {
     const back =
-      kind === 'colors' ? (role === 'a' ? m.layoutTwins : []) : kind === 'emblem' ? (role === 'a' ? m.baseTwins : m.emblemTwins) : role === 'a' ? m.baseTwins : m.cantonTwins;
+      kind === 'colors' ? (role === 'a' ? m.layoutTwins : []) : role === 'a' ? m.baseTwins : m.emblemTwins;
     if (back.includes(answer.code)) out.add(m.code);
   }
   return out;
@@ -132,10 +130,6 @@ export function canFuse(kind: FusionKind, A: FlagMeta, B: FlagMeta): boolean {
       if (A.emblem) return boxArea(A.emblem, flagW(A)) >= 0.004;
       // No emblem on A: B's emblem goes where it was on B, and must not land on A's corner.
       return !(A.canton && overlaps(A.canton, B.emblem));
-    case 'canton':
-      if (!B.canton) return false;
-      if (A.canton) return true;
-      return A.striped && !A.emblems.some((e) => overlaps(e, B.canton!));
   }
 }
 
@@ -261,22 +255,6 @@ export function fuseDetail(kind: FusionKind, A: FlagData, B: FlagData, width = W
       return {
         svg: svgDoc(A.defs + B.defs, base + place(emblem, bg.b, target, true), width, height, frame),
         base: svgDoc(A.defs, base, width, height, frame),
-        box: target,
-      };
-    }
-    case 'canton': {
-      const bc = B.canton!;
-      const pieces =
-        (bc.bg ? `<rect x="${bc.b[0]}" y="${bc.b[1]}" width="${bc.b[2]}" height="${bc.b[3]}" fill="${bc.bg}"/>` : '') +
-        bc.leaves.map((i) => B.leaves[i].m).join('');
-      // no corner on A: B's corner, at most half A's width (a Union Jack corner on a square flag)
-      const k = Math.min(1, flagW(A) / 2 / bc.b[2]);
-      const target: Box = A.canton ? A.canton.b : [0, 0, bc.b[2] * k, bc.b[3] * k];
-      const base = A.leaves.filter((l) => !l.c).map((l) => l.m).join('');
-      const clip = `<svg x="${bc.b[0]}" y="${bc.b[1]}" width="${bc.b[2]}" height="${bc.b[3]}" viewBox="${bc.b.join(' ')}" overflow="hidden">${pieces}</svg>`;
-      return {
-        svg: svgDoc(A.defs + B.defs, base + place(clip, bc.b, target, false), width, height, frame),
-        base: flagSvg(A, width, height),
         box: target,
       };
     }

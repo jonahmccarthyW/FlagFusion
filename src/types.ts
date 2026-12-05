@@ -51,7 +51,6 @@ export interface FlagMeta {
   twins: string[]; // flags that look (almost) the same
   baseTwins: string[]; // flags that look like this one with its emblem removed (Mexico -> Italy)
   emblemTwins: string[]; // flags with a similar main emblem (plain white stars...)
-  cantonTwins: string[]; // flags with a similar corner, or that look like this corner (Union Jack)
   layoutTwins: string[]; // flags with the same pattern in other colours (France / Italy)
   patternTwins: string[]; // flags whose pattern matches this one's with its emblems taken off (Mexico -> Italy, France...)
   warnings: string[];

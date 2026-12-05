@@ -19,7 +19,7 @@ const px = (svg: string, w: number) => {
   const img = new Resvg(svg, { fitTo: { mode: 'width', value: w }, background: '#fff', font: { loadSystemFonts: false } }).render();
   return new Uint8Array(img.pixels);
 };
-const kinds: FusionKind[] = ['emblem', 'colors', 'canton'];
+const kinds: FusionKind[] = ['emblem', 'colors'];
 const pairs = Object.fromEntries(kinds.map((k) => [k, [] as [FlagMeta, FlagMeta][]]));
 const byCode = new Map(index.map((m) => [m.code, m]));
 for (const k of kinds) for (const A of index) for (const B of index) if (isCanonical(A, byCode) && isCanonical(B, byCode) && canFuse(k, A, B)) pairs[k].push([A, B]);

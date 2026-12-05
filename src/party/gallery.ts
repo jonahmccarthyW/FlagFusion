@@ -1,7 +1,7 @@
 // The end-of-game gallery: every flag made this game, as cards (with votes after the best-flag
 // vote), and saving them as PNG files on the host laptop.
 
-import { type GalleryItem, ROLES, type VoteResult, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { type GalleryItem, ROLES, tiePoints, type VoteResult, VOTE_PER_FLAG, votePoint, WINNER_PER_FLAG, winnerPoints } from './protocol';
 import { esc } from './socket';
 
 /** Gallery items in show order: most votes first after a vote, otherwise the order they were made. */
@@ -34,10 +34,10 @@ export function galleryCard(item: GalleryItem, i: number, opts: { button?: boole
 
 /** "Coolest flag" line under the final scores. */
 /** What votes are worth, in plain words (phones and the host screen, while voting). */
-export function voteRules(tieBreak: boolean): string {
+export function voteRules(tieBreak: boolean, flags: number): string {
   return tieBreak
-    ? `<div class="vote-rules"><span>👑 The flag that wins this tie-break: <b>+${WINNER_POINTS}</b> to its maker</span><span class="muted">Tie-break votes don't give the +${VOTE_POINT}.</span></div>`
-    : `<div class="vote-rules"><span>🗳️ Every vote a flag gets: <b>+${VOTE_POINT}</b> to its maker</span><span>👑 The flag with the most votes: <b>+${WINNER_POINTS}</b> more <small class="muted">(split if it's a tie)</small></span></div>`;
+    ? `<div class="vote-rules"><span>👑 The flag that wins this tie-break: <b>+${winnerPoints(flags)}</b> to its maker</span><span class="muted">Still tied: +${tiePoints(flags)} each. Tie-break votes don't give the +${votePoint(flags)}.</span></div>`
+    : `<div class="vote-rules"><span>🗳️ Every vote a flag gets: <b>+${votePoint(flags)}</b> to its maker</span><span>👑 The flag with the most votes: <b>+${winnerPoints(flags)}</b> more <small class="muted">(${flags} flags: +${VOTE_PER_FLAG} and +${WINNER_PER_FLAG} per flag)</small></span></div>`;
 }
 
 export function voteSummary(items: GalleryItem[], result: VoteResult | null | undefined): string {
@@ -46,10 +46,9 @@ export function voteSummary(items: GalleryItem[], result: VoteResult | null | un
   if (!won.length) return 'Nobody voted for a coolest flag.';
   const pts = result.winnerPoints;
   const tb = result.tieBreak ? ' after a tie-break' : '';
-  // A maker with the half-points handicap only gets half of it: say what they really got.
-  const got = (g: GalleryItem) => (g.makerHalf ? `+${pts / 2} (½)` : `+${pts}`);
+  const got = (_g: GalleryItem) => `+${pts}`; // vote points are never halved
   if (won.length === 1) return `👑 Coolest flag${tb}: <b>${esc(won[0].title)}</b> by ${esc(won[0].maker ?? '')} (${got(won[0])} bonus)`;
-  return `👑 ${result.tieBreak ? 'Still a tie after the tie-break!' : "It's a tie for coolest flag!"} ${won.map((g) => `<b>${esc(g.title)}</b> by ${esc(g.maker ?? '')} ${got(g)}`).join(', ')}: the bonus was split`;
+  return `👑 ${result.tieBreak ? 'Still a tie after the tie-break!' : "It's a tie for coolest flag!"} ${won.map((g) => `<b>${esc(g.title)}</b> by ${esc(g.maker ?? '')} ${got(g)}`).join(', ')}: +${pts} each`;
 }
 
 // ---------------------------------------------------------------- saving

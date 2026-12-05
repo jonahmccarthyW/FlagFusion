@@ -15,7 +15,7 @@ import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummar
 import { HINT_ICON, HINT_WHAT, miniHint } from './hints';
 import { shortName } from './names';
 import { extraFlagToggles, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, FIRST_PART_POINT, PEEK_SHARE, LOOK_ALIKE_BONUS, GUESS_POINT, HINT_SHARE, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, type Typed, type View, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_BONUS, EXTRA_HARD_COUNTDOWN, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, FIRST_PART_POINT, PEEK_POINT, LOOK_ALIKE_BONUS, GUESS_POINT, HINT_PENALTY, type Hints, MAX_TITLE, type Picks, ROLE_NAME, ROLES, type Role, type ServerMsg, STREAK_LENGTH, STREAK_POINTS, TIE_PER_FLAG, type Typed, type View, VOTE_PER_FLAG, WINNER_PER_FLAG } from './protocol';
 import { floatReaction, reactionTray } from './reactions';
 import { scoreBars } from './scorebars';
 import { esc, fireBadges, playerBadges, PartySocket, standings, toast } from './socket';
@@ -333,8 +333,9 @@ function howToPlay(v: View) {
     <p class="tip">Drag an emblem to move it, drag its corner to resize.</p>
     <h3>Points</h3>
     <ul class="points">
-      ${row('🗳️', 'Each vote your flag gets', `+${VOTE_POINT}`)}
-      ${row('👑', 'The flag with the most votes', `+${WINNER_POINTS}`)}
+      ${row('🗳️', 'Each vote your flag gets', `+${VOTE_PER_FLAG} per flag made`)}
+      ${row('👑', 'The flag with the most votes', `+${WINNER_PER_FLAG} per flag made`)}
+      ${row('🤝', 'Still tied after the tie-break', `+${TIE_PER_FLAG} per flag made, each`)}
     </ul>`;
   return `
     <ol class="rules">
@@ -348,27 +349,28 @@ function howToPlay(v: View) {
       ${row('✓', 'Right part', `+${GUESS_POINT}`)}
       ${row('⚡', 'First to lock in a right part (when 2+ people guess)', `+${FIRST_PART_POINT}`)}
       ${row('🔥', `Same part right ${STREAK_LENGTH}+ in a row`, `+${STREAK_POINTS}`)}
-      ${row('💡', 'Used a hint? That part is worth half', `+${GUESS_POINT * HINT_SHARE} instead of +${GUESS_POINT}`)}
+      ${row('💡', 'Used a hint? That part is worth less', `+${GUESS_POINT - HINT_PENALTY} instead of +${GUESS_POINT}`)}
       ${row('🎨', 'Making a flag', s.bestFlagVote ? 'points from votes' : '0')}
-      ${s.bestFlagVote ? row('🗳️', 'Coolest flag vote at the end: each vote your flag gets', `+${VOTE_POINT}`) : ''}
-      ${s.bestFlagVote ? row('👑', 'The flag with the most votes', `+${WINNER_POINTS}`) : ''}
+      ${s.bestFlagVote ? row('🗳️', 'Coolest flag vote at the end: each vote your flag gets', `+${VOTE_PER_FLAG} per flag made`) : ''}
+      ${s.bestFlagVote ? row('👑', 'The flag with the most votes', `+${WINNER_PER_FLAG} per flag made`) : ''}
+      ${s.bestFlagVote ? row('🤝', 'Still tied after the tie-break', `+${TIE_PER_FLAG} per flag made, each`) : ''}
     </ul>
     <h3>Want it harder?</h3>
     <p class="tip">Switch these on for yourself in the lobby or while you wait for the next flag. Each one gives you more for every part you get right, and you can use both.</p>
     <ul class="points">
       ${s.typing ? '' : row('🎯', '<b>Harder multiple choice options</b>: the wrong choices look like the right flags', `+${LOOK_ALIKE_BONUS} a part`)}
       ${EXTRA_HARD_BONUS.map((b, i) => row('⏱', `<b>Extra hard ${s.hardSeconds[i]} s</b>: tap Show the flag, 3, 2, 1, then it shows for ${s.hardSeconds[i]} second${s.hardSeconds[i] === 1 ? '' : 's'}`, `+${b} a part`)).join('')}
-      ${row('👀', 'Extra hard: showed the flag again (no bonus)', `+${GUESS_POINT * PEEK_SHARE} a right part`)}
+      ${row('👀', 'Extra hard: showed the flag again (no bonus)', `+${PEEK_POINT} a right part instead of +${GUESS_POINT}`)}
     </ul>
     ${s.typing ? '' : `<h3>Want it easier?</h3>
     <p class="tip">Switch on <b>${FEWER_OPTIONS} options</b> for yourself any time, even while you're guessing: you pick from ${FEWER_OPTIONS} countries instead of 8. Your tag looks plainer while it's on.</p>
     <ul class="points">${row('🌱', `<b>${FEWER_OPTIONS} options</b>: fewer countries to pick from`, `−${FEWER_PENALTY} a right part`)}</ul>`}
     <h3>Hints</h3>
     <p class="tip">Stuck on a part? Tap its hint button. You can do it any time, even while you're guessing.</p>
-    <p class="tip"><b>The cost:</b> using a hint halves the points for that part. Get the colours right with the colours hint on and you get +${GUESS_POINT * HINT_SHARE} instead of +${GUESS_POINT}. The other parts aren't affected.</p>
+    <p class="tip"><b>The cost:</b> −${HINT_PENALTY} on that part if you get it right. Get the colours right with the colours hint on and you get +${GUESS_POINT - HINT_PENALTY} instead of +${GUESS_POINT}. The other parts aren't affected.</p>
     <p class="tip">A hint is for one flag only: tap it again for the next one if you still want it.</p>
     <ul class="points hint-list">
-      ${ROLES.map((r) => row(HINT_ICON[r], `<b>${ROLE_NAME[r]}</b>: ${HINT_WHAT[r]}`, '½')).join('')}
+      ${ROLES.map((r) => row(HINT_ICON[r], `<b>${ROLE_NAME[r]}</b>: ${HINT_WHAT[r]}`, `−${HINT_PENALTY}`)).join('')}
     </ul>`;
 }
 
@@ -902,7 +904,7 @@ function extraHardFlag(box: HTMLElement, seconds: number, level: number) {
     clearInterval(tick);
     box.classList.add('flag-gone');
     box.innerHTML = `<div><b>🙈 Flag hidden</b><small>Extra hard: +${extraHardBonus(level)} for each part you get right</small>
-      <button class="peek-btn">👀 Show it again <small>(no bonus, right parts +${GUESS_POINT * PEEK_SHARE} instead of +${GUESS_POINT})</small></button></div>`;
+      <button class="peek-btn">👀 Show it again <small>(no bonus, right parts +${PEEK_POINT} instead of +${GUESS_POINT})</small></button></div>`;
     note.remove();
   };
   let showing = false;
@@ -954,7 +956,7 @@ function extraHardFlag(box: HTMLElement, seconds: number, level: number) {
 
 /**
  * Your hint switches, one per part. They stay on for every flag. While you guess, switching one on
- * shows it at once (and that part scores half); switching it off then only counts from the next flag.
+ * shows it at once (and that part scores HINT_PENALTY less); switching it off then only counts from the next flag.
  */
 function hintSwitches() {
   return `<div class="hint-switches"><div class="hint-head"><b>💡 Hints</b><small class="muted">Halves the points for that part · <span class="hint-when"></span></small></div>
@@ -1120,14 +1122,13 @@ function revealScreen(body: HTMLElement) {
   const maker = v.players.find((p) => p.id === v.makerId);
   const mine = rv.rows.find((r) => r.id === me!.id);
   const mark = (ok: boolean) => (ok ? '<span class="ok">✓</span>' : '<span class="no">✗</span>');
-  // What a first or streak point was really worth: halved by a hint on that part and by ½ points.
-  const worth = (row: { hinted: Role[]; half: boolean }, r: Role, pts: number) =>
-    Math.round(pts * (row.hinted.includes(r) ? HINT_SHARE : 1) * (row.half ? 0.5 : 1) * 100) / 100;
+  // What a first or streak point was really worth: halved by ½ points (a hint doesn't touch them).
+  const worth = (row: { half: boolean }, _r: Role, pts: number) => pts * (row.half ? 0.5 : 1);
 
   const headline = isMaker
     ? 'Your flag: here is how everyone did'
     : mine?.picks
-      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.hard ? (mine.peeked ? ' <small>👀 shown again: no extra hard bonus, right parts +1</small>' : ` <small>⏱ extra hard +${extraHardBonus(mine.hardLevel)} a part</small>`) : ''}${mine.lookAlike ? ` <small>🎯 harder multiple choice options +${LOOK_ALIKE_BONUS} a part</small>` : ''}${mine.fewer ? ` <small>🌱 ${FEWER_OPTIONS} options −${FEWER_PENALTY} a part</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
+      ? `+${mine.points} point${mine.points === 1 ? '' : 's'}${mine.first.length ? ` <small>⚡ first on ${mine.first.map((r) => ROLE_NAME[r].toLowerCase()).join(', ')}</small>` : ''}${mine.hard ? (mine.peeked ? ` <small>👀 shown again: no extra hard bonus, right parts +${PEEK_POINT}</small>` : ` <small>⏱ extra hard +${extraHardBonus(mine.hardLevel)} a part</small>`) : ''}${mine.lookAlike ? ` <small>🎯 harder multiple choice options +${LOOK_ALIKE_BONUS} a part</small>` : ''}${mine.fewer ? ` <small>🌱 ${FEWER_OPTIONS} options −${FEWER_PENALTY} a part</small>` : ''}${mine.auto ? ' <small class="muted">(time ran out, your picks so far counted)</small>' : ''}`
       : 'No guess this time';
 
   body.innerHTML = `
@@ -1145,7 +1146,7 @@ function revealScreen(body: HTMLElement) {
         : `<div class="no-flag small-no-flag">${mine?.picks?.[r] ? '?' : '–'}</div>`;
       const hinted = !!mine?.hinted.includes(r);
       const extras = [
-        hinted ? `<span class="hint-tag">${HINT_ICON[r]} hint: ½ points</span>` : '',
+        hinted ? `<span class="hint-tag">${HINT_ICON[r]} hint: −${HINT_PENALTY}${mine?.half ? ' (½)' : ''}</span>` : '',
         mine?.first.includes(r) ? `<span class="first-tag">⚡ first +${worth(mine, r, FIRST_PART_POINT)}</span>` : '',
         mine?.streakBonus.includes(r)
           ? `<span class="fire big-fire">🔥 ${mine.streaks[r]} in a row +${worth(mine, r, STREAK_POINTS)}</span>`
@@ -1172,8 +1173,8 @@ function revealScreen(body: HTMLElement) {
       <thead><tr><th></th>${ROLES.map((r) => `<th>${ROLE_NAME[r]}</th>`).join('')}<th>+</th></tr></thead>
       <tbody>${rv.rows
         .map(
-          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? (row.peeked ? ' <span class="hard-tag" title="Extra hard, shown again: no bonus, right parts +1">👀</span>' : ` <span class="hard-tag" title="Extra hard ${row.hardSeconds} s: +${extraHardBonus(row.hardLevel)} a right part">⏱+${extraHardBonus(row.hardLevel)}</span>`) : ''}${row.lookAlike ? ` <span class="hard-tag look-tag" title="Harder multiple choice options: +${LOOK_ALIKE_BONUS} a right part">🎯+${LOOK_ALIKE_BONUS}</span>` : ''}${row.fewer ? ` <span class="hard-tag fewer-tag" title="${FEWER_OPTIONS} options: −${FEWER_PENALTY} a right part">🌱−${FEWER_PENALTY}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
-            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(shortName(row.picks[r] || '–'))}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: half points for this part">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${worth(row, r, FIRST_PART_POINT)}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${worth(row, r, STREAK_POINTS)}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
+          (row) => `<tr class="${row.id === me!.id ? 'me' : ''}"><td>${esc(row.name)}${row.hard ? (row.peeked ? ` <span class="hard-tag" title="Extra hard, shown again: no bonus, right parts +${PEEK_POINT}">👀</span>` : ` <span class="hard-tag" title="Extra hard ${row.hardSeconds} s: +${extraHardBonus(row.hardLevel)} a right part">⏱+${extraHardBonus(row.hardLevel)}</span>`) : ''}${row.lookAlike ? ` <span class="hard-tag look-tag" title="Harder multiple choice options: +${LOOK_ALIKE_BONUS} a right part">🎯+${LOOK_ALIKE_BONUS}</span>` : ''}${row.fewer ? ` <span class="hard-tag fewer-tag" title="${FEWER_OPTIONS} options: −${FEWER_PENALTY} a right part">🌱−${FEWER_PENALTY}</span>` : ''}${row.auto ? ' <span title="Time ran out: picks so far">⏱</span>' : ''}</td>${ROLES.map(
+            (r) => `<td>${row.picks ? `${mark(row.correct[r])} ${row.pickCodes?.[r] ? `<img class="mini-flag" src="flags/${row.pickCodes[r]}.svg" alt="">` : ''}${esc(shortName(row.picks[r] || '–'))}` : '<span class="muted">–</span>'}${row.hinted.includes(r) ? ' <span class="hint-tag" title="Had a hint: −${HINT_PENALTY} if right">💡</span>' : ''}${row.first.includes(r) ? ` <span class="first-tag" title="First to get it right: +${worth(row, r, FIRST_PART_POINT)}">⚡</span>` : ''}${row.streaks[r] >= 2 ? ` <span class="fire${row.streakBonus.includes(r) ? ' paid' : ''}" title="${row.streaks[r]} in a row${row.streakBonus.includes(r) ? `: +${worth(row, r, STREAK_POINTS)}` : ''}">🔥${row.streaks[r]}</span>` : ''}</td>`,
           ).join('')}<td><b>${row.points}</b></td></tr>`,
         )
         .join('')}
@@ -1231,7 +1232,7 @@ function voteScreen(body: HTMLElement) {
   let mine = [...v.vote!.yourVotes];
   body.innerHTML = `
     <div class="guess-head"><h2>${v.vote!.tieBreak ? "It's a tie! Vote again" : 'Vote for the coolest flag!'}</h2><span class="timer" hidden></span></div>
-    ${voteRules(!!v.vote!.tieBreak)}
+    ${voteRules(!!v.vote!.tieBreak, v.vote!.flags)}
     <p class="votes-left"></p>
     <div class="gallery vote-grid">${v.gallery!.map((g, i) => galleryCard(g, i, { button: true })).join('')}</div>
     <button class="big vote-done">Done</button>`;
