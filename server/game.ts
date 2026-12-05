@@ -52,7 +52,7 @@ export interface Player {
   hard: boolean; // extra hard mode: the flag shows for a moment, then a bonus per right part (from the next flag on)
   hardLevel: number; // 0-2 (EXTRA_HARD_BONUS), their choice or the host's; its seconds are settings.hardSeconds
   lookAlike: boolean; // hard options: look-alike multiple-choice names, +1 per right part (from the next flag on)
-  fewer: boolean; // easier: 6 names to pick from, -0.25 per right part
+  fewer: boolean; // easier: 4 names to pick from, -0.25 per right part
 }
 
 /** A guesser's hints for the current flag. */
@@ -67,7 +67,7 @@ interface Made {
   peeked: Set<string>; // extra hard guessers who showed the flag again
   shown: Map<string, number>; // extra hard guessers who tapped Show the flag -> when
   lookAlike: Set<string>; // guessers with hard (look-alike) options when it went out
-  fewer: Set<string>; // guessers picking from 6 names (when it went out, or switched on before locking in)
+  fewer: Set<string>; // guessers picking from 4 names (when it went out, or switched on before locking in)
   at: number; // when it went out
 }
 
@@ -337,14 +337,14 @@ export class PartyGame {
   }
 
   /**
-   * Easier (6 options) for a player. Switched on while they're guessing (not locked in yet), it counts on
+   * Easier (4 options) for a player. Switched on while they're guessing (not locked in yet), it counts on
    * this flag at once: their list shrinks, so their picks so far are dropped (the phone sends them again).
    * Switched off, it counts from the next flag.
    */
   setFewer(id: string, on: boolean, by: string | null) {
     const p = this.player(id);
     if (!p) throw new GameError("That player isn't in this game.");
-    if (by !== null && by !== id) throw new GameError('You can only switch 6 options for yourself.');
+    if (by !== null && by !== id) throw new GameError('You can only switch 4 options for yourself.');
     p.fewer = on;
     const made = this.made;
     if (on && made && this.stage === 'guessing' && !this.settings.typing && id !== this.makerId && !this.guesses.has(id) && !made.fewer.has(id)) {
@@ -356,7 +356,7 @@ export class PartyGame {
 
   /**
    * The multiple-choice names a guesser sees on this flag: look-alikes with hard options, else random;
-   * with 6 options, the 3 answers and the first 3 wrong names of that list (same order).
+   * with 4 options, the 3 answers and the first wrong name of that list (more if answers share a country) (same order).
    */
   optionsFor(id: string): string[] {
     const made = this.made!;

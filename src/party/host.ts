@@ -8,7 +8,7 @@ import { startChat } from './chat';
 import { continentChips, wireContinentChips } from './continentchips';
 import { galleryCard, galleryOrder, saveFlag, saveGallery, voteRules, voteSummary } from './gallery';
 import { extraFlagToggles, hardSecondsSetting, modeSetting, refreshSettings, roundSteppers, transformsToggle, voteToggles, wireSettings } from './lobbysettings';
-import { EXTRA_HARD_BONUS, extraHardBonus, FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView, VOTE_POINT, WINNER_POINTS } from './protocol';
+import { EXTRA_HARD_BONUS, extraHardBonus, FEWER_OPTIONS, FEWER_PENALTY, FIRST_PART_POINT, GUESS_POINT, type ServerMsg, STREAK_POINTS, type View, type PlayerView, VOTE_POINT, WINNER_POINTS } from './protocol';
 import { floatReaction } from './reactions';
 import { type PlayerButton, scoreBars } from './scorebars';
 import { esc, playerBadges, PartySocket, standings, toast } from './socket';
@@ -43,7 +43,7 @@ const PLAYER_BUTTONS: PlayerButton[] = [
     },
   },
   { label: 'Harder multiple choice options', on: (p) => p.lookAlike, title: (p) => (p.lookAlike ? 'Back to random options (from the next flag)' : 'From the next flag: the wrong choices look like the right flags, +1 per right part'), click: (p) => socket.send({ t: 'look-alike', id: p.id, on: !p.lookAlike }) },
-  { label: '6 options', on: (p) => p.fewer, title: (p) => (p.fewer ? 'Back to 8 options (from the next flag)' : 'Easier: 6 names to pick from instead of 8, -0.25 per right part (at once)'), click: (p) => socket.send({ t: 'fewer', id: p.id, on: !p.fewer }) },
+  { label: `${FEWER_OPTIONS} options`, on: (p) => p.fewer, title: (p) => (p.fewer ? 'Back to 8 options (from the next flag)' : `Easier: ${FEWER_OPTIONS} names to pick from instead of 8, -${FEWER_PENALTY} per right part (at once)`), click: (p) => socket.send({ t: 'fewer', id: p.id, on: !p.fewer }) },
   { label: 'Hints', on: allHints, title: (p) => (allHints(p) ? 'Switch all their hints off' : 'Switch all their hints on (half points for each part; they can change them)'), click: (p) => socket.send({ t: 'hints-all', id: p.id, on: !allHints(p) }) },
 ];
 /** Flag art: nobody guesses, so only ½ points is left. */

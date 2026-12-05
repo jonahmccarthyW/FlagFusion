@@ -228,7 +228,7 @@ function patch() {
   const mine = v.players.find((p) => p.id === me!.id);
   const set = (sel: string, html: string) => root.querySelectorAll(sel).forEach((e) => (e.innerHTML = html));
   set('.who', esc(mine?.name ?? ''));
-  // 6 options switched on mid-flag: the names to pick from shrink at once (before the switches below, as it redraws the 6 options switch)
+  // 4 options switched on mid-flag: the names to pick from shrink at once (before the switches below, as it redraws the 4 options switch)
   if (v.stage === 'guessing' && choice?.area.isConnected && v.options && v.options.length !== choice.options.length) choiceGuess(choice.area, v.options, v.hints ?? {});
   root.querySelectorAll<HTMLInputElement>('.hard-box').forEach((b) => (b.checked = !!mine?.hard));
   root.querySelectorAll<HTMLInputElement>('.look-box').forEach((b) => (b.checked = !!mine?.lookAlike));
@@ -961,13 +961,13 @@ function hintSwitches() {
     <div class="hint-btns">${ROLES.map((r) => `<button class="hint-btn" data-role="${r}" title="${ROLE_NAME[r]} hint: ${HINT_WHAT[r]}">${HINT_ICON[r]} ${ROLE_NAME[r]}</button>`).join('')}</div></div>`;
 }
 
-/** Easier: 6 names to pick from instead of 8. Can be switched on while you guess too (it counts at once). */
+/** Easier: 4 names to pick from instead of 8. Can be switched on while you guess too (it counts at once). */
 function fewerToggle() {
   return `<label class="toggle hard-toggle fewer-toggle"><input type="checkbox" class="fewer-box"><span><b>🌱 ${FEWER_OPTIONS} options −${FEWER_PENALTY}</b>
     <small>Easier: pick from ${FEWER_OPTIONS} countries instead of 8. −${FEWER_PENALTY} for each right part, and your tag looks plainer. <span class="fewer-when"></span></small></span></label>`;
 }
 
-/** Your challenge switches, Hard options and Extra hard (and the easier 6 options), on the screens where you wait. */
+/** Your challenge switches, Hard options and Extra hard (and the easier 4 options), on the screens where you wait. */
 function hardToggle() {
   return `${fewerToggle()}<label class="toggle hard-toggle look-toggle"><input type="checkbox" class="look-box"><span><b>🎯 Harder multiple choice options +${LOOK_ALIKE_BONUS}</b>
     <small>The wrong choices look like the right flags. +${LOOK_ALIKE_BONUS} for each right part. <span class="hard-when"></span></small></span></label>
@@ -993,7 +993,7 @@ function guessScreen(body: HTMLElement) {
 }
 
 
-/** The guess area on screen now, so 6 options switched on mid-flag can redraw it (keeping the picks that are still there). */
+/** The guess area on screen now, so 4 options switched on mid-flag can redraw it (keeping the picks that are still there). */
 let choice: { area: HTMLElement; options: string[]; picks: Partial<Picks> } | null = null;
 
 function choiceGuess(area: HTMLElement, options: string[], hints: Hints) {

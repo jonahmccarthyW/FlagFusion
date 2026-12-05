@@ -1742,8 +1742,8 @@ describe('solo practice', () => {
   });
 });
 
-describe('6 options (per player, easier)', () => {
-  it('shows 6 names (all 3 answers) at once when switched on mid-flag, and takes 0.25 off each right part', () => {
+describe('4 options (per player, easier)', () => {
+  it('shows 4 names (all 3 answers) at once when switched on mid-flag, and takes 0.25 off each right part', () => {
     const { g, players } = setup(['Ana', 'Ben', 'Cy']);
     g.updateSettings({ rounds: 2, guessSeconds: 0 });
     g.start();
@@ -1783,7 +1783,7 @@ describe('6 options (per player, easier)', () => {
 
 describe('points come in steps of 0.25', () => {
   it('rounds to the nearest 0.25, halfway down', () => {
-    assert.equal(quarter(0.875), 0.75); // a hinted right part with 6 options: (2 - 0.25) / 2
+    assert.equal(quarter(0.875), 0.75); // a hinted right part with 4 options: (2 - 0.25) / 2
     assert.equal(quarter(1.75), 1.75);
     assert.equal(quarter(6 / 7), 0.75); // the winner's points split 7 ways
     assert.equal(quarter(1.2), 1.25);

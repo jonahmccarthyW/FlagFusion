@@ -112,12 +112,12 @@ type BadgePlayer = { half?: boolean; hard?: boolean; hardLevel?: number; hardSec
 /**
  * One chip next to a player's name showing how hard they're playing, and it looks the part: the bonus
  * per right part (extra hard + hard options) less half a point per hint switched on, less FEWER_PENALTY
- * for 6 options, decides the look.
- *   legend  (the fastest extra hard level + hard options, no hints, not 6 options): animated rainbow glow, ☠️
+ * for 4 options, decides the look.
+ *   legend  (the fastest extra hard level + hard options, no hints, not 4 options): animated rainbow glow, ☠️
  *   intense (+1.5 to +2): red, pulsing
  *   hard    (+1): orange
  *   chill   (some hints, no bonus to speak of): soft green
- *   easy    (all three hints or 6 options, and nothing making up for it): green 🌱
+ *   easy    (all three hints or 4 options, and nothing making up for it): green 🌱
  */
 export function modeBadge(p: BadgePlayer): string {
   const level = p.hardLevel ?? EXTRA_HARD_DEFAULT_LEVEL;

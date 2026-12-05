@@ -51,8 +51,8 @@ export const PEEK_SHARE = 0.5;
 /** Extra hard bonus per right part for showing the flag this many seconds. */
 export const extraHardBonus = (level: number) => EXTRA_HARD_BONUS[level] ?? EXTRA_HARD_BONUS[0];
 export const LOOK_ALIKE_BONUS = 1;
-/** Easier: pick from 6 names instead of 8, and each right part scores this much less. */
-export const FEWER_OPTIONS = 6;
+/** Easier: pick from 4 names instead of 8, and each right part scores this much less. */
+export const FEWER_OPTIONS = 4;
 export const FEWER_PENALTY = 0.25;
 
 export const VOTE_POINT = 2;
@@ -275,7 +275,7 @@ export type ClientMsg =
   | { t: 'hints-all'; id: string; on: boolean } // host: all of that player's hints on or off
   | { t: 'hint'; role: Role; on: boolean } // a player: their hint for that part on or off (on while guessing: shows at once)
   | { t: 'look-alike'; id: string; on: boolean } // host for anyone, a player for themselves: hard options from the next flag
-  | { t: 'fewer'; id: string; on: boolean } // host for anyone, a player for themselves: 6 options (on: at once, even mid-flag; off: from the next flag)
+  | { t: 'fewer'; id: string; on: boolean } // host for anyone, a player for themselves: 4 options (on: at once, even mid-flag; off: from the next flag)
   | { t: 'hard'; id: string; on: boolean; level?: number } // host for anyone, a player for themselves: extra hard mode from the next flag; level: 0-2 (EXTRA_HARD_BONUS), set by the player or the host
   | { t: 'show-flag' } // extra hard, while guessing: start the 3, 2, 1 and show the flag for their seconds
   | { t: 'peek' } // extra hard, while guessing: show the flag again (no extra hard bonus, right parts worth half)
